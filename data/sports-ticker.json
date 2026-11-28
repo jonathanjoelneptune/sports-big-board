@@ -1,11 +1,11 @@
 {
   "schemaVersion": 11,
   "pipelineVersion": "A4.14-legacy-browser-display-compat",
-  "generatedAt": "2026-11-28T22:01:47Z",
+  "generatedAt": "2026-11-28T22:31:44Z",
   "freshnessHours": 24.0,
   "discoveryMode": "Highlightly + decisive parsing + result-story promotion + final relevance gate + game-event fusion + validated special events + hardened FBS identity + bounded ESPN football summary fallback + ESPN JSON news + ESPN FBS scoreboard context + official league pages; no OpenAI web search; A4 global 30-35 headline budget + conditional editor refill + compact-headline diversity selection",
   "model": "gpt-5.6-luna",
-  "sourceCandidateHash": "a768da9c5947796e29020c6dd265f56c13bb4a8d14f83456f2eb6a3dbc6fb3c9",
+  "sourceCandidateHash": "8026ff92ff9f883fffa1df9e861546d9bdc7c2a7177374970040b1e10ce35f02",
   "leagues": [
     {
       "league": "MLB",
@@ -17,17 +17,17 @@
             "cand-fee60ab0fb80177f"
           ],
           "type": "CONTRACT",
-          "priority": 84,
+          "priority": 88,
           "headline": "The Blue Jays agreed with left-handed reliever Adrian Morejon on a record five-year, $115 million contract.",
           "text": "The Blue Jays agreed with left-handed reliever Adrian Morejon on a record five-year, $115 million contract.",
           "entities": [
-            "Toronto Blue Jays",
-            "Adrian Morejon"
+            "Adrian Morejon",
+            "Toronto Blue Jays"
           ],
-          "occurredAt": "2026-11-28T22:00:37Z",
+          "occurredAt": "2026-11-28T22:23:36Z",
           "timePrecision": "exact",
-          "ageHours": 0.02,
-          "freshnessBasis": "Toronto agreed to a record five-year, $115 million contract with Adrian Morejon.",
+          "ageHours": 0.14,
+          "freshnessBasis": "Toronto agreed with Adrian Morejon on a five-year, $115 million contract Saturday.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/mlb/story/_/id/50625426/sources-adrian-morejon-blue-jays-reach-115m-contract"
@@ -39,9 +39,9 @@
               "url": "https://www.espn.com/mlb/story/_/id/50625426/sources-adrian-morejon-blue-jays-reach-115m-contract"
             }
           ],
-          "id": "a3-09e9c0a08446196e",
-          "feedRank": 22,
-          "compactHeadline": "Blue Jays land Adrian Morejon on record $115M deal"
+          "id": "a3-d7eef4ea09699116",
+          "feedRank": 13,
+          "compactHeadline": "Blue Jays give Adrian Morejon record $115M deal"
         },
         {
           "rank": 2,
@@ -50,16 +50,16 @@
           ],
           "type": "SIGNING",
           "priority": 77,
-          "headline": "The White Sox agreed with right-hander Nick Martinez on a two-year, $44 million deal after his first All-Star season.",
-          "text": "The White Sox agreed with right-hander Nick Martinez on a two-year, $44 million deal after his first All-Star season.",
+          "headline": "The White Sox agreed with first-time All-Star right-hander Nick Martinez on a two-year, $44 million deal.",
+          "text": "The White Sox agreed with first-time All-Star right-hander Nick Martinez on a two-year, $44 million deal.",
           "entities": [
-            "Chicago White Sox",
-            "Nick Martinez"
+            "Nick Martinez",
+            "Chicago White Sox"
           ],
           "occurredAt": "2026-11-28T21:56:27Z",
           "timePrecision": "exact",
-          "ageHours": 0.09,
-          "freshnessBasis": "Chicago agreed to a two-year, $44 million deal with Nick Martinez.",
+          "ageHours": 0.59,
+          "freshnessBasis": "Chicago agreed with Nick Martinez on a two-year, $44 million deal Saturday.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/mlb/story/_/id/50624714/sources-nick-martinez-white-sox-reach-2-year-44m-deal"
@@ -78,12 +78,46 @@
         {
           "rank": 3,
           "candidateIds": [
+            "cand-47ac265e61fb8824"
+          ],
+          "type": "TRADE",
+          "priority": 74,
+          "headline": "The Pirates sent catcher Henry Davis, a former No. 1 overall pick, to the Diamondbacks for utility player Tim Tawa.",
+          "text": "The Pirates sent catcher Henry Davis, a former No. 1 overall pick, to the Diamondbacks for utility player Tim Tawa.",
+          "entities": [
+            "Henry Davis",
+            "Pittsburgh Pirates",
+            "Arizona Diamondbacks",
+            "Tim Tawa"
+          ],
+          "occurredAt": "2026-11-28T00:56:59Z",
+          "timePrecision": "exact",
+          "ageHours": 21.58,
+          "freshnessBasis": "Pittsburgh traded Henry Davis to Arizona for Tim Tawa Friday.",
+          "status": "active",
+          "sourceUrls": [
+            "https://www.espn.com/mlb/story/_/id/50613350/pirates-trade-c-henry-davis-diamondbacks-sources-say"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-mlb",
+              "url": "https://www.espn.com/mlb/story/_/id/50613350/pirates-trade-c-henry-davis-diamondbacks-sources-say"
+            }
+          ],
+          "id": "a3-81a4c2c7cf4a07ce",
+          "feedRank": 30,
+          "compactHeadline": "Pirates trade former No. 1 pick Henry Davis to Arizona"
+        },
+        {
+          "rank": 4,
+          "candidateIds": [
             "cand-83c1214d3a2084b2"
           ],
           "type": "SIGNING",
           "priority": 74,
-          "headline": "Atlanta re-signed Tyler Mahle and Mauricio Dubón, retaining both players acquired by trade over the past year.",
-          "text": "Atlanta re-signed Tyler Mahle and Mauricio Dubón, retaining both players acquired by trade over the past year.",
+          "headline": "Atlanta re-signed Tyler Mahle and Mauricio Dubón, retaining both players after acquiring them via trade over the past year.",
+          "text": "Atlanta re-signed Tyler Mahle and Mauricio Dubón, retaining both players after acquiring them via trade over the past year.",
           "entities": [
             "Atlanta Braves",
             "Tyler Mahle",
@@ -91,8 +125,8 @@
           ],
           "occurredAt": "2026-11-28T20:19:23Z",
           "timePrecision": "exact",
-          "ageHours": 1.71,
-          "freshnessBasis": "Atlanta re-signed Tyler Mahle and Mauricio Dubón Saturday.",
+          "ageHours": 2.21,
+          "freshnessBasis": "The Braves re-signed Tyler Mahle and Mauricio Dubón on Nov. 28.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/mlb/story/_/id/50622711/braves-bring-back-tyler-mahle-2-year-40-million-deal"
@@ -104,9 +138,9 @@
               "url": "https://www.espn.com/mlb/story/_/id/50622711/braves-bring-back-tyler-mahle-2-year-40-million-deal"
             }
           ],
-          "id": "a3-c4527b40c330cf29",
-          "feedRank": 31,
-          "compactHeadline": "Braves re-sign Mahle and Dubón after trade acquisitions"
+          "id": "a3-0039382589bf0a9b",
+          "feedRank": 32,
+          "compactHeadline": "Braves re-sign Mahle and Dubón after acquiring both in trades"
         }
       ]
     },
@@ -120,17 +154,17 @@
             "cand-91276e1512fb63b6"
           ],
           "type": "INJURY",
-          "priority": 78,
+          "priority": 80,
           "headline": "The Patriots placed A.J. Brown on injured reserve, sidelining the star receiver for at least the next four games.",
           "text": "The Patriots placed A.J. Brown on injured reserve, sidelining the star receiver for at least the next four games.",
           "entities": [
-            "New England Patriots",
-            "A.J. Brown"
+            "A.J. Brown",
+            "New England Patriots"
           ],
           "occurredAt": "2026-11-28T22:00:46Z",
           "timePrecision": "exact",
-          "ageHours": 0.02,
-          "freshnessBasis": "New England placed A.J. Brown on injured reserve, guaranteeing at least a four-game absence.",
+          "ageHours": 0.52,
+          "freshnessBasis": "New England placed A.J. Brown on injured reserve Saturday, ruling him out for at least four games.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/nfl/story/_/id/50625118/patriots-star-wr-aj-brown-placed-ir-latest-setback"
@@ -143,18 +177,51 @@
             }
           ],
           "id": "a3-52d2694ebea2676b",
-          "feedRank": 9,
+          "feedRank": 8,
           "compactHeadline": "Patriots place star receiver A.J. Brown on injured reserve"
         },
         {
           "rank": 2,
           "candidateIds": [
+            "cand-d102f680f4da2539"
+          ],
+          "type": "INJURY",
+          "priority": 73,
+          "headline": "The Rams placed tight end Davis Allen on injured reserve with an ankle injury while Tyler Higbee is dealing with a pulmonary contusion.",
+          "text": "The Rams placed tight end Davis Allen on injured reserve with an ankle injury while Tyler Higbee is dealing with a pulmonary contusion.",
+          "entities": [
+            "Los Angeles Rams",
+            "Davis Allen",
+            "Tyler Higbee"
+          ],
+          "occurredAt": "2026-11-28T19:36:49Z",
+          "timePrecision": "exact",
+          "ageHours": 2.92,
+          "freshnessBasis": "Los Angeles placed Davis Allen on injured reserve and reported Tyler Higbee's chest injury on Nov. 28.",
+          "status": "active",
+          "sourceUrls": [
+            "https://www.espn.com/nfl/story/_/id/50622799/rams-te-davis-allen-ir-tyler-higbee-chest-injury"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-nfl",
+              "url": "https://www.espn.com/nfl/story/_/id/50622799/rams-te-davis-allen-ir-tyler-higbee-chest-injury"
+            }
+          ],
+          "id": "a3-b87b016bef129639",
+          "feedRank": 22,
+          "compactHeadline": "Rams send Davis Allen to IR as Higbee suffers chest injury"
+        },
+        {
+          "rank": 3,
+          "candidateIds": [
             "cand-4e8d51054331dea8"
           ],
           "type": "INJURY",
-          "priority": 74,
-          "headline": "Las Vegas listed tight end Brock Bowers as questionable for Sunday night against Cleveland because of an ankle injury.",
-          "text": "Las Vegas listed tight end Brock Bowers as questionable for Sunday night against Cleveland because of an ankle injury.",
+          "priority": 73,
+          "headline": "Raiders tight end Brock Bowers missed Friday's practice with an ankle injury and is questionable for Sunday's game at Cleveland.",
+          "text": "Raiders tight end Brock Bowers missed Friday's practice with an ankle injury and is questionable for Sunday's game at Cleveland.",
           "entities": [
             "Las Vegas Raiders",
             "Brock Bowers",
@@ -162,9 +229,9 @@
           ],
           "occurredAt": "2026-11-27T23:27:19Z",
           "timePrecision": "exact",
-          "ageHours": 22.57,
-          "freshnessBasis": "Las Vegas listed Brock Bowers as questionable Friday because of an ankle injury.",
-          "status": "watch",
+          "ageHours": 23.07,
+          "freshnessBasis": "Brock Bowers missed the Raiders' Nov. 27 practice and was listed as questionable for Sunday's game.",
+          "status": "active",
           "sourceUrls": [
             "https://www.espn.com/nfl/story/_/id/50615482/raiders-brock-bowers-questionable-snf-vs-browns-ankle-injury"
           ],
@@ -175,41 +242,43 @@
               "url": "https://www.espn.com/nfl/story/_/id/50615482/raiders-brock-bowers-questionable-snf-vs-browns-ankle-injury"
             }
           ],
-          "id": "a3-a8ec32eb26993078",
-          "feedRank": 24,
-          "compactHeadline": "Brock Bowers questionable for Raiders after ankle injury"
+          "id": "a3-91bf76248ccd0fdd",
+          "feedRank": 28,
+          "compactHeadline": "Brock Bowers questionable for Raiders-Browns game"
         },
         {
-          "rank": 3,
+          "rank": 4,
           "candidateIds": [
-            "cand-134955f52c236cad"
+            "cand-048e27e7ea1fd154"
           ],
-          "type": "ROSTER",
-          "priority": 76,
-          "headline": "Atlanta released quarterback Tua Tagovailoa after less than nine months with the Falcons.",
-          "text": "Atlanta released quarterback Tua Tagovailoa after less than nine months with the Falcons.",
+          "type": "DEPTH_CHART",
+          "priority": 78,
+          "headline": "Justin Herbert was ruled out while in concussion protocol, so DJ Uiagalelei will start for the Chargers against New England.",
+          "text": "Justin Herbert was ruled out while in concussion protocol, so DJ Uiagalelei will start for the Chargers against New England.",
           "entities": [
-            "Atlanta Falcons",
-            "Tua Tagovailoa"
+            "Justin Herbert",
+            "DJ Uiagalelei",
+            "Los Angeles Chargers",
+            "New England Patriots"
           ],
-          "occurredAt": "2026-11-28T19:02:41Z",
+          "occurredAt": "2026-11-28T00:13:16Z",
           "timePrecision": "exact",
-          "ageHours": 2.98,
-          "freshnessBasis": "Atlanta released Tua Tagovailoa after less than nine months with the team.",
+          "ageHours": 22.31,
+          "freshnessBasis": "The Chargers ruled Justin Herbert out Friday and named DJ Uiagalelei the starter.",
           "status": "active",
           "sourceUrls": [
-            "https://www.espn.com/nfl/story/_/id/50623183/sources-falcons-agree-part-ways-qb-tua-tagovailoa"
+            "https://www.espn.com/nfl/story/_/id/50615818/qb-dj-uiagalelei-start-chargers-justin-herbert-concussion-protocol"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-nfl",
-              "url": "https://www.espn.com/nfl/story/_/id/50623183/sources-falcons-agree-part-ways-qb-tua-tagovailoa"
+              "url": "https://www.espn.com/nfl/story/_/id/50615818/qb-dj-uiagalelei-start-chargers-justin-herbert-concussion-protocol"
             }
           ],
-          "id": "a3-75f3b91967d137af",
-          "feedRank": 29,
-          "compactHeadline": "Falcons release Tua Tagovailoa after brief Atlanta stint"
+          "id": "a3-908ed1af8bb6b3ab",
+          "feedRank": 31,
+          "compactHeadline": "Chargers turn to DJ Uiagalelei with Herbert out"
         }
       ]
     },
@@ -223,17 +292,17 @@
             "cand-aff8b363bad2edd1"
           ],
           "type": "INJURY",
-          "priority": 78,
-          "headline": "Golden State ruled Steph Curry out for the next three games as he continues recovering from a torn oblique.",
-          "text": "Golden State ruled Steph Curry out for the next three games as he continues recovering from a torn oblique.",
+          "priority": 79,
+          "headline": "The Warriors ruled Steph Curry out for three more games as he continues recovering from a torn oblique.",
+          "text": "The Warriors ruled Steph Curry out for three more games as he continues recovering from a torn oblique.",
           "entities": [
-            "Golden State Warriors",
-            "Stephen Curry"
+            "Stephen Curry",
+            "Golden State Warriors"
           ],
           "occurredAt": "2026-11-28T12:49:10Z",
           "timePrecision": "exact",
-          "ageHours": 9.21,
-          "freshnessBasis": "Golden State ruled Steph Curry out for three more games while he recovers from a torn oblique.",
+          "ageHours": 9.71,
+          "freshnessBasis": "Golden State ruled Steph Curry out for its next three games Saturday.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/nba/story/_/id/50616740/golden-state-warriors-rule-steph-curry-next-3-games"
@@ -245,52 +314,19 @@
               "url": "https://www.espn.com/nba/story/_/id/50616740/golden-state-warriors-rule-steph-curry-next-3-games"
             }
           ],
-          "id": "a3-e97ce2589e93587e",
+          "id": "a3-d250997211a119b5",
           "feedRank": 10,
-          "compactHeadline": "Warriors rule Steph Curry out for three more games"
+          "compactHeadline": "Steph Curry out three more games with oblique injury"
         },
         {
           "rank": 2,
           "candidateIds": [
-            "cand-29f7c2b7c01c0658"
-          ],
-          "type": "ADVANCEMENT",
-          "priority": 75,
-          "headline": "Philadelphia beat Indiana 111-87 to reach the NBA Cup knockout round, with LeBron James scoring 21 points for his fifth straight 20-point game.",
-          "text": "Philadelphia beat Indiana 111-87 to reach the NBA Cup knockout round, with LeBron James scoring 21 points for his fifth straight 20-point game.",
-          "entities": [
-            "Philadelphia 76ers",
-            "Indiana Pacers",
-            "LeBron James"
-          ],
-          "occurredAt": "2026-11-28T20:41:28Z",
-          "timePrecision": "exact",
-          "ageHours": 1.34,
-          "freshnessBasis": "Philadelphia beat Indiana 111-87 Friday to advance to the NBA Cup knockout round.",
-          "status": "active",
-          "sourceUrls": [
-            "https://www.espn.com/nba/story/_/id/50619012/lebron-scores-21-76ers-cruise-nba-cup-knockout-round"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-nba",
-              "url": "https://www.espn.com/nba/story/_/id/50619012/lebron-scores-21-76ers-cruise-nba-cup-knockout-round"
-            }
-          ],
-          "id": "a3-90219877441671af",
-          "feedRank": 17,
-          "compactHeadline": "LeBron leads Sixers into NBA Cup knockout round"
-        },
-        {
-          "rank": 3,
-          "candidateIds": [
             "cand-613261c14888f308"
           ],
           "type": "ADVANCEMENT",
-          "priority": 76,
-          "headline": "San Antonio beat Los Angeles 99-96 to advance to the NBA Cup knockout round behind 26 points from Stephon Castle and 25 from Victor Wembanyama.",
-          "text": "San Antonio beat Los Angeles 99-96 to advance to the NBA Cup knockout round behind 26 points from Stephon Castle and 25 from Victor Wembanyama.",
+          "priority": 79,
+          "headline": "San Antonio beat Los Angeles 99-96 to advance to the NBA Cup knockout round behind Stephon Castle's 26 points and Victor Wembanyama's 25-point, 16-rebound game.",
+          "text": "San Antonio beat Los Angeles 99-96 to advance to the NBA Cup knockout round behind Stephon Castle's 26 points and Victor Wembanyama's 25-point, 16-rebound game.",
           "entities": [
             "San Antonio Spurs",
             "Los Angeles Lakers",
@@ -299,8 +335,8 @@
           ],
           "occurredAt": "2026-11-28T05:34:32Z",
           "timePrecision": "exact",
-          "ageHours": 16.45,
-          "freshnessBasis": "San Antonio beat Los Angeles 99-96 and advanced to the NBA Cup knockout round.",
+          "ageHours": 16.95,
+          "freshnessBasis": "San Antonio defeated Los Angeles 99-96 Friday to reach the NBA Cup knockout round.",
           "status": "active",
           "sourceUrls": [
             "http://www.espn.com/nba/recap?gameId=401909333"
@@ -312,19 +348,87 @@
               "url": "http://www.espn.com/nba/recap?gameId=401909333"
             }
           ],
-          "id": "a3-805d91130813a284",
+          "id": "a3-a25246fe55afa4aa",
+          "feedRank": 15,
+          "compactHeadline": "Spurs advance in NBA Cup after 99-96 win over Lakers"
+        },
+        {
+          "rank": 3,
+          "candidateIds": [
+            "cand-206f98c4181b73e1"
+          ],
+          "type": "INJURY",
+          "priority": 74,
+          "headline": "Philadelphia was set to face Houston without Joel Embiid, LeBron James and Jaylen Brown, leaving the 76ers significantly short-handed.",
+          "text": "Philadelphia was set to face Houston without Joel Embiid, LeBron James and Jaylen Brown, leaving the 76ers significantly short-handed.",
+          "entities": [
+            "Philadelphia 76ers",
+            "Houston Rockets",
+            "Joel Embiid",
+            "LeBron James",
+            "Jaylen Brown"
+          ],
+          "occurredAt": "2026-11-28T21:07:48Z",
+          "timePrecision": "exact",
+          "ageHours": 1.4,
+          "freshnessBasis": "The 76ers announced Joel Embiid, LeBron James and Jaylen Brown would miss the Nov. 28 game against Houston.",
+          "status": "active",
+          "sourceUrls": [
+            "https://www.espn.com/nba/story/_/id/50619298/source-sixers-joel-embiid-lebron-james-jaylen-brown-all-rockets"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-nba",
+              "url": "https://www.espn.com/nba/story/_/id/50619298/source-sixers-joel-embiid-lebron-james-jaylen-brown-all-rockets"
+            }
+          ],
+          "id": "a3-3695aea81304a5b8",
           "feedRank": 18,
-          "compactHeadline": "Spurs advance in NBA Cup after beating Lakers 99-96"
+          "compactHeadline": "76ers will be without Embiid, LeBron and Brown against Rockets"
         },
         {
           "rank": 4,
+          "candidateIds": [
+            "cand-29f7c2b7c01c0658"
+          ],
+          "type": "ADVANCEMENT",
+          "priority": 75,
+          "headline": "LeBron James scored 21 points for his fifth straight 20-point game as Philadelphia beat Indiana 111-87 to reach the NBA Cup knockout round.",
+          "text": "LeBron James scored 21 points for his fifth straight 20-point game as Philadelphia beat Indiana 111-87 to reach the NBA Cup knockout round.",
+          "entities": [
+            "Philadelphia 76ers",
+            "Indiana Pacers",
+            "LeBron James"
+          ],
+          "occurredAt": "2026-11-28T20:41:28Z",
+          "timePrecision": "exact",
+          "ageHours": 1.84,
+          "freshnessBasis": "The 76ers beat the Pacers 111-87 on Nov. 27 to advance to the NBA Cup knockout round.",
+          "status": "active",
+          "sourceUrls": [
+            "https://www.espn.com/nba/story/_/id/50619012/lebron-scores-21-76ers-cruise-nba-cup-knockout-round"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-nba",
+              "url": "https://www.espn.com/nba/story/_/id/50619012/lebron-scores-21-76ers-cruise-nba-cup-knockout-round"
+            }
+          ],
+          "id": "a3-78716dade33313f0",
+          "feedRank": 19,
+          "compactHeadline": "LeBron's 21 points send 76ers into NBA Cup knockout round"
+        },
+        {
+          "rank": 5,
           "candidateIds": [
             "cand-ef731abe3e215d44"
           ],
           "type": "ADVANCEMENT",
           "priority": 76,
-          "headline": "Portland beat Golden State 116-94 to advance to the NBA Cup quarterfinals behind 26 points and eight rebounds from Deni Avdija.",
-          "text": "Portland beat Golden State 116-94 to advance to the NBA Cup quarterfinals behind 26 points and eight rebounds from Deni Avdija.",
+          "headline": "Portland beat Golden State 116-94 to reach the NBA Cup quarterfinals, led by Deni Avdija's 26 points and eight rebounds.",
+          "text": "Portland beat Golden State 116-94 to reach the NBA Cup quarterfinals, led by Deni Avdija's 26 points and eight rebounds.",
           "entities": [
             "Portland Trail Blazers",
             "Golden State Warriors",
@@ -332,8 +436,8 @@
           ],
           "occurredAt": "2026-11-28T05:27:32Z",
           "timePrecision": "exact",
-          "ageHours": 16.57,
-          "freshnessBasis": "Portland beat Golden State 116-94 Friday to reach the NBA Cup quarterfinals.",
+          "ageHours": 17.07,
+          "freshnessBasis": "Portland defeated Golden State 116-94 Friday to advance to the NBA Cup quarterfinals.",
           "status": "active",
           "sourceUrls": [
             "http://www.espn.com/nba/recap?gameId=401909336"
@@ -345,28 +449,29 @@
               "url": "http://www.espn.com/nba/recap?gameId=401909336"
             }
           ],
-          "id": "a3-4b168bd7c7c47af2",
-          "feedRank": 19,
-          "compactHeadline": "Blazers advance in NBA Cup with 116-94 win over Warriors"
+          "id": "a3-9db8ffb76b18d9f5",
+          "feedRank": 20,
+          "compactHeadline": "Blazers reach NBA Cup quarterfinals after 116-94 win"
         },
         {
-          "rank": 5,
+          "rank": 6,
           "candidateIds": [
             "cand-3ee4e4b7a36797c9"
           ],
           "type": "ADVANCEMENT",
-          "priority": 74,
-          "headline": "Memphis defeated Minnesota 114-109 to win NBA Cup West Group B, with Cedric Coward scoring 22 points.",
-          "text": "Memphis defeated Minnesota 114-109 to win NBA Cup West Group B, with Cedric Coward scoring 22 points.",
+          "priority": 76,
+          "headline": "Memphis won NBA Cup West Group B by beating Minnesota 114-109, led by Cedric Coward's 22 points and 19 points from Javon Small.",
+          "text": "Memphis won NBA Cup West Group B by beating Minnesota 114-109, led by Cedric Coward's 22 points and 19 points from Javon Small.",
           "entities": [
             "Memphis Grizzlies",
             "Minnesota Timberwolves",
-            "Cedric Coward"
+            "Cedric Coward",
+            "Javon Small"
           ],
           "occurredAt": "2026-11-28T04:16:33Z",
           "timePrecision": "exact",
-          "ageHours": 17.75,
-          "freshnessBasis": "Memphis beat Minnesota 114-109 and won NBA Cup West Group B.",
+          "ageHours": 18.25,
+          "freshnessBasis": "The Grizzlies beat the Timberwolves 114-109 on Nov. 27 to win NBA Cup West Group B.",
           "status": "active",
           "sourceUrls": [
             "http://www.espn.com/nba/recap?gameId=401909331"
@@ -378,41 +483,9 @@
               "url": "http://www.espn.com/nba/recap?gameId=401909331"
             }
           ],
-          "id": "a3-84cf7205591a6c16",
-          "feedRank": 27,
-          "compactHeadline": "Grizzlies win NBA Cup West Group B"
-        },
-        {
-          "rank": 6,
-          "candidateIds": [
-            "cand-b4216774cf008b75"
-          ],
-          "type": "INJURY",
-          "priority": 73,
-          "headline": "An MRI on Philadelphia forward Jaylen Brown's left hamstring showed no aggravation or new injury, the team announced.",
-          "text": "An MRI on Philadelphia forward Jaylen Brown's left hamstring showed no aggravation or new injury, the team announced.",
-          "entities": [
-            "Philadelphia 76ers",
-            "Jaylen Brown"
-          ],
-          "occurredAt": "2026-11-28T00:31:40Z",
-          "timePrecision": "exact",
-          "ageHours": 21.5,
-          "freshnessBasis": "Philadelphia announced Friday that Jaylen Brown's MRI showed no new hamstring injury.",
-          "status": "active",
-          "sourceUrls": [
-            "https://www.espn.com/nba/story/_/id/50616033/mri-76ers-star-brown-hamstring-showed-no-new-injury"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-nba",
-              "url": "https://www.espn.com/nba/story/_/id/50616033/mri-76ers-star-brown-hamstring-showed-no-new-injury"
-            }
-          ],
-          "id": "a3-283b353f3258c2e7",
-          "feedRank": 28,
-          "compactHeadline": "MRI shows no new injury for 76ers star Jaylen Brown"
+          "id": "a3-3c29e052d6a01d19",
+          "feedRank": 21,
+          "compactHeadline": "Grizzlies win NBA Cup West Group B with 114-109 victory"
         },
         {
           "rank": 7,
@@ -420,18 +493,18 @@
             "cand-e592e2b8a7f422c0"
           ],
           "type": "STREAK",
-          "priority": 77,
+          "priority": 78,
           "headline": "Miami beat New York 108-105 as Giannis Antetokounmpo posted 22 points and a career-high 23 rebounds, ending the Knicks' six-game run.",
           "text": "Miami beat New York 108-105 as Giannis Antetokounmpo posted 22 points and a career-high 23 rebounds, ending the Knicks' six-game run.",
           "entities": [
+            "Giannis Antetokounmpo",
             "Miami Heat",
-            "New York Knicks",
-            "Giannis Antetokounmpo"
+            "New York Knicks"
           ],
           "occurredAt": "2026-11-28T03:37:32Z",
           "timePrecision": "exact",
-          "ageHours": 18.4,
-          "freshnessBasis": "Miami beat New York 108-105 and ended the Knicks' six-game winning streak.",
+          "ageHours": 18.9,
+          "freshnessBasis": "Miami defeated New York 108-105 Friday and ended the Knicks' six-game winning streak.",
           "status": "active",
           "sourceUrls": [
             "http://www.espn.com/nba/recap?gameId=401909326"
@@ -443,9 +516,9 @@
               "url": "http://www.espn.com/nba/recap?gameId=401909326"
             }
           ],
-          "id": "a3-3bbe9c6b3868dff5",
-          "feedRank": 32,
-          "compactHeadline": "Heat end Knicks' six-game streak and NBA Cup reign"
+          "id": "a3-1fb20f276b0940c7",
+          "feedRank": 29,
+          "compactHeadline": "Giannis, Heat end Knicks' six-game winning streak"
         }
       ]
     },
@@ -460,18 +533,18 @@
           ],
           "type": "INJURY",
           "priority": 77,
-          "headline": "Toronto placed defenseman Chris Tanev on injured reserve after he needed help leaving the ice following a collision with Boston's Mark Kastelic.",
-          "text": "Toronto placed defenseman Chris Tanev on injured reserve after he needed help leaving the ice following a collision with Boston's Mark Kastelic.",
+          "headline": "Toronto placed Chris Tanev on injured reserve after the defenseman needed help leaving the ice following a collision with Boston's Mark Kastelic.",
+          "text": "Toronto placed Chris Tanev on injured reserve after the defenseman needed help leaving the ice following a collision with Boston's Mark Kastelic.",
           "entities": [
-            "Toronto Maple Leafs",
             "Chris Tanev",
-            "Boston Bruins",
-            "Mark Kastelic"
+            "Toronto Maple Leafs",
+            "Mark Kastelic",
+            "Boston Bruins"
           ],
           "occurredAt": "2026-11-28T17:13:41Z",
           "timePrecision": "exact",
-          "ageHours": 4.8,
-          "freshnessBasis": "Toronto placed Chris Tanev on injured reserve after his collision with Mark Kastelic.",
+          "ageHours": 5.3,
+          "freshnessBasis": "Toronto placed Chris Tanev on injured reserve Saturday after his collision with Boston's Mark Kastelic.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/nhl/story/_/id/50622164/maple-leafs-place-chris-tanev-injured-reserve"
@@ -490,54 +563,21 @@
         {
           "rank": 2,
           "candidateIds": [
-            "cand-7023e4b65f2ed044"
-          ],
-          "type": "RESULT",
-          "priority": 82,
-          "headline": "Cale Makar was the lone scorer in the shootout, and the Colorado Avalanche rallied from a three-goal deficit in the third period for a 4-3 victory over the Minnesota Wild on Friday.",
-          "text": "Cale Makar was the lone scorer in the shootout, and the Colorado Avalanche rallied from a three-goal deficit in the third period for a 4-3 victory over the Minnesota Wild on Friday.",
-          "entities": [
-            "Colorado Avalanche",
-            "Minnesota Wild",
-            "Cale Makar"
-          ],
-          "occurredAt": "2026-11-28T00:18:33Z",
-          "timePrecision": "exact",
-          "ageHours": 21.72,
-          "freshnessBasis": "Colorado beat Minnesota 4-3 after rallying from a three-goal third-period deficit.",
-          "status": "active",
-          "sourceUrls": [
-            "http://www.espn.com/nhl/recap?gameId=401892803"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-nhl",
-              "url": "http://www.espn.com/nhl/recap?gameId=401892803"
-            }
-          ],
-          "id": "a3-af9bce843b4ac5bb",
-          "feedRank": 20,
-          "compactHeadline": "Avalanche erase three-goal deficit to beat Wild"
-        },
-        {
-          "rank": 3,
-          "candidateIds": [
             "cand-32963e82956075ca"
           ],
           "type": "MILESTONE",
-          "priority": 76,
-          "headline": "Sam Bennett scored his 200th career goal with 24 seconds left in Florida's 3-2 win.",
-          "text": "Sam Bennett scored his 200th career goal with 24 seconds left in Florida's 3-2 win.",
+          "priority": 78,
+          "headline": "Sam Bennett scored his 200th career goal with 24 seconds left Friday.",
+          "text": "Sam Bennett scored his 200th career goal with 24 seconds left Friday.",
           "entities": [
+            "Sam Bennett",
             "Florida Panthers",
-            "Washington Capitals",
-            "Sam Bennett"
+            "Washington Capitals"
           ],
           "occurredAt": "2026-11-27T23:30:32Z",
           "timePrecision": "exact",
-          "ageHours": 22.52,
-          "freshnessBasis": "Sam Bennett scored his 200th career goal with 24 seconds left in Florida's 3-2 win.",
+          "ageHours": 23.02,
+          "freshnessBasis": "Sam Bennett scored his 200th career goal with 24 seconds left Friday.",
           "status": "active",
           "sourceUrls": [
             "http://www.espn.com/nhl/recap?gameId=401892801"
@@ -549,19 +589,85 @@
               "url": "http://www.espn.com/nhl/recap?gameId=401892801"
             }
           ],
-          "id": "a3-480343637e448750",
-          "feedRank": 21,
-          "compactHeadline": "Sam Bennett scores 200th goal with 24 seconds left"
+          "id": "a3-baeca78951bcdafb",
+          "feedRank": 17,
+          "compactHeadline": "Sam Bennett scores 200th goal on late winner"
+        },
+        {
+          "rank": 3,
+          "candidateIds": [
+            "cand-7023e4b65f2ed044"
+          ],
+          "type": "RESULT",
+          "priority": 82,
+          "headline": "Cale Makar was the lone scorer in the shootout, and the Colorado Avalanche rallied from a three-goal deficit in the third period for a 4-3 victory over the Minnesota Wild on Friday.",
+          "text": "Cale Makar was the lone scorer in the shootout, and the Colorado Avalanche rallied from a three-goal deficit in the third period for a 4-3 victory over the Minnesota Wild on Friday.",
+          "entities": [
+            "Cale Makar",
+            "Colorado Avalanche",
+            "Minnesota Wild"
+          ],
+          "occurredAt": "2026-11-28T00:18:33Z",
+          "timePrecision": "exact",
+          "ageHours": 22.22,
+          "freshnessBasis": "Colorado defeated Minnesota 4-3 Friday after rallying from a three-goal third-period deficit.",
+          "status": "active",
+          "sourceUrls": [
+            "http://www.espn.com/nhl/recap?gameId=401892803"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-nhl",
+              "url": "http://www.espn.com/nhl/recap?gameId=401892803"
+            }
+          ],
+          "id": "a3-431fd5369c034f79",
+          "feedRank": 23,
+          "compactHeadline": "Avalanche rally from three-goal deficit to beat Wild"
         },
         {
           "rank": 4,
+          "candidateIds": [
+            "cand-5bdda0bd82f1deba"
+          ],
+          "type": "MILESTONE",
+          "priority": 76,
+          "headline": "John Gibson made 18 saves for his 29th career shutout as Detroit beat Columbus 2-0, sending the Blue Jackets to a fifth straight home loss.",
+          "text": "John Gibson made 18 saves for his 29th career shutout as Detroit beat Columbus 2-0, sending the Blue Jackets to a fifth straight home loss.",
+          "entities": [
+            "John Gibson",
+            "Detroit Red Wings",
+            "Columbus Blue Jackets"
+          ],
+          "occurredAt": "2026-11-27T22:47:34Z",
+          "timePrecision": "exact",
+          "ageHours": 23.74,
+          "freshnessBasis": "John Gibson recorded his 29th career shutout in Detroit's 2-0 win Friday.",
+          "status": "active",
+          "sourceUrls": [
+            "http://www.espn.com/nhl/recap?gameId=401892802"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-nhl",
+              "url": "http://www.espn.com/nhl/recap?gameId=401892802"
+            }
+          ],
+          "id": "a3-9f2df3f25fc3a234",
+          "feedRank": 24,
+          "compactHeadline": "John Gibson records 29th career shutout for Detroit"
+        },
+        {
+          "rank": 5,
           "candidateIds": [
             "cand-d7692f583ee10669"
           ],
           "type": "MILESTONE",
           "priority": 75,
-          "headline": "San Jose beat Vegas 4-1 for the franchise's first regulation victory over the Golden Knights at SAP Center, with Yaroslav Askarov making 27 saves.",
-          "text": "San Jose beat Vegas 4-1 for the franchise's first regulation victory over the Golden Knights at SAP Center, with Yaroslav Askarov making 27 saves.",
+          "headline": "San Jose beat Vegas 4-1 for the franchise's first regulation victory over the Golden Knights at SAP Center; Yaroslav Askarov made 27 saves.",
+          "text": "San Jose beat Vegas 4-1 for the franchise's first regulation victory over the Golden Knights at SAP Center; Yaroslav Askarov made 27 saves.",
           "entities": [
             "San Jose Sharks",
             "Vegas Golden Knights",
@@ -569,8 +675,8 @@
           ],
           "occurredAt": "2026-11-28T00:03:34Z",
           "timePrecision": "exact",
-          "ageHours": 21.97,
-          "freshnessBasis": "San Jose beat Vegas 4-1 Friday for its first regulation home win over the Golden Knights.",
+          "ageHours": 22.47,
+          "freshnessBasis": "The Sharks beat the Golden Knights 4-1 on Nov. 27 for their first regulation home win in the matchup.",
           "status": "active",
           "sourceUrls": [
             "http://www.espn.com/nhl/recap?gameId=401892805"
@@ -583,41 +689,8 @@
             }
           ],
           "id": "a3-cb3cdc53a97922c8",
-          "feedRank": 23,
-          "compactHeadline": "Sharks earn first regulation home win over Golden Knights"
-        },
-        {
-          "rank": 5,
-          "candidateIds": [
-            "cand-5bdda0bd82f1deba"
-          ],
-          "type": "MILESTONE",
-          "priority": 75,
-          "headline": "John Gibson made 18 saves for his 29th career shutout as Detroit beat Columbus 2-0, sending the Blue Jackets to a fifth straight home loss.",
-          "text": "John Gibson made 18 saves for his 29th career shutout as Detroit beat Columbus 2-0, sending the Blue Jackets to a fifth straight home loss.",
-          "entities": [
-            "Detroit Red Wings",
-            "Columbus Blue Jackets",
-            "John Gibson"
-          ],
-          "occurredAt": "2026-11-27T22:47:34Z",
-          "timePrecision": "exact",
-          "ageHours": 23.24,
-          "freshnessBasis": "John Gibson made 18 saves for his 29th career shutout in Detroit's 2-0 win.",
-          "status": "active",
-          "sourceUrls": [
-            "http://www.espn.com/nhl/recap?gameId=401892802"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-nhl",
-              "url": "http://www.espn.com/nhl/recap?gameId=401892802"
-            }
-          ],
-          "id": "a3-39b817fe1c0675cd",
           "feedRank": 25,
-          "compactHeadline": "John Gibson earns 29th career shutout for Detroit"
+          "compactHeadline": "Sharks earn first regulation home win over Golden Knights"
         }
       ]
     },
@@ -628,106 +701,34 @@
         {
           "rank": 1,
           "candidateIds": [
-            "cand-2e1aa5a94579111e",
             "cand-47399f309190b6a1"
           ],
           "type": "RECORD",
-          "priority": 84,
-          "headline": "Brentford beat Manchester United 4-0 at Old Trafford, stretching United's Premier League winless run to 10 games and setting an unwanted defensive record.",
-          "text": "Brentford beat Manchester United 4-0 at Old Trafford, stretching United's Premier League winless run to 10 games and setting an unwanted defensive record.",
+          "priority": 81,
+          "headline": "Manchester United became the first Premier League team to concede at least two goals in seven consecutive halves.",
+          "text": "Manchester United became the first Premier League team to concede at least two goals in seven consecutive halves.",
           "entities": [
             "Manchester United",
             "Brentford"
           ],
           "occurredAt": "2026-11-28T17:30:36Z",
           "timePrecision": "exact",
-          "ageHours": 4.52,
-          "freshnessBasis": "Manchester United lost 4-0 to Brentford Saturday and became the first Premier League side to concede two-plus goals in seven straight halves.",
+          "ageHours": 5.02,
+          "freshnessBasis": "Manchester United set the unwanted Premier League defensive record after Saturday's loss to Brentford.",
           "status": "active",
           "sourceUrls": [
-            "https://www.espn.com/soccer/story/_/id/50613817/premier-league-live-updates-manchester-united-brentford",
             "https://www.espn.com/soccer/story/_/id/50621721/man-united-brentford-premier-league-record"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-epl",
-              "url": "https://www.espn.com/soccer/story/_/id/50613817/premier-league-live-updates-manchester-united-brentford"
-            },
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-epl",
               "url": "https://www.espn.com/soccer/story/_/id/50621721/man-united-brentford-premier-league-record"
             }
           ],
-          "id": "a3-07f9236bb0585721",
+          "id": "a3-8fb6d40c9ca152b3",
           "feedRank": 7,
-          "compactHeadline": "Man United concede record as Brentford extend winless run"
-        },
-        {
-          "rank": 2,
-          "candidateIds": [
-            "cand-3b2c7154d1cf12c4"
-          ],
-          "type": "STREAK",
-          "priority": 84,
-          "headline": "Brentford routed Manchester United 4-0 at Old Trafford, leaving United at risk of dropping to the bottom of the Premier League.",
-          "text": "Brentford routed Manchester United 4-0 at Old Trafford, leaving United at risk of dropping to the bottom of the Premier League.",
-          "entities": [
-            "Manchester United",
-            "Brentford"
-          ],
-          "occurredAt": "2026-11-28T19:50:11Z",
-          "timePrecision": "exact",
-          "ageHours": 2.19,
-          "freshnessBasis": "Brentford beat Manchester United 4-0 at Old Trafford, putting United at risk of last place.",
-          "status": "active",
-          "sourceUrls": [
-            "https://www.espn.com/soccer/story/_/id/50622177/man-united-brentford-premier-league"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-epl",
-              "url": "https://www.espn.com/soccer/story/_/id/50622177/man-united-brentford-premier-league"
-            }
-          ],
-          "id": "a3-80d6f8431bf8b77d",
-          "feedRank": 11,
-          "compactHeadline": "Man United thrashed 4-0 by Brentford at Old Trafford"
-        },
-        {
-          "rank": 3,
-          "candidateIds": [
-            "cand-689251e9a6e8e940"
-          ],
-          "type": "STREAK",
-          "priority": 78,
-          "headline": "Nottingham Forest beat Chelsea 3-2 as Chelsea suffered a third successive Premier League defeat and pressure mounted on Xavi Alonso.",
-          "text": "Nottingham Forest beat Chelsea 3-2 as Chelsea suffered a third successive Premier League defeat and pressure mounted on Xavi Alonso.",
-          "entities": [
-            "Chelsea",
-            "Nottingham Forest",
-            "Xavi Alonso"
-          ],
-          "occurredAt": "2026-11-27T22:10:43Z",
-          "timePrecision": "exact",
-          "ageHours": 23.85,
-          "freshnessBasis": "Chelsea lost 3-2 at Nottingham Forest for a third straight Premier League defeat.",
-          "status": "active",
-          "sourceUrls": [
-            "http://www.espn.com/soccer/report/_/gameId/401879225"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-epl",
-              "url": "http://www.espn.com/soccer/report/_/gameId/401879225"
-            }
-          ],
-          "id": "a3-9ec8b82ace5dbf9a",
-          "feedRank": 30,
-          "compactHeadline": "Chelsea lose third straight Premier League match"
+          "compactHeadline": "Manchester United set unwanted Premier League record"
         }
       ]
     },
@@ -738,55 +739,22 @@
         {
           "rank": 1,
           "candidateIds": [
-            "cand-b1aa7711dfd61129"
+            "cand-f29a6225e752ae33"
           ],
           "type": "PLAYOFF",
-          "priority": 89,
-          "headline": "Columbus eliminated defending champion Inter Miami and Lionel Messi from the MLS playoffs with a stoppage-time goal in a 1-0 win.",
-          "text": "Columbus eliminated defending champion Inter Miami and Lionel Messi from the MLS playoffs with a stoppage-time goal in a 1-0 win.",
+          "priority": 90,
+          "headline": "Santiago Rodríguez scored in second-half stoppage time as Columbus beat defending champion Inter Miami 1-0 and eliminated Lionel Messi's team.",
+          "text": "Santiago Rodríguez scored in second-half stoppage time as Columbus beat defending champion Inter Miami 1-0 and eliminated Lionel Messi's team.",
           "entities": [
+            "Santiago Rodríguez",
             "Columbus Crew",
             "Inter Miami CF",
             "Lionel Messi"
           ],
-          "occurredAt": "2026-11-28T12:17:50Z",
-          "timePrecision": "exact",
-          "ageHours": 9.73,
-          "freshnessBasis": "Columbus beat Inter Miami 1-0 Friday to eliminate Miami and Lionel Messi from the MLS playoffs.",
-          "status": "active",
-          "sourceUrls": [
-            "https://www.espn.com/soccer/story/_/id/50617897/columbus-eliminates-inter-miami-messi-mls-playoffs"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-mls",
-              "url": "https://www.espn.com/soccer/story/_/id/50617897/columbus-eliminates-inter-miami-messi-mls-playoffs"
-            }
-          ],
-          "id": "a3-1fd1880ca47f64f9",
-          "feedRank": 1,
-          "compactHeadline": "Columbus eliminate Messi and Miami with stoppage-time winner"
-        },
-        {
-          "rank": 2,
-          "candidateIds": [
-            "cand-f29a6225e752ae33"
-          ],
-          "type": "PLAYOFF",
-          "priority": 88,
-          "headline": "Columbus beat Inter Miami 1-0 with a stoppage-time goal to eliminate the defending champions.",
-          "text": "Columbus beat Inter Miami 1-0 with a stoppage-time goal to eliminate the defending champions.",
-          "entities": [
-            "Columbus Crew",
-            "Inter Miami CF",
-            "Lionel Messi",
-            "Santiago Rodríguez"
-          ],
           "occurredAt": "2026-11-28T04:03:00Z",
           "timePrecision": "exact",
-          "ageHours": 17.98,
-          "freshnessBasis": "Columbus beat Inter Miami 1-0 with a stoppage-time goal to eliminate the defending champions.",
+          "ageHours": 18.48,
+          "freshnessBasis": "Columbus defeated Inter Miami 1-0 Friday to eliminate the defending champions from the MLS playoffs.",
           "status": "active",
           "sourceUrls": [
             "http://www.espn.com/soccer/report/_/gameId/401933727"
@@ -798,9 +766,42 @@
               "url": "http://www.espn.com/soccer/report/_/gameId/401933727"
             }
           ],
-          "id": "a3-a923b0c337dbcd4a",
+          "id": "a3-320a0ded18f23cf6",
+          "feedRank": 1,
+          "compactHeadline": "Columbus eliminates Messi and Miami from MLS playoffs"
+        },
+        {
+          "rank": 2,
+          "candidateIds": [
+            "cand-b1aa7711dfd61129"
+          ],
+          "type": "PLAYOFF",
+          "priority": 88,
+          "headline": "Columbus eliminated defending champion Inter Miami and Lionel Messi from the MLS playoffs with a 1-0 stoppage-time win in Game 2 of their first-round series.",
+          "text": "Columbus eliminated defending champion Inter Miami and Lionel Messi from the MLS playoffs with a 1-0 stoppage-time win in Game 2 of their first-round series.",
+          "entities": [
+            "Columbus Crew",
+            "Inter Miami CF",
+            "Lionel Messi"
+          ],
+          "occurredAt": "2026-11-28T12:17:50Z",
+          "timePrecision": "exact",
+          "ageHours": 10.23,
+          "freshnessBasis": "Columbus beat Inter Miami 1-0 on Nov. 27 to eliminate Miami from the MLS playoffs.",
+          "status": "active",
+          "sourceUrls": [
+            "https://www.espn.com/soccer/story/_/id/50617897/columbus-eliminates-inter-miami-messi-mls-playoffs"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-mls",
+              "url": "https://www.espn.com/soccer/story/_/id/50617897/columbus-eliminates-inter-miami-messi-mls-playoffs"
+            }
+          ],
+          "id": "a3-a8b868f9bd1c0e10",
           "feedRank": 2,
-          "compactHeadline": "Columbus eliminates Messi and Miami with stoppage-time goal"
+          "compactHeadline": "Columbus eliminate Messi and Miami from MLS playoffs"
         }
       ]
     },
@@ -811,54 +812,87 @@
         {
           "rank": 1,
           "candidateIds": [
-            "cand-ab5e3893032edd2b"
+            "cand-b1695b0c3f74df15"
           ],
           "type": "RECORD",
-          "priority": 91,
-          "headline": "Ohio State receiver Jeremiah Smith broke the Big Ten record with his 20th touchdown catch during a 45-0 rout of Michigan.",
-          "text": "Ohio State receiver Jeremiah Smith broke the Big Ten record with his 20th touchdown catch during a 45-0 rout of Michigan.",
+          "priority": 92,
+          "headline": "No. 25 Ohio State beat Michigan 45-0 as Jeremiah Smith scored three touchdowns and set the Big Ten single-season touchdown record.",
+          "text": "No. 25 Ohio State beat Michigan 45-0 as Jeremiah Smith scored three touchdowns and set the Big Ten single-season touchdown record.",
           "entities": [
+            "Jeremiah Smith",
             "Ohio State Buckeyes",
-            "Michigan Wolverines",
-            "Jeremiah Smith"
+            "Michigan Wolverines"
           ],
-          "occurredAt": "2026-11-28T21:51:43Z",
+          "occurredAt": "2026-11-28T21:26:34Z",
           "timePrecision": "exact",
-          "ageHours": 0.17,
-          "freshnessBasis": "Jeremiah Smith broke the Big Ten touchdown-reception record Saturday during Ohio State's 45-0 win over Michigan.",
+          "ageHours": 1.09,
+          "freshnessBasis": "Ohio State defeated Michigan 45-0 Saturday, with Jeremiah Smith setting the Big Ten single-season touchdown record.",
           "status": "active",
           "sourceUrls": [
-            "https://www.espn.com/college-football/story/_/id/50622962/jeremiah-smith-sets-ohio-state-record-18th-touchdown"
+            "http://www.espn.com/ncf/recap?gameId=401858540"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-ncaaf",
-              "url": "https://www.espn.com/college-football/story/_/id/50622962/jeremiah-smith-sets-ohio-state-record-18th-touchdown"
+              "url": "http://www.espn.com/ncf/recap?gameId=401858540"
             }
           ],
-          "id": "a3-e1270af12c1310f6",
+          "id": "a3-064fa56bb25b0d8e",
           "feedRank": 3,
-          "compactHeadline": "Jeremiah Smith breaks Big Ten receiving touchdown record"
+          "compactHeadline": "Ohio State shuts out Michigan as Jeremiah Smith sets record"
         },
         {
           "rank": 2,
           "candidateIds": [
+            "cand-fc82fb278bd725a5"
+          ],
+          "type": "PLAYOFF",
+          "priority": 87,
+          "headline": "No. 3 Notre Dame beat Syracuse 52-17 as CJ Carr accounted for four touchdowns and the Irish capitalized on three turnovers.",
+          "text": "No. 3 Notre Dame beat Syracuse 52-17 as CJ Carr accounted for four touchdowns and the Irish capitalized on three turnovers.",
+          "entities": [
+            "CJ Carr",
+            "Notre Dame Fighting Irish",
+            "Syracuse Orange"
+          ],
+          "occurredAt": "2026-11-28T22:28:34Z",
+          "timePrecision": "exact",
+          "ageHours": 0.05,
+          "freshnessBasis": "No. 3 Notre Dame defeated Syracuse 52-17 Saturday to strengthen its College Football Playoff position.",
+          "status": "active",
+          "sourceUrls": [
+            "http://www.espn.com/ncf/recap?gameId=401858314"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-ncaaf",
+              "url": "http://www.espn.com/ncf/recap?gameId=401858314"
+            }
+          ],
+          "id": "a3-97750a00abbf4001",
+          "feedRank": 4,
+          "compactHeadline": "No. 3 Notre Dame strengthens CFP position with 52-17 rout"
+        },
+        {
+          "rank": 3,
+          "candidateIds": [
             "cand-1e49c67d5fe30c80"
           ],
           "type": "UPSET",
-          "priority": 87,
-          "headline": "Adam Zouagui's 50-yard field goal as time expired lifted Kentucky to a 24-21 upset of No. 18 Louisville.",
-          "text": "Adam Zouagui's 50-yard field goal as time expired lifted Kentucky to a 24-21 upset of No. 18 Louisville.",
+          "priority": 88,
+          "headline": "Adam Zouagui drilled a 50-yard field goal as time expired to lift Kentucky over No. 18 Louisville 24-21.",
+          "text": "Adam Zouagui drilled a 50-yard field goal as time expired to lift Kentucky over No. 18 Louisville 24-21.",
           "entities": [
+            "Adam Zouagui",
             "Kentucky Wildcats",
-            "Louisville Cardinals",
-            "Adam Zouagui"
+            "Louisville Cardinals"
           ],
           "occurredAt": "2026-11-28T21:48:34Z",
           "timePrecision": "exact",
-          "ageHours": 0.22,
-          "freshnessBasis": "Kentucky beat No. 18 Louisville 24-21 on Adam Zouagui's 50-yard field goal as time expired.",
+          "ageHours": 0.72,
+          "freshnessBasis": "Kentucky defeated No. 18 Louisville 24-21 on Adam Zouagui's 50-yard field goal at the final whistle.",
           "status": "active",
           "sourceUrls": [
             "http://www.espn.com/ncf/recap?gameId=401856761"
@@ -871,82 +905,16 @@
             }
           ],
           "id": "a3-2918a8606c046c5b",
-          "feedRank": 4,
-          "compactHeadline": "Kentucky stuns No. 18 Louisville on final-play field goal"
-        },
-        {
-          "rank": 3,
-          "candidateIds": [
-            "cand-fc82fb278bd725a5"
-          ],
-          "type": "PLAYOFF",
-          "priority": 82,
-          "headline": "No. 3 Notre Dame beat Syracuse 52-17 as CJ Carr accounted for four touchdowns, strengthening the Fighting Irish's College Football Playoff position.",
-          "text": "No. 3 Notre Dame beat Syracuse 52-17 as CJ Carr accounted for four touchdowns, strengthening the Fighting Irish's College Football Playoff position.",
-          "entities": [
-            "Notre Dame Fighting Irish",
-            "Syracuse Orange",
-            "CJ Carr"
-          ],
-          "occurredAt": "2026-11-28T20:28:33Z",
-          "timePrecision": "exact",
-          "ageHours": 1.55,
-          "freshnessBasis": "No. 3 Notre Dame beat Syracuse 52-17 and strengthened its College Football Playoff position.",
-          "status": "active",
-          "sourceUrls": [
-            "http://www.espn.com/ncf/recap?gameId=401858314"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-ncaaf",
-              "url": "http://www.espn.com/ncf/recap?gameId=401858314"
-            }
-          ],
-          "id": "a3-165376e266120409",
           "feedRank": 5,
-          "compactHeadline": "Notre Dame strengthens playoff case with 52-17 rout"
+          "compactHeadline": "Kentucky stuns No. 18 Louisville on final-play field goal"
         },
         {
           "rank": 4,
           "candidateIds": [
-            "cand-c91e36d6c92aff07"
-          ],
-          "type": "PLAYOFF",
-          "priority": 80,
-          "headline": "Harvard beat Monmouth 41-34 in the FCS playoffs as Cole Allen's 46-yard touchdown run with 34 seconds left provided the winning score.",
-          "text": "Harvard beat Monmouth 41-34 in the FCS playoffs as Cole Allen's 46-yard touchdown run with 34 seconds left provided the winning score.",
-          "entities": [
-            "Harvard Crimson",
-            "Monmouth Hawks",
-            "Cole Allen"
-          ],
-          "occurredAt": "2026-11-28T21:02:32Z",
-          "timePrecision": "exact",
-          "ageHours": 0.99,
-          "freshnessBasis": "Harvard beat Monmouth 41-34 Saturday in the opening round of the FCS playoffs.",
-          "status": "active",
-          "sourceUrls": [
-            "http://www.espn.com/ncf/recap?gameId=401934095"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-ncaaf",
-              "url": "http://www.espn.com/ncf/recap?gameId=401934095"
-            }
-          ],
-          "id": "a3-5d8559cbb286c7fd",
-          "feedRank": 6,
-          "compactHeadline": "Harvard advances in FCS playoffs on Allen's late 46-yard TD"
-        },
-        {
-          "rank": 5,
-          "candidateIds": [
             "cand-8494eeca5ddce509"
           ],
           "type": "RECORD",
-          "priority": 82,
+          "priority": 84,
           "headline": "Georgia Southern recorded a school-record 12 sacks and beat Louisiana Tech 41-3 to earn the right to host the Sun Belt championship game.",
           "text": "Georgia Southern recorded a school-record 12 sacks and beat Louisiana Tech 41-3 to earn the right to host the Sun Belt championship game.",
           "entities": [
@@ -955,8 +923,8 @@
           ],
           "occurredAt": "2026-11-28T21:04:32Z",
           "timePrecision": "exact",
-          "ageHours": 0.95,
-          "freshnessBasis": "Georgia Southern set a school record with 12 sacks and secured home-field hosting rights for the Sun Belt championship.",
+          "ageHours": 1.45,
+          "freshnessBasis": "Georgia Southern defeated Louisiana Tech 41-3 Saturday and secured home-field hosting for the Sun Belt championship.",
           "status": "active",
           "sourceUrls": [
             "http://www.espn.com/ncf/recap?gameId=401869954"
@@ -968,77 +936,109 @@
               "url": "http://www.espn.com/ncf/recap?gameId=401869954"
             }
           ],
-          "id": "a3-79af96d35a095b10",
-          "feedRank": 8,
-          "compactHeadline": "Georgia Southern sets sack record, earns title-game host"
+          "id": "a3-6fa7ad50fe98229e",
+          "feedRank": 6,
+          "compactHeadline": "Georgia Southern records school-best 12 sacks, earns title hosting"
         },
         {
-          "rank": 6,
+          "rank": 5,
           "candidateIds": [
-            "cand-61071633d5709806"
+            "cand-ce5ffd5d37fe72f0"
           ],
           "type": "ADVANCEMENT",
-          "priority": 77,
-          "headline": "North Carolina became bowl eligible in Bill Belichick's second season after beating N.C. State 35-6 behind Travis Burgess' 373 passing yards and three touchdowns.",
-          "text": "North Carolina became bowl eligible in Bill Belichick's second season after beating N.C. State 35-6 behind Travis Burgess' 373 passing yards and three touchdowns.",
+          "priority": 80,
+          "headline": "North Carolina became bowl-eligible for the first time under Bill Belichick after beating NC State 35-6 behind Travis Burgess' 373 passing yards and three touchdowns.",
+          "text": "North Carolina became bowl-eligible for the first time under Bill Belichick after beating NC State 35-6 behind Travis Burgess' 373 passing yards and three touchdowns.",
           "entities": [
             "North Carolina Tar Heels",
             "NC State Wolfpack",
             "Bill Belichick",
             "Travis Burgess"
           ],
-          "occurredAt": "2026-11-28T20:49:34Z",
+          "occurredAt": "2026-11-28T21:21:07Z",
           "timePrecision": "exact",
-          "ageHours": 1.2,
-          "freshnessBasis": "North Carolina beat N.C. State 35-6 Saturday to become bowl eligible.",
+          "ageHours": 1.18,
+          "freshnessBasis": "North Carolina beat NC State 35-6 on Nov. 28 to become bowl-eligible.",
           "status": "active",
           "sourceUrls": [
-            "http://www.espn.com/ncf/recap?gameId=401858313"
+            "https://www.espn.com/college-football/story/_/id/50624763/unc-becomes-bowl-eligible-first-bill-belichick"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-ncaaf",
-              "url": "http://www.espn.com/ncf/recap?gameId=401858313"
+              "url": "https://www.espn.com/college-football/story/_/id/50624763/unc-becomes-bowl-eligible-first-bill-belichick"
             }
           ],
-          "id": "a3-d68751d88ac5c4cc",
-          "feedRank": 13,
-          "compactHeadline": "Belichick's Tar Heels reach bowl eligibility with 35-6 win"
+          "id": "a3-48c15c133bd97b21",
+          "feedRank": 9,
+          "compactHeadline": "North Carolina reaches bowl eligibility in Belichick's second season"
+        },
+        {
+          "rank": 6,
+          "candidateIds": [
+            "cand-65793814bd362eba"
+          ],
+          "type": "ADVANCEMENT",
+          "priority": 77,
+          "headline": "Ninth-seeded North Dakota advanced in the FCS playoffs by beating Idaho State 41-38 behind Charles Langama's career-best 234 rushing yards and three touchdowns.",
+          "text": "Ninth-seeded North Dakota advanced in the FCS playoffs by beating Idaho State 41-38 behind Charles Langama's career-best 234 rushing yards and three touchdowns.",
+          "entities": [
+            "North Dakota Fighting Hawks",
+            "Idaho State Bengals",
+            "Charles Langama"
+          ],
+          "occurredAt": "2026-11-28T22:02:32Z",
+          "timePrecision": "exact",
+          "ageHours": 0.49,
+          "freshnessBasis": "North Dakota beat Idaho State 41-38 on Nov. 28 to advance from the first round of the FCS playoffs.",
+          "status": "active",
+          "sourceUrls": [
+            "http://www.espn.com/ncf/recap?gameId=401934096"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-ncaaf",
+              "url": "http://www.espn.com/ncf/recap?gameId=401934096"
+            }
+          ],
+          "id": "a3-7620fcb6518a8dc0",
+          "feedRank": 14,
+          "compactHeadline": "North Dakota advances after Langama powers 41-38 FCS win"
         },
         {
           "rank": 7,
           "candidateIds": [
-            "cand-2496bea6cb5b2a16"
+            "cand-c91e36d6c92aff07"
           ],
           "type": "ADVANCEMENT",
-          "priority": 76,
-          "headline": "Central Michigan beat Ball State 17-10 to become bowl eligible, with Nick Woodford rushing for 156 yards and Mayson Hitchens making a late interception.",
-          "text": "Central Michigan beat Ball State 17-10 to become bowl eligible, with Nick Woodford rushing for 156 yards and Mayson Hitchens making a late interception.",
+          "priority": 77,
+          "headline": "Harvard advanced in the FCS playoffs by beating Monmouth 41-34 after Cole Allen's 46-yard touchdown run with 34 seconds remaining.",
+          "text": "Harvard advanced in the FCS playoffs by beating Monmouth 41-34 after Cole Allen's 46-yard touchdown run with 34 seconds remaining.",
           "entities": [
-            "Central Michigan Chippewas",
-            "Ball State Cardinals",
-            "Nick Woodford",
-            "Mayson Hitchens"
+            "Harvard Crimson",
+            "Monmouth Hawks",
+            "Cole Allen"
           ],
-          "occurredAt": "2026-11-28T20:59:32Z",
+          "occurredAt": "2026-11-28T21:02:32Z",
           "timePrecision": "exact",
-          "ageHours": 1.04,
-          "freshnessBasis": "Central Michigan beat Ball State 17-10 Saturday to become bowl eligible.",
+          "ageHours": 1.49,
+          "freshnessBasis": "Harvard beat Monmouth on Nov. 28 to advance in the FCS playoffs after a late 46-yard touchdown run.",
           "status": "active",
           "sourceUrls": [
-            "http://www.espn.com/ncf/recap?gameId=401866474"
+            "http://www.espn.com/ncf/recap?gameId=401934095"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-ncaaf",
-              "url": "http://www.espn.com/ncf/recap?gameId=401866474"
+              "url": "http://www.espn.com/ncf/recap?gameId=401934095"
             }
           ],
-          "id": "a3-e601698167d13222",
-          "feedRank": 15,
-          "compactHeadline": "Central Michigan reaches bowl eligibility after late interception"
+          "id": "a3-d458fd11d8d95521",
+          "feedRank": 16,
+          "compactHeadline": "Harvard advances on Allen's late 46-yard touchdown run"
         }
       ]
     }
@@ -1046,7 +1046,7 @@
   "specialEvents": [
     {
       "name": "Davis Cup",
-      "sport": "Tennis",
+      "sport": "tennis",
       "items": [
         {
           "rank": 1,
@@ -1054,11 +1054,10 @@
             "cand-a4fc260c5dfcbb64"
           ],
           "type": "ADVANCEMENT",
-          "priority": 82,
-          "headline": "Defending champion Italy advanced to the Davis Cup final after Lorenzo Musetti and Andrea Vavassori won the deciding doubles match for a 2-1 victory over Czech Republic.",
-          "text": "Defending champion Italy advanced to the Davis Cup final after Lorenzo Musetti and Andrea Vavassori won the deciding doubles match for a 2-1 victory over Czech Republic.",
+          "priority": 84,
+          "headline": "Defending champion Italy beat the Czech Republic 2-1 after Lorenzo Musetti and Andrea Vavassori won the deciding doubles match.",
+          "text": "Defending champion Italy beat the Czech Republic 2-1 after Lorenzo Musetti and Andrea Vavassori won the deciding doubles match.",
           "entities": [
-            "Davis Cup",
             "Italy",
             "Czech Republic",
             "Lorenzo Musetti",
@@ -1066,8 +1065,8 @@
           ],
           "occurredAt": "2026-11-28T04:36:13Z",
           "timePrecision": "exact",
-          "ageHours": 17.43,
-          "freshnessBasis": "Italy beat Czech Republic 2-1 in the Davis Cup semifinal to reach the final.",
+          "ageHours": 17.93,
+          "freshnessBasis": "Italy defeated the Czech Republic 2-1 Friday to advance to the Davis Cup final.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/tennis/story/_/id/50618699/italy-advances-davis-cup-final-win-czech-republic"
@@ -1080,7 +1079,7 @@
             }
           ],
           "id": "a3-special-4c66db00757cc696",
-          "feedRank": 14,
+          "feedRank": 11,
           "compactHeadline": "Italy reaches Davis Cup final after deciding doubles win"
         }
       ]
@@ -1095,19 +1094,18 @@
             "cand-de1542e7d501877d"
           ],
           "type": "QUALIFYING",
-          "priority": 82,
-          "headline": "George Russell took pole position for the Qatar Grand Prix after topping all three qualifying sessions, with Kimi Antonelli lining up behind him.",
-          "text": "George Russell took pole position for the Qatar Grand Prix after topping all three qualifying sessions, with Kimi Antonelli lining up behind him.",
+          "priority": 78,
+          "headline": "George Russell secured pole position for Mercedes at the Qatar Grand Prix after topping all three qualifying sessions.",
+          "text": "George Russell secured pole position for Mercedes at the Qatar Grand Prix after topping all three qualifying sessions.",
           "entities": [
-            "Qatar Grand Prix",
             "George Russell",
             "Mercedes",
-            "Kimi Antonelli"
+            "Qatar Grand Prix"
           ],
           "occurredAt": "2026-11-28T19:58:48Z",
           "timePrecision": "exact",
-          "ageHours": 2.05,
-          "freshnessBasis": "George Russell secured Qatar Grand Prix pole after leading all three qualifying sessions.",
+          "ageHours": 2.55,
+          "freshnessBasis": "George Russell took pole position in Qatar Grand Prix qualifying Saturday.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/f1/story/_/id/50603973/george-russell-qualifying-qatar-grand-prix-formula-1"
@@ -1120,7 +1118,7 @@
             }
           ],
           "id": "a3-special-6a8d6b03546ec915",
-          "feedRank": 16,
+          "feedRank": 27,
           "compactHeadline": "George Russell takes Qatar GP pole for Mercedes"
         }
       ]
