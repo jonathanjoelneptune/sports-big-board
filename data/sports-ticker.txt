@@ -1,133 +1,125 @@
 SPORTS BIG BOARD — SPORTS TICKER A4
-Updated: 2026-11-28T21:31:38Z
+Updated: 2026-11-28T22:01:47Z
 Global headline budget: 32/30-35 total
 Compact headline length: target <= 80 chars; hard max 96
 Primary display copy: item.text (standalone polished update); headline is compact metadata
 Freshness window: last 24.0 hours
 Discovery: Highlightly + decisive parsing + result-story promotion + final relevance gate + game-event fusion + validated special events + hardened FBS identity + bounded ESPN football summary fallback + ESPN JSON news + ESPN FBS scoreboard context + official league pages; no OpenAI web search
 Editor model: gpt-5.6-luna
-Candidate hash: 226895685cf97c1096056cd1edce507f3c3fec5da5f28375088dce5868fd8858
+Candidate hash: a768da9c5947796e29020c6dd265f56c13bb4a8d14f83456f2eb6a3dbc6fb3c9
 
 ============================================================================
 MLB  [OFFSEASON]
 ============================================================================
 
- 1. [SIGNING] The White Sox agreed with first-time All-Star right-hander Nick Martinez on a two-year, $44 million deal. (priority 78, age 0.15h)
-    Compact headline: White Sox land first-time All-Star Nick Martinez
-    Occurred: 2026-11-28T21:22:30Z | Precision: exact | Status: active
-    Freshness basis: Chicago agreed with Nick Martinez on a two-year, $44 million deal Saturday.
+ 1. [CONTRACT] The Blue Jays agreed with left-handed reliever Adrian Morejon on a record five-year, $115 million contract. (priority 84, age 0.02h)
+    Compact headline: Blue Jays land Adrian Morejon on record $115M deal
+    Occurred: 2026-11-28T22:00:37Z | Precision: exact | Status: active
+    Freshness basis: Toronto agreed to a record five-year, $115 million contract with Adrian Morejon.
+    Entities: Toronto Blue Jays, Adrian Morejon
+    Candidate IDs: cand-fee60ab0fb80177f
+    Source [ESPN/espn-mlb]: https://www.espn.com/mlb/story/_/id/50625426/sources-adrian-morejon-blue-jays-reach-115m-contract
+
+ 2. [SIGNING] The White Sox agreed with right-hander Nick Martinez on a two-year, $44 million deal after his first All-Star season. (priority 77, age 0.09h)
+    Compact headline: White Sox sign first-time All-Star Nick Martinez
+    Occurred: 2026-11-28T21:56:27Z | Precision: exact | Status: active
+    Freshness basis: Chicago agreed to a two-year, $44 million deal with Nick Martinez.
     Entities: Chicago White Sox, Nick Martinez
     Candidate IDs: cand-f5f63d2143a2495b
     Source [ESPN/espn-mlb]: https://www.espn.com/mlb/story/_/id/50624714/sources-nick-martinez-white-sox-reach-2-year-44m-deal
 
- 2. [TRADE] Pittsburgh traded catcher Henry Davis, the former No. 1 overall pick, to Arizona for utility player Tim Tawa. (priority 74, age 20.58h)
-    Compact headline: Pirates send former No. 1 pick Henry Davis to Arizona
-    Occurred: 2026-11-28T00:56:59Z | Precision: exact | Status: active
-    Freshness basis: Pittsburgh traded Henry Davis to Arizona for Tim Tawa Saturday.
-    Entities: Pittsburgh Pirates, Arizona Diamondbacks, Henry Davis, Tim Tawa
-    Candidate IDs: cand-47ac265e61fb8824
-    Source [ESPN/espn-mlb]: https://www.espn.com/mlb/story/_/id/50613350/pirates-trade-c-henry-davis-diamondbacks-sources-say
+ 3. [SIGNING] Atlanta re-signed Tyler Mahle and Mauricio Dubón, retaining both players acquired by trade over the past year. (priority 74, age 1.71h)
+    Compact headline: Braves re-sign Mahle and Dubón after trade acquisitions
+    Occurred: 2026-11-28T20:19:23Z | Precision: exact | Status: active
+    Freshness basis: Atlanta re-signed Tyler Mahle and Mauricio Dubón Saturday.
+    Entities: Atlanta Braves, Tyler Mahle, Mauricio Dubón
+    Candidate IDs: cand-83c1214d3a2084b2
+    Source [ESPN/espn-mlb]: https://www.espn.com/mlb/story/_/id/50622711/braves-bring-back-tyler-mahle-2-year-40-million-deal
 
 ============================================================================
 NFL  [ACTIVE]
 ============================================================================
 
- 1. [INJURY] The Chargers ruled Justin Herbert out while he remains in concussion protocol, with DJ Uiagalelei set to start against New England. (priority 79, age 21.31h)
-    Compact headline: Justin Herbert ruled out; DJ Uiagalelei to start
-    Occurred: 2026-11-28T00:13:16Z | Precision: exact | Status: watch
-    Freshness basis: The Chargers ruled Justin Herbert out and named DJ Uiagalelei their starter Friday.
-    Entities: Los Angeles Chargers, Justin Herbert, DJ Uiagalelei
-    Candidate IDs: cand-048e27e7ea1fd154
-    Source [ESPN/espn-nfl]: https://www.espn.com/nfl/story/_/id/50615818/qb-dj-uiagalelei-start-chargers-justin-herbert-concussion-protocol
+ 1. [INJURY] The Patriots placed A.J. Brown on injured reserve, sidelining the star receiver for at least the next four games. (priority 78, age 0.02h)
+    Compact headline: Patriots place star receiver A.J. Brown on injured reserve
+    Occurred: 2026-11-28T22:00:46Z | Precision: exact | Status: active
+    Freshness basis: New England placed A.J. Brown on injured reserve, guaranteeing at least a four-game absence.
+    Entities: New England Patriots, A.J. Brown
+    Candidate IDs: cand-91276e1512fb63b6
+    Source [ESPN/espn-nfl]: https://www.espn.com/nfl/story/_/id/50625118/patriots-star-wr-aj-brown-placed-ir-latest-setback
 
- 2. [INJURY] San Francisco ruled Brock Purdy out with an ankle injury, clearing the way for Mac Jones to start against Seattle. (priority 77, age 19.85h)
-    Compact headline: Brock Purdy out, Mac Jones to start for 49ers
-    Occurred: 2026-11-28T01:40:50Z | Precision: exact | Status: watch
-    Freshness basis: San Francisco ruled Brock Purdy out and named Mac Jones its starter Friday.
-    Entities: San Francisco 49ers, Brock Purdy, Mac Jones
-    Candidate IDs: cand-6e6dfaca9ac9adb0
-    Source [ESPN/espn-nfl]: https://www.espn.com/nfl/story/_/id/50615653/49ers-rule-qb-purdy-ankle-start-jones-vs-seahawks
-
- 3. [INJURY] Las Vegas tight end Brock Bowers did not practice Friday and is questionable for Sunday night's game at Cleveland because of an ankle injury. (priority 73, age 22.07h)
-    Compact headline: Raiders list Brock Bowers as questionable with ankle injury
+ 2. [INJURY] Las Vegas listed tight end Brock Bowers as questionable for Sunday night against Cleveland because of an ankle injury. (priority 74, age 22.57h)
+    Compact headline: Brock Bowers questionable for Raiders after ankle injury
     Occurred: 2026-11-27T23:27:19Z | Precision: exact | Status: watch
-    Freshness basis: Brock Bowers missed Las Vegas' Friday practice and was listed as questionable for Sunday.
+    Freshness basis: Las Vegas listed Brock Bowers as questionable Friday because of an ankle injury.
     Entities: Las Vegas Raiders, Brock Bowers, Cleveland Browns
     Candidate IDs: cand-4e8d51054331dea8
     Source [ESPN/espn-nfl]: https://www.espn.com/nfl/story/_/id/50615482/raiders-brock-bowers-questionable-snf-vs-browns-ankle-injury
 
- 4. [ROSTER] Atlanta released quarterback Tua Tagovailoa, ending his Falcons tenure after less than nine months. (priority 76, age 2.48h)
+ 3. [ROSTER] Atlanta released quarterback Tua Tagovailoa after less than nine months with the Falcons. (priority 76, age 2.98h)
     Compact headline: Falcons release Tua Tagovailoa after brief Atlanta stint
     Occurred: 2026-11-28T19:02:41Z | Precision: exact | Status: active
-    Freshness basis: Atlanta released Tua Tagovailoa Saturday.
+    Freshness basis: Atlanta released Tua Tagovailoa after less than nine months with the team.
     Entities: Atlanta Falcons, Tua Tagovailoa
     Candidate IDs: cand-134955f52c236cad
     Source [ESPN/espn-nfl]: https://www.espn.com/nfl/story/_/id/50623183/sources-falcons-agree-part-ways-qb-tua-tagovailoa
-
- 5. [RETURN] Seattle quarterback Sam Darnold will return from a two-game absence to start against San Francisco in a pivotal NFC West matchup. (priority 75, age 16.39h)
-    Compact headline: Sam Darnold returns to start pivotal NFC West matchup
-    Occurred: 2026-11-28T05:08:22Z | Precision: exact | Status: watch
-    Freshness basis: Seattle announced Sam Darnold will return to start after missing two games with a quad injury.
-    Entities: Seattle Seahawks, Sam Darnold, San Francisco 49ers
-    Candidate IDs: cand-035545859b9c8b30
-    Source [ESPN/espn-nfl]: https://www.espn.com/nfl/story/_/id/50616624/seahawks-sam-darnold-return-vs-49ers-2-game-absence
 
 ============================================================================
 NBA  [ACTIVE]
 ============================================================================
 
- 1. [INJURY] Golden State ruled Steph Curry out for the next three games as he continues to recover from a torn oblique. (priority 78, age 8.71h)
-    Compact headline: Steph Curry out three more games with oblique injury
-    Occurred: 2026-11-28T12:49:10Z | Precision: exact | Status: watch
-    Freshness basis: Golden State ruled Steph Curry out for three more games Friday.
+ 1. [INJURY] Golden State ruled Steph Curry out for the next three games as he continues recovering from a torn oblique. (priority 78, age 9.21h)
+    Compact headline: Warriors rule Steph Curry out for three more games
+    Occurred: 2026-11-28T12:49:10Z | Precision: exact | Status: active
+    Freshness basis: Golden State ruled Steph Curry out for three more games while he recovers from a torn oblique.
     Entities: Golden State Warriors, Stephen Curry
     Candidate IDs: cand-aff8b363bad2edd1
     Source [ESPN/espn-nba]: https://www.espn.com/nba/story/_/id/50616740/golden-state-warriors-rule-steph-curry-next-3-games
 
- 2. [ADVANCEMENT] San Antonio beat the Lakers 99-96 to advance in the NBA Cup, led by Stephon Castle's 26 points and Victor Wembanyama's 25 points and 16 rebounds. (priority 78, age 15.95h)
-    Compact headline: Spurs eliminate Lakers to reach NBA Cup knockout round
-    Occurred: 2026-11-28T05:34:32Z | Precision: exact | Status: active
-    Freshness basis: San Antonio defeated Los Angeles 99-96 and advanced to the NBA Cup knockout round Friday.
-    Entities: San Antonio Spurs, Los Angeles Lakers, Stephon Castle, Victor Wembanyama
-    Candidate IDs: cand-613261c14888f308
-    Source [ESPN/espn-nba]: http://www.espn.com/nba/recap?gameId=401909333
-
- 3. [ADVANCEMENT] Portland beat Golden State 116-94 behind Deni Avdija's 26 points and advanced to the NBA Cup quarterfinals. (priority 77, age 16.07h)
-    Compact headline: Portland routs Golden State to reach NBA Cup quarterfinals
-    Occurred: 2026-11-28T05:27:32Z | Precision: exact | Status: active
-    Freshness basis: Portland beat Golden State 116-94 Friday to advance to the NBA Cup quarterfinals.
-    Entities: Portland Trail Blazers, Golden State Warriors, Deni Avdija, NBA Cup
-    Candidate IDs: cand-ef731abe3e215d44
-    Source [ESPN/espn-nba]: http://www.espn.com/nba/recap?gameId=401909336
-
- 4. [ADVANCEMENT] LeBron James scored 21 points for his fifth straight 20-point game as Philadelphia beat Indiana 111-87 and advanced to the NBA Cup knockout round. (priority 74, age 0.84h)
-    Compact headline: LeBron's 21 points send 76ers into NBA Cup knockout round
+ 2. [ADVANCEMENT] Philadelphia beat Indiana 111-87 to reach the NBA Cup knockout round, with LeBron James scoring 21 points for his fifth straight 20-point game. (priority 75, age 1.34h)
+    Compact headline: LeBron leads Sixers into NBA Cup knockout round
     Occurred: 2026-11-28T20:41:28Z | Precision: exact | Status: active
-    Freshness basis: Philadelphia defeated Indiana 111-87 and advanced to the NBA Cup knockout round Friday.
+    Freshness basis: Philadelphia beat Indiana 111-87 Friday to advance to the NBA Cup knockout round.
     Entities: Philadelphia 76ers, Indiana Pacers, LeBron James
     Candidate IDs: cand-29f7c2b7c01c0658
     Source [ESPN/espn-nba]: https://www.espn.com/nba/story/_/id/50619012/lebron-scores-21-76ers-cruise-nba-cup-knockout-round
 
- 5. [ADVANCEMENT] Memphis defeated Minnesota 114-109 to win NBA Cup West Group B, led by Cedric Coward's 22 points and Javon Small's 19 off the bench. (priority 76, age 17.25h)
-    Compact headline: Memphis wins NBA Cup West Group B with 114-109 victory
+ 3. [ADVANCEMENT] San Antonio beat Los Angeles 99-96 to advance to the NBA Cup knockout round behind 26 points from Stephon Castle and 25 from Victor Wembanyama. (priority 76, age 16.45h)
+    Compact headline: Spurs advance in NBA Cup after beating Lakers 99-96
+    Occurred: 2026-11-28T05:34:32Z | Precision: exact | Status: active
+    Freshness basis: San Antonio beat Los Angeles 99-96 and advanced to the NBA Cup knockout round.
+    Entities: San Antonio Spurs, Los Angeles Lakers, Stephon Castle, Victor Wembanyama
+    Candidate IDs: cand-613261c14888f308
+    Source [ESPN/espn-nba]: http://www.espn.com/nba/recap?gameId=401909333
+
+ 4. [ADVANCEMENT] Portland beat Golden State 116-94 to advance to the NBA Cup quarterfinals behind 26 points and eight rebounds from Deni Avdija. (priority 76, age 16.57h)
+    Compact headline: Blazers advance in NBA Cup with 116-94 win over Warriors
+    Occurred: 2026-11-28T05:27:32Z | Precision: exact | Status: active
+    Freshness basis: Portland beat Golden State 116-94 Friday to reach the NBA Cup quarterfinals.
+    Entities: Portland Trail Blazers, Golden State Warriors, Deni Avdija
+    Candidate IDs: cand-ef731abe3e215d44
+    Source [ESPN/espn-nba]: http://www.espn.com/nba/recap?gameId=401909336
+
+ 5. [ADVANCEMENT] Memphis defeated Minnesota 114-109 to win NBA Cup West Group B, with Cedric Coward scoring 22 points. (priority 74, age 17.75h)
+    Compact headline: Grizzlies win NBA Cup West Group B
     Occurred: 2026-11-28T04:16:33Z | Precision: exact | Status: active
-    Freshness basis: Memphis beat Minnesota 114-109 Friday to win NBA Cup West Group B.
-    Entities: Memphis Grizzlies, Minnesota Timberwolves, Cedric Coward, Javon Small, NBA Cup
+    Freshness basis: Memphis beat Minnesota 114-109 and won NBA Cup West Group B.
+    Entities: Memphis Grizzlies, Minnesota Timberwolves, Cedric Coward
     Candidate IDs: cand-3ee4e4b7a36797c9
     Source [ESPN/espn-nba]: http://www.espn.com/nba/recap?gameId=401909331
 
- 6. [INJURY] An MRI on Philadelphia forward Jaylen Brown's left hamstring showed no aggravation or new injury, the 76ers announced Friday. (priority 74, age 21.00h)
-    Compact headline: MRI finds no new injury in Jaylen Brown's hamstring
+ 6. [INJURY] An MRI on Philadelphia forward Jaylen Brown's left hamstring showed no aggravation or new injury, the team announced. (priority 73, age 21.50h)
+    Compact headline: MRI shows no new injury for 76ers star Jaylen Brown
     Occurred: 2026-11-28T00:31:40Z | Precision: exact | Status: active
-    Freshness basis: Philadelphia announced Friday that Jaylen Brown's MRI showed no aggravation or new injury.
+    Freshness basis: Philadelphia announced Friday that Jaylen Brown's MRI showed no new hamstring injury.
     Entities: Philadelphia 76ers, Jaylen Brown
     Candidate IDs: cand-b4216774cf008b75
     Source [ESPN/espn-nba]: https://www.espn.com/nba/story/_/id/50616033/mri-76ers-star-brown-hamstring-showed-no-new-injury
 
- 7. [STREAK] Miami beat New York 108-105 as Giannis Antetokounmpo posted 22 points and a career-high 23 rebounds, ending the Knicks' six-game winning streak. (priority 76, age 17.90h)
+ 7. [STREAK] Miami beat New York 108-105 as Giannis Antetokounmpo posted 22 points and a career-high 23 rebounds, ending the Knicks' six-game run. (priority 77, age 18.40h)
     Compact headline: Heat end Knicks' six-game streak and NBA Cup reign
     Occurred: 2026-11-28T03:37:32Z | Precision: exact | Status: active
-    Freshness basis: Miami defeated New York 108-105 and ended the Knicks' six-game winning streak Friday.
+    Freshness basis: Miami beat New York 108-105 and ended the Knicks' six-game winning streak.
     Entities: Miami Heat, New York Knicks, Giannis Antetokounmpo
     Candidate IDs: cand-e592e2b8a7f422c0
     Source [ESPN/espn-nba]: http://www.espn.com/nba/recap?gameId=401909326
@@ -136,34 +128,42 @@ NBA  [ACTIVE]
 NHL  [ACTIVE]
 ============================================================================
 
- 1. [INJURY] Toronto placed defenseman Chris Tanev on injured reserve after he was injured in a collision with Boston's Mark Kastelic. (priority 75, age 4.30h)
+ 1. [INJURY] Toronto placed defenseman Chris Tanev on injured reserve after he needed help leaving the ice following a collision with Boston's Mark Kastelic. (priority 77, age 4.80h)
     Compact headline: Maple Leafs place Chris Tanev on injured reserve
     Occurred: 2026-11-28T17:13:41Z | Precision: exact | Status: active
-    Freshness basis: Toronto placed Chris Tanev on injured reserve Saturday after a collision with Boston.
+    Freshness basis: Toronto placed Chris Tanev on injured reserve after his collision with Mark Kastelic.
     Entities: Toronto Maple Leafs, Chris Tanev, Boston Bruins, Mark Kastelic
     Candidate IDs: cand-d683343da658990b
     Source [ESPN/espn-nhl]: https://www.espn.com/nhl/story/_/id/50622164/maple-leafs-place-chris-tanev-injured-reserve
 
- 2. [MILESTONE] Sam Bennett scored his 200th career goal with 24 seconds left in Florida's 3-2 win Friday. (priority 77, age 22.02h)
-    Compact headline: Sam Bennett scores 200th career goal with late winner
+ 2. [RESULT] Cale Makar was the lone scorer in the shootout, and the Colorado Avalanche rallied from a three-goal deficit in the third period for a 4-3 victory over the Minnesota Wild on Friday. (priority 82, age 21.72h)
+    Compact headline: Avalanche erase three-goal deficit to beat Wild
+    Occurred: 2026-11-28T00:18:33Z | Precision: exact | Status: active
+    Freshness basis: Colorado beat Minnesota 4-3 after rallying from a three-goal third-period deficit.
+    Entities: Colorado Avalanche, Minnesota Wild, Cale Makar
+    Candidate IDs: cand-7023e4b65f2ed044
+    Source [ESPN/espn-nhl]: http://www.espn.com/nhl/recap?gameId=401892803
+
+ 3. [MILESTONE] Sam Bennett scored his 200th career goal with 24 seconds left in Florida's 3-2 win. (priority 76, age 22.52h)
+    Compact headline: Sam Bennett scores 200th goal with 24 seconds left
     Occurred: 2026-11-27T23:30:32Z | Precision: exact | Status: active
-    Freshness basis: Sam Bennett scored his 200th career goal with 24 seconds left in Florida's 3-2 win Friday.
+    Freshness basis: Sam Bennett scored his 200th career goal with 24 seconds left in Florida's 3-2 win.
     Entities: Florida Panthers, Washington Capitals, Sam Bennett
     Candidate IDs: cand-32963e82956075ca
     Source [ESPN/espn-nhl]: http://www.espn.com/nhl/recap?gameId=401892801
 
- 3. [MILESTONE] San Jose beat Vegas 4-1 for the franchise's first regulation victory over the Golden Knights at SAP Center, with Yaroslav Askarov making 27 saves. (priority 76, age 21.47h)
+ 4. [MILESTONE] San Jose beat Vegas 4-1 for the franchise's first regulation victory over the Golden Knights at SAP Center, with Yaroslav Askarov making 27 saves. (priority 75, age 21.97h)
     Compact headline: Sharks earn first regulation home win over Golden Knights
     Occurred: 2026-11-28T00:03:34Z | Precision: exact | Status: active
-    Freshness basis: San Jose beat Vegas 4-1 Friday for the franchise's first regulation win over the Golden Knights at SAP Center.
+    Freshness basis: San Jose beat Vegas 4-1 Friday for its first regulation home win over the Golden Knights.
     Entities: San Jose Sharks, Vegas Golden Knights, Yaroslav Askarov
     Candidate IDs: cand-d7692f583ee10669
     Source [ESPN/espn-nhl]: http://www.espn.com/nhl/recap?gameId=401892805
 
- 4. [MILESTONE] John Gibson stopped 18 shots for his 29th career shutout as Detroit beat Columbus 2-0, handing the Blue Jackets a fifth straight home loss. (priority 75, age 22.73h)
-    Compact headline: John Gibson records 29th career shutout for Detroit
+ 5. [MILESTONE] John Gibson made 18 saves for his 29th career shutout as Detroit beat Columbus 2-0, sending the Blue Jackets to a fifth straight home loss. (priority 75, age 23.24h)
+    Compact headline: John Gibson earns 29th career shutout for Detroit
     Occurred: 2026-11-27T22:47:34Z | Precision: exact | Status: active
-    Freshness basis: John Gibson made 18 saves for his 29th career shutout in Detroit's 2-0 win Friday.
+    Freshness basis: John Gibson made 18 saves for his 29th career shutout in Detroit's 2-0 win.
     Entities: Detroit Red Wings, Columbus Blue Jackets, John Gibson
     Candidate IDs: cand-5bdda0bd82f1deba
     Source [ESPN/espn-nhl]: http://www.espn.com/nhl/recap?gameId=401892802
@@ -172,109 +172,110 @@ NHL  [ACTIVE]
 EPL  [ACTIVE]
 ============================================================================
 
- 1. [RECORD] Manchester United became the first Premier League team to concede at least two goals in seven consecutive halves. (priority 84, age 4.02h)
-    Compact headline: Manchester United set unwanted Premier League defensive record
+ 1. [RECORD] Brentford beat Manchester United 4-0 at Old Trafford, stretching United's Premier League winless run to 10 games and setting an unwanted defensive record. (priority 84, age 4.52h)
+    Compact headline: Man United concede record as Brentford extend winless run
     Occurred: 2026-11-28T17:30:36Z | Precision: exact | Status: active
-    Freshness basis: Manchester United set the Premier League record after conceding two or more goals in seven straight halves.
-    Entities: Manchester United, Brentford, Premier League
-    Candidate IDs: cand-47399f309190b6a1
+    Freshness basis: Manchester United lost 4-0 to Brentford Saturday and became the first Premier League side to concede two-plus goals in seven straight halves.
+    Entities: Manchester United, Brentford
+    Candidate IDs: cand-2e1aa5a94579111e, cand-47399f309190b6a1
+    Source [ESPN/espn-epl]: https://www.espn.com/soccer/story/_/id/50613817/premier-league-live-updates-manchester-united-brentford
     Source [ESPN/espn-epl]: https://www.espn.com/soccer/story/_/id/50621721/man-united-brentford-premier-league-record
 
- 2. [STANDINGS] Manchester United lost 4-0 to Brentford at Old Trafford and could fall to the bottom of the Premier League. (priority 84, age 1.69h)
-    Compact headline: Man United battered 4-0 and at risk of going bottom
+ 2. [STREAK] Brentford routed Manchester United 4-0 at Old Trafford, leaving United at risk of dropping to the bottom of the Premier League. (priority 84, age 2.19h)
+    Compact headline: Man United thrashed 4-0 by Brentford at Old Trafford
     Occurred: 2026-11-28T19:50:11Z | Precision: exact | Status: active
-    Freshness basis: Manchester United lost 4-0 to Brentford at Old Trafford Saturday.
+    Freshness basis: Brentford beat Manchester United 4-0 at Old Trafford, putting United at risk of last place.
     Entities: Manchester United, Brentford
     Candidate IDs: cand-3b2c7154d1cf12c4
     Source [ESPN/espn-epl]: https://www.espn.com/soccer/story/_/id/50622177/man-united-brentford-premier-league
 
- 3. [STREAK] Sean Longstaff scored twice and created another as Leeds beat Coventry 3-0 for their first three-match top-flight winning streak in five years. (priority 74, age 4.48h)
-    Compact headline: Leeds win third straight top-flight match behind Longstaff
-    Occurred: 2026-11-28T17:02:36Z | Precision: exact | Status: active
-    Freshness basis: Leeds defeated Coventry 3-0 to win their third straight Premier League match Saturday.
-    Entities: Leeds United, Coventry City, Sean Longstaff
-    Candidate IDs: cand-1fe012b840200b27
-    Source [ESPN/espn-epl]: http://www.espn.com/soccer/report/_/gameId/401879227
-
- 4. [STREAK] Ipswich came from behind twice to draw Aston Villa 2-2, extending Villa's winless run to seven Premier League matches. (priority 73, age 1.89h)
-    Compact headline: Aston Villa winless in seven after Ipswich comeback draw
-    Occurred: 2026-11-28T19:38:00Z | Precision: exact | Status: active
-    Freshness basis: Ipswich drew Aston Villa 2-2 after coming from behind twice Saturday.
-    Entities: Ipswich Town, Aston Villa
-    Candidate IDs: cand-64d056996d8fea4d
-    Source [ESPN/espn-epl]: http://www.espn.com/soccer/report/_/gameId/401878752
+ 3. [STREAK] Nottingham Forest beat Chelsea 3-2 as Chelsea suffered a third successive Premier League defeat and pressure mounted on Xavi Alonso. (priority 78, age 23.85h)
+    Compact headline: Chelsea lose third straight Premier League match
+    Occurred: 2026-11-27T22:10:43Z | Precision: exact | Status: active
+    Freshness basis: Chelsea lost 3-2 at Nottingham Forest for a third straight Premier League defeat.
+    Entities: Chelsea, Nottingham Forest, Xavi Alonso
+    Candidate IDs: cand-689251e9a6e8e940
+    Source [ESPN/espn-epl]: http://www.espn.com/soccer/report/_/gameId/401879225
 
 ============================================================================
 MLS  [POSTSEASON]
 ============================================================================
 
- 1. [PLAYOFF] Columbus eliminated defending champion Inter Miami and Lionel Messi from the MLS playoffs with a 1-0 stoppage-time win in Game 2 of their series. (priority 89, age 9.23h)
-    Compact headline: Columbus eliminates Miami and Messi from MLS playoffs
+ 1. [PLAYOFF] Columbus eliminated defending champion Inter Miami and Lionel Messi from the MLS playoffs with a stoppage-time goal in a 1-0 win. (priority 89, age 9.73h)
+    Compact headline: Columbus eliminate Messi and Miami with stoppage-time winner
     Occurred: 2026-11-28T12:17:50Z | Precision: exact | Status: active
-    Freshness basis: Columbus beat Inter Miami 1-0 Friday to eliminate the defending champions and Lionel Messi from the MLS playoffs.
-    Entities: Columbus Crew, Inter Miami CF, Lionel Messi, MLS playoffs
+    Freshness basis: Columbus beat Inter Miami 1-0 Friday to eliminate Miami and Lionel Messi from the MLS playoffs.
+    Entities: Columbus Crew, Inter Miami CF, Lionel Messi
     Candidate IDs: cand-b1aa7711dfd61129
     Source [ESPN/espn-mls]: https://www.espn.com/soccer/story/_/id/50617897/columbus-eliminates-inter-miami-messi-mls-playoffs
+
+ 2. [PLAYOFF] Columbus beat Inter Miami 1-0 with a stoppage-time goal to eliminate the defending champions. (priority 88, age 17.98h)
+    Compact headline: Columbus eliminates Messi and Miami with stoppage-time goal
+    Occurred: 2026-11-28T04:03:00Z | Precision: exact | Status: active
+    Freshness basis: Columbus beat Inter Miami 1-0 with a stoppage-time goal to eliminate the defending champions.
+    Entities: Columbus Crew, Inter Miami CF, Lionel Messi, Santiago Rodríguez
+    Candidate IDs: cand-f29a6225e752ae33
+    Source [ESPN/espn-mls]: http://www.espn.com/soccer/report/_/gameId/401933727
 
 ============================================================================
 NCAAF  [ACTIVE]
 ============================================================================
 
- 1. [RECORD] Jeremiah Smith scored three touchdowns and set the Big Ten single-season record as No. 25 Ohio State routed Michigan 45-0. (priority 92, age 0.08h)
-    Compact headline: Jeremiah Smith sets Big Ten TD record in Ohio State rout
-    Occurred: 2026-11-28T21:26:34Z | Precision: exact | Status: active
-    Freshness basis: Jeremiah Smith set the Big Ten single-season touchdown record in Ohio State's 45-0 win over Michigan Saturday.
+ 1. [RECORD] Ohio State receiver Jeremiah Smith broke the Big Ten record with his 20th touchdown catch during a 45-0 rout of Michigan. (priority 91, age 0.17h)
+    Compact headline: Jeremiah Smith breaks Big Ten receiving touchdown record
+    Occurred: 2026-11-28T21:51:43Z | Precision: exact | Status: active
+    Freshness basis: Jeremiah Smith broke the Big Ten touchdown-reception record Saturday during Ohio State's 45-0 win over Michigan.
     Entities: Ohio State Buckeyes, Michigan Wolverines, Jeremiah Smith
-    Candidate IDs: cand-b1695b0c3f74df15
-    Source [ESPN/espn-ncaaf]: http://www.espn.com/ncf/recap?gameId=401858540
+    Candidate IDs: cand-ab5e3893032edd2b
+    Source [ESPN/espn-ncaaf]: https://www.espn.com/college-football/story/_/id/50622962/jeremiah-smith-sets-ohio-state-record-18th-touchdown
 
- 2. [UPSET] Kentucky defeated No. 18 Louisville 24-21 on Adam Zouagui's 50-yard field goal as time expired. (priority 88, age 0.53h)
-    Compact headline: Kentucky stuns No. 18 Louisville on 50-yard final-play kick
-    Occurred: 2026-11-28T20:59:34Z | Precision: exact | Status: active
-    Freshness basis: Kentucky beat No. 18 Louisville 24-21 on a 50-yard field goal as time expired Saturday.
+ 2. [UPSET] Adam Zouagui's 50-yard field goal as time expired lifted Kentucky to a 24-21 upset of No. 18 Louisville. (priority 87, age 0.22h)
+    Compact headline: Kentucky stuns No. 18 Louisville on final-play field goal
+    Occurred: 2026-11-28T21:48:34Z | Precision: exact | Status: active
+    Freshness basis: Kentucky beat No. 18 Louisville 24-21 on Adam Zouagui's 50-yard field goal as time expired.
     Entities: Kentucky Wildcats, Louisville Cardinals, Adam Zouagui
     Candidate IDs: cand-1e49c67d5fe30c80
     Source [ESPN/espn-ncaaf]: http://www.espn.com/ncf/recap?gameId=401856761
 
- 3. [PLAYOFF] No. 3 Notre Dame beat Syracuse 52-17 as CJ Carr accounted for four touchdowns and the Irish capitalized on three turnovers. (priority 84, age 1.05h)
-    Compact headline: Notre Dame routs Syracuse to strengthen playoff position
+ 3. [PLAYOFF] No. 3 Notre Dame beat Syracuse 52-17 as CJ Carr accounted for four touchdowns, strengthening the Fighting Irish's College Football Playoff position. (priority 82, age 1.55h)
+    Compact headline: Notre Dame strengthens playoff case with 52-17 rout
     Occurred: 2026-11-28T20:28:33Z | Precision: exact | Status: active
-    Freshness basis: Notre Dame defeated Syracuse 52-17 and strengthened its College Football Playoff position Saturday.
+    Freshness basis: No. 3 Notre Dame beat Syracuse 52-17 and strengthened its College Football Playoff position.
     Entities: Notre Dame Fighting Irish, Syracuse Orange, CJ Carr
     Candidate IDs: cand-fc82fb278bd725a5
     Source [ESPN/espn-ncaaf]: http://www.espn.com/ncf/recap?gameId=401858314
 
- 4. [PLAYOFF] No. 13 Iowa beat No. 25 Nebraska 31-7 as Hank Brown ran for three touchdowns and threw for another, leaving the Hawkeyes awaiting championship-game implications. (priority 81, age 6.35h)
-    Compact headline: No. 13 Iowa routs No. 25 Nebraska, awaits Big Ten fate
-    Occurred: 2026-11-28T15:10:21Z | Precision: exact | Status: active
-    Freshness basis: Iowa beat Nebraska 31-7 Saturday and must await other results to learn its Big Ten championship fate.
-    Entities: Iowa Hawkeyes, Nebraska Cornhuskers, Hank Brown, Big Ten
-    Candidate IDs: cand-b972f846e9072ce9
-    Source [ESPN/espn-ncaaf]: https://www.espn.com/college-football/story/_/id/50620510/iowa-rocks-nebraska-31-7-blowout-waits-big-ten-fate
+ 4. [PLAYOFF] Harvard beat Monmouth 41-34 in the FCS playoffs as Cole Allen's 46-yard touchdown run with 34 seconds left provided the winning score. (priority 80, age 0.99h)
+    Compact headline: Harvard advances in FCS playoffs on Allen's late 46-yard TD
+    Occurred: 2026-11-28T21:02:32Z | Precision: exact | Status: active
+    Freshness basis: Harvard beat Monmouth 41-34 Saturday in the opening round of the FCS playoffs.
+    Entities: Harvard Crimson, Monmouth Hawks, Cole Allen
+    Candidate IDs: cand-c91e36d6c92aff07
+    Source [ESPN/espn-ncaaf]: http://www.espn.com/ncf/recap?gameId=401934095
 
- 5. [RECORD] Georgia Southern recorded a school-record 12 sacks and beat Louisiana Tech 41-3 to earn the right to host the Sun Belt championship game. (priority 84, age 0.45h)
-    Compact headline: Georgia Southern sets sack record, earns Sun Belt title berth
+ 5. [RECORD] Georgia Southern recorded a school-record 12 sacks and beat Louisiana Tech 41-3 to earn the right to host the Sun Belt championship game. (priority 82, age 0.95h)
+    Compact headline: Georgia Southern sets sack record, earns title-game host
     Occurred: 2026-11-28T21:04:32Z | Precision: exact | Status: active
-    Freshness basis: Georgia Southern set a school record with 12 sacks in its 41-3 win over Louisiana Tech Saturday.
+    Freshness basis: Georgia Southern set a school record with 12 sacks and secured home-field hosting rights for the Sun Belt championship.
     Entities: Georgia Southern Eagles, Louisiana Tech Bulldogs
     Candidate IDs: cand-8494eeca5ddce509
     Source [ESPN/espn-ncaaf]: http://www.espn.com/ncf/recap?gameId=401869954
 
- 6. [PLAYOFF] Harvard advanced in the FCS playoffs by beating Monmouth 41-34 as Cole Allen's 46-yard touchdown run with 34 seconds left provided the winning score. (priority 80, age 0.48h)
-    Compact headline: Harvard advances after Cole Allen's late 46-yard touchdown
-    Occurred: 2026-11-28T21:02:32Z | Precision: exact | Status: active
-    Freshness basis: Harvard beat Monmouth 41-34 Saturday on Cole Allen's 46-yard touchdown run with 34 seconds remaining.
-    Entities: Harvard Crimson, Monmouth Hawks, Cole Allen, FCS playoffs
-    Candidate IDs: cand-c91e36d6c92aff07
-    Source [ESPN/espn-ncaaf]: http://www.espn.com/ncf/recap?gameId=401934095
-
- 7. [ADVANCEMENT] North Carolina became bowl eligible in Bill Belichick's second season after beating N.C. State 35-6 behind Travis Burgess' 373 passing yards and three touchdowns. (priority 79, age 0.70h)
-    Compact headline: Belichick's North Carolina becomes bowl eligible
+ 6. [ADVANCEMENT] North Carolina became bowl eligible in Bill Belichick's second season after beating N.C. State 35-6 behind Travis Burgess' 373 passing yards and three touchdowns. (priority 77, age 1.20h)
+    Compact headline: Belichick's Tar Heels reach bowl eligibility with 35-6 win
     Occurred: 2026-11-28T20:49:34Z | Precision: exact | Status: active
-    Freshness basis: North Carolina beat N.C. State 35-6 Saturday to become bowl eligible in Bill Belichick's second season.
+    Freshness basis: North Carolina beat N.C. State 35-6 Saturday to become bowl eligible.
     Entities: North Carolina Tar Heels, NC State Wolfpack, Bill Belichick, Travis Burgess
     Candidate IDs: cand-61071633d5709806
     Source [ESPN/espn-ncaaf]: http://www.espn.com/ncf/recap?gameId=401858313
+
+ 7. [ADVANCEMENT] Central Michigan beat Ball State 17-10 to become bowl eligible, with Nick Woodford rushing for 156 yards and Mayson Hitchens making a late interception. (priority 76, age 1.04h)
+    Compact headline: Central Michigan reaches bowl eligibility after late interception
+    Occurred: 2026-11-28T20:59:32Z | Precision: exact | Status: active
+    Freshness basis: Central Michigan beat Ball State 17-10 Saturday to become bowl eligible.
+    Entities: Central Michigan Chippewas, Ball State Cardinals, Nick Woodford, Mayson Hitchens
+    Candidate IDs: cand-2496bea6cb5b2a16
+    Source [ESPN/espn-ncaaf]: http://www.espn.com/ncf/recap?gameId=401866474
 
 ############################################################################
 SPECIAL EVENTS
@@ -283,17 +284,17 @@ SPECIAL EVENTS
 Davis Cup (Tennis)
 ----------------------------------------------------------------------------
 
- 1. [ADVANCEMENT] Defending champion Italy advanced to the Davis Cup final by beating the Czech Republic 2-1 after winning the deciding doubles match. (priority 82, age 16.92h)
+ 1. [ADVANCEMENT] Defending champion Italy advanced to the Davis Cup final after Lorenzo Musetti and Andrea Vavassori won the deciding doubles match for a 2-1 victory over Czech Republic. (priority 82, age 17.43h)
     Compact headline: Italy reaches Davis Cup final after deciding doubles win
-    Freshness basis: Italy defeated the Czech Republic 2-1 and advanced to the Davis Cup final Friday.
+    Freshness basis: Italy beat Czech Republic 2-1 in the Davis Cup semifinal to reach the final.
     Candidate IDs: cand-a4fc260c5dfcbb64
     Source [ESPN/espn-atp]: https://www.espn.com/tennis/story/_/id/50618699/italy-advances-davis-cup-final-win-czech-republic
 
 Qatar Grand Prix (Formula 1)
 ----------------------------------------------------------------------------
 
- 1. [QUALIFYING] George Russell took pole for the Qatar Grand Prix after topping all three qualifying sessions, with Kimi Antonelli starting behind him. (priority 80, age 1.55h)
-    Compact headline: George Russell takes Qatar GP pole after qualifying sweep
-    Freshness basis: George Russell took pole for the Qatar Grand Prix after topping all three qualifying sessions Saturday.
+ 1. [QUALIFYING] George Russell took pole position for the Qatar Grand Prix after topping all three qualifying sessions, with Kimi Antonelli lining up behind him. (priority 82, age 2.05h)
+    Compact headline: George Russell takes Qatar GP pole for Mercedes
+    Freshness basis: George Russell secured Qatar Grand Prix pole after leading all three qualifying sessions.
     Candidate IDs: cand-de1542e7d501877d
     Source [ESPN/espn-f1]: https://www.espn.com/f1/story/_/id/50603973/george-russell-qualifying-qatar-grand-prix-formula-1
