@@ -1,169 +1,177 @@
 SPORTS BIG BOARD — SPORTS TICKER A4
-Updated: 2026-11-29T21:31:16Z
+Updated: 2026-11-29T22:01:13Z
 Global headline budget: 32/30-35 total
 Compact headline length: target <= 80 chars; hard max 96
 Primary display copy: item.text (standalone polished update); headline is compact metadata
 Freshness window: last 24.0 hours
 Discovery: Highlightly + decisive parsing + result-story promotion + final relevance gate + game-event fusion + validated special events + hardened FBS identity + bounded ESPN football summary fallback + ESPN JSON news + ESPN FBS scoreboard context + official league pages; no OpenAI web search
 Editor model: gpt-5.6-luna
-Candidate hash: 57008667e9d5d0ddab552ab0e8d79e93e0cac6ea4af22d6d8ed32e27dd60e4f1
+Candidate hash: 2d83f782456ab9a14d0a59bda62d5bab75f386757654920eb225d4635dd31e1a
 
 ============================================================================
 MLB  [OFFSEASON]
 ============================================================================
 
- 1. [SIGNING] The Mets agreed to an eight-year, $130 million extension with Carson Benge, the largest deal in club history for a pre-arbitration player. (priority 88, age 20.11h)
-    Compact headline: Mets give Carson Benge record $130M extension
+ 1. [SIGNING] The Mets agreed to an eight-year, $130 million extension with Carson Benge, the largest contract the club has given a pre-arbitration player. (priority 88, age 20.61h)
+    Compact headline: Mets give Carson Benge record eight-year, $130M extension
     Occurred: 2026-11-29T01:24:30Z | Precision: exact | Status: active
     Freshness basis: The Mets and Carson Benge agreed to an eight-year, $130 million extension Sunday.
     Entities: New York Mets, Carson Benge
     Candidate IDs: cand-7e621df80df2a263
     Source [ESPN/espn-mlb]: https://www.espn.com/mlb/story/_/id/50626450/sources-mets-extend-carson-benge-8-year-130m-deal
 
- 2. [SIGNING] Free-agent left-hander Shota Imanaga agreed to a three-year, $51 million contract with Texas. (priority 78, age 4.32h)
-    Compact headline: Rangers add Shota Imanaga on three-year, $51M deal
+ 2. [SIGNING] Free-agent left-hander Shota Imanaga agreed to a three-year, $51 million contract with the Rangers after pitching for the Cubs. (priority 80, age 4.82h)
+    Compact headline: Rangers land Shota Imanaga on three-year, $51M deal
     Occurred: 2026-11-29T17:12:08Z | Precision: exact | Status: active
-    Freshness basis: Shota Imanaga agreed to a three-year, $51 million contract with the Rangers Sunday.
-    Entities: Texas Rangers, Shota Imanaga
+    Freshness basis: Shota Imanaga agreed to a three-year, $51 million contract with Texas Saturday.
+    Entities: Texas Rangers, Shota Imanaga, Chicago Cubs
     Candidate IDs: cand-19c516cbf26217bb
     Source [ESPN/espn-mlb]: https://www.espn.com/mlb/story/_/id/50632981/imanaga-join-rangers-pitching-staff-3-year-deal-sources-say
 
- 3. [CONTRACT] Adrian Morejon and the Blue Jays agreed to a record five-year, $115 million contract. (priority 84, age 22.21h)
-    Compact headline: Blue Jays land Adrian Morejon on record $115M deal
+ 3. [CONTRACT] Adrian Morejon and the Blue Jays agreed to a record five-year, $115 million contract, adding a major left-handed arm to Toronto’s staff. (priority 84, age 22.71h)
+    Compact headline: Blue Jays agree to record $115M deal with Adrian Morejon
     Occurred: 2026-11-28T23:18:51Z | Precision: exact | Status: active
     Freshness basis: Adrian Morejon and Toronto agreed to a record five-year, $115 million contract Saturday.
     Entities: Toronto Blue Jays, Adrian Morejon
     Candidate IDs: cand-fee60ab0fb80177f
     Source [ESPN/espn-mlb]: https://www.espn.com/mlb/story/_/id/50625426/sources-adrian-morejon-blue-jays-reach-115m-contract
 
- 4. [SIGNING] The White Sox agreed with first-time All-Star right-hander Nick Martinez on a two-year, $44 million deal. (priority 74, age 23.58h)
-    Compact headline: White Sox sign first-time All-Star Nick Martinez
-    Occurred: 2026-11-28T21:56:27Z | Precision: exact | Status: active
-    Freshness basis: The White Sox and Nick Martinez agreed to a two-year, $44 million deal on Nov. 28.
-    Entities: Chicago White Sox, Nick Martinez
-    Candidate IDs: cand-f5f63d2143a2495b
-    Source [ESPN/espn-mlb]: https://www.espn.com/mlb/story/_/id/50624714/sources-nick-martinez-white-sox-reach-2-year-44m-deal
-
 ============================================================================
 NFL  [ACTIVE]
 ============================================================================
 
- 1. [INJURY] New England placed wide receiver A.J. Brown on injured reserve, sidelining him for at least the next four games. (priority 76, age 9.46h)
+ 1. [INJURY] Texans All-Pro defensive end Will Anderson Jr. was ruled out after being poked in the eye during Sunday's game against Baltimore. (priority 78, age 0.14h)
+    Compact headline: Texans lose Will Anderson Jr. after eye injury
+    Occurred: 2026-11-29T21:52:34Z | Precision: exact | Status: active
+    Freshness basis: Houston ruled Will Anderson Jr. out after an eye injury during Sunday's game.
+    Entities: Houston Texans, Will Anderson Jr., Baltimore Ravens
+    Candidate IDs: cand-d81976cb70f06b3b
+    Source [ESPN/espn-nfl]: https://www.espn.com/nfl/story/_/id/50636193/texans-all-pro-de-anderson-ruled-being-poked-eye
+
+ 2. [INJURY] New England placed wide receiver A.J. Brown on injured reserve, sidelining him for at least the next four games. (priority 79, age 9.96h)
     Compact headline: Patriots place A.J. Brown on injured reserve
     Occurred: 2026-11-29T12:03:34Z | Precision: exact | Status: active
-    Freshness basis: The Patriots placed A.J. Brown on injured reserve Saturday, guaranteeing at least four missed games.
+    Freshness basis: The Patriots placed A.J. Brown on injured reserve Saturday, ensuring he will miss at least four games.
     Entities: New England Patriots, A.J. Brown
     Candidate IDs: cand-91276e1512fb63b6
     Source [ESPN/espn-nfl]: https://www.espn.com/nfl/story/_/id/50625118/patriots-star-wr-aj-brown-placed-ir-latest-setback
 
- 2. [INJURY] Bengals wide receiver Tee Higgins was inactive against New Orleans because of a hamstring injury. (priority 74, age 0.20h)
-    Compact headline: Tee Higgins inactive for Bengals due to hamstring injury
+ 3. [RESULT] C.J. Stroud threw for 346 yards and two touchdowns, and Ka’imi Fairbairn’s 57-yard field goal in overtime lifted the Houston Texans to a 26-23 win over the Baltimore Ravens on Sunday. (priority 82, age 0.29h)
+    Compact headline: Fairbairn’s 57-yard OT field goal lifts Texans over Ravens
+    Occurred: 2026-11-29T21:43:33Z | Precision: exact | Status: active
+    Freshness basis: Houston beat Baltimore 26-23 in overtime on Ka’imi Fairbairn’s 57-yard field goal Sunday.
+    Entities: Houston Texans, Baltimore Ravens, Ka'imi Fairbairn, C.J. Stroud
+    Candidate IDs: cand-ea1ee564c7f9917c
+    Source [ESPN/espn-nfl]: http://www.espn.com/nfl/recap?gameId=401873085
+
+ 4. [INJURY] Cincinnati wide receiver Tee Higgins was inactive Sunday against New Orleans because of a hamstring injury. (priority 67, age 0.69h)
+    Compact headline: Tee Higgins inactive for Bengals-Saints with hamstring injury
     Occurred: 2026-11-29T21:19:34Z | Precision: exact | Status: active
-    Freshness basis: Cincinnati listed Tee Higgins inactive for Sunday's game because of a hamstring injury.
-    Entities: Cincinnati Bengals, Tee Higgins
+    Freshness basis: Cincinnati made Tee Higgins inactive for Sunday's game because of a hamstring injury.
+    Entities: Cincinnati Bengals, Tee Higgins, New Orleans Saints
     Candidate IDs: cand-5d2f0f1f1a826d25
     Source [ESPN/espn-nfl]: https://www.espn.com/nfl/story/_/id/50633582/bengals-wr-tee-higgins-inactive-due-hamstring-injury
 
- 3. [INJURY] Houston ruled out All-Pro defensive end Will Anderson Jr. after he was poked in the eye during the first quarter against Baltimore. (priority 73, age 0.15h)
-    Compact headline: Texans rule out Will Anderson Jr. after eye injury
-    Occurred: 2026-11-29T21:22:21Z | Precision: exact | Status: active
-    Freshness basis: Houston ruled Will Anderson Jr. out Sunday after a first-quarter eye injury against Baltimore.
-    Entities: Houston Texans, Will Anderson Jr.
-    Candidate IDs: cand-d81976cb70f06b3b
-    Source [ESPN/espn-nfl]: https://www.espn.com/nfl/story/_/id/50636193/texans-all-pro-de-anderson-ruled-being-poked-eye
-
- 4. [STREAK] Chris Rodriguez scored three touchdowns for the first time in his NFL career as Jacksonville beat Tennessee 37-20 for its sixth straight series victory. (priority 76, age 0.30h)
-    Compact headline: Jaguars roll past Titans 37-20 for sixth straight series win
-    Occurred: 2026-11-29T21:13:33Z | Precision: exact | Status: active
-    Freshness basis: Jacksonville beat Tennessee 37-20 Sunday to extend its series winning streak to six games.
-    Entities: Jacksonville Jaguars, Tennessee Titans, Chris Rodriguez
-    Candidate IDs: cand-11a756d27ed89f34
-    Source [ESPN/espn-nfl]: http://www.espn.com/nfl/recap?gameId=401873090
-
- 5. [DEPTH_CHART] Kansas City is changing kickers, with Justin Tucker taking over for Harrison Butker against the Rams on Thursday night. (priority 73, age 1.25h)
+ 5. [DEPTH_CHART] Kansas City is changing kickers, with Justin Tucker replacing Harrison Butker for Thursday night’s game against the Rams. (priority 73, age 1.75h)
     Compact headline: Chiefs bench Harrison Butker for Justin Tucker
     Occurred: 2026-11-29T20:16:18Z | Precision: exact | Status: active
-    Freshness basis: Andy Reid announced Sunday that Justin Tucker will replace Harrison Butker for Kansas City's Thursday game.
-    Entities: Kansas City Chiefs, Justin Tucker, Harrison Butker
+    Freshness basis: Andy Reid announced Sunday that Justin Tucker will replace Harrison Butker for Kansas City’s next game.
+    Entities: Kansas City Chiefs, Harrison Butker, Justin Tucker
     Candidate IDs: cand-a7c32040ef8feb47
     Source [ESPN/espn-nfl]: https://www.espn.com/nfl/story/_/id/50634772/chiefs-benching-struggling-kicker-butker-favor-tucker
 
- 6. [RESULT] Minnesota's defense returned to form by flustering Michael Penix Jr. into three fourth-quarter turnovers, and the Vikings outlasted the Atlanta... (priority 72, age 0.06h)
-    Compact headline: Vikings force three late turnovers to beat Falcons 28-14
-    Occurred: 2026-11-29T21:27:39Z | Precision: exact | Status: active
-    Freshness basis: Minnesota defeated Atlanta 28-14 Sunday after forcing three fourth-quarter turnovers.
-    Entities: Minnesota Vikings, Atlanta Falcons, Michael Penix Jr.
-    Candidate IDs: cand-2f6e661417f7d433
-    Source [ESPN/espn-nfl]: http://www.espn.com/nfl/recap?gameId=401873084
+ 6. [RETURN] Cincinnati activated wide receiver Andrei Iosivas from injured reserve after he missed eight games. (priority 73, age 5.38h)
+    Compact headline: Bengals activate Andrei Iosivas after eight-game absence
+    Occurred: 2026-11-29T16:38:12Z | Precision: exact | Status: active
+    Freshness basis: The Bengals activated Andrei Iosivas from injured reserve Saturday after an eight-game absence.
+    Entities: Cincinnati Bengals, Andrei Iosivas
+    Candidate IDs: cand-622c41ebdefda23c
+    Source [ESPN/espn-nfl]: https://www.espn.com/nfl/story/_/id/50626626/bengals-activate-wr-andrei-iosivas-ir-missing-8-games
+
+ 7. [RESULT] Geno Smith threw for 243 yards and Isaiah Davis’ 93-yard kickoff return helped New York beat Miami 23-12 for its first road win there since 2014. (priority 72, age 0.44h)
+    Compact headline: Jets end 10-game Miami road skid with 23-12 win
+    Occurred: 2026-11-29T21:34:33Z | Precision: exact | Status: active
+    Freshness basis: The Jets beat the Dolphins 23-12 Sunday, ending a 10-game road losing streak in Miami.
+    Entities: New York Jets, Miami Dolphins, Geno Smith, Isaiah Davis
+    Candidate IDs: cand-d696b478d1be9ef0
+    Source [ESPN/espn-nfl]: http://www.espn.com/nfl/recap?gameId=401873089
 
 ============================================================================
 NBA  [ACTIVE]
 ============================================================================
 
- 1. [COACHING] Washington fired coach Brian Keefe, with team president Michael Winger citing a lack of effort, accountability and team identity. (priority 78, age 2.31h)
-    Compact headline: Wizards fire Brian Keefe over effort and accountability
-    Occurred: 2026-11-29T19:12:35Z | Precision: exact | Status: active
-    Freshness basis: Washington fired Brian Keefe and cited effort, accountability and team identity as reasons for the change.
-    Entities: Washington Wizards, Brian Keefe, Michael Winger
-    Candidate IDs: cand-44d1742e47462796
-    Source [ESPN/espn-nba]: https://www.espn.com/nba/story/_/id/50635048/wizards-cite-lack-effort-accountability-coaching-change
-
- 2. [COACHING] Washington fired coach Brian Keefe after a blowout loss; he finished his tenure with a 50-173 record across four seasons. (priority 78, age 7.38h)
+ 1. [COACHING] Washington fired coach Brian Keefe after a blowout loss to Orlando; Keefe finished his tenure with a 50-173 record across four seasons. (priority 82, age 7.88h)
     Compact headline: Wizards fire Brian Keefe after 50-173 tenure
     Occurred: 2026-11-29T14:08:18Z | Precision: exact | Status: active
-    Freshness basis: The Wizards fired Brian Keefe Sunday after a blowout loss, ending his four-season tenure.
+    Freshness basis: The Wizards fired Brian Keefe Sunday after a blowout loss to the Magic.
     Entities: Washington Wizards, Brian Keefe
     Candidate IDs: cand-99dca46150f92289
     Source [ESPN/espn-nba]: https://www.espn.com/nba/story/_/id/50629103/wizards-fire-head-coach-brian-keefe-sources-say
 
- 3. [SLUMP] Milwaukee handed Oklahoma City its fourth straight loss, the Thunder’s longest losing streak in four years. (priority 75, age 5.40h)
-    Compact headline: Thunder drop fourth straight in loss to Bucks
-    Occurred: 2026-11-29T16:07:24Z | Precision: exact | Status: active
-    Freshness basis: Oklahoma City lost its fourth straight game to Milwaukee Saturday, its longest skid in four years.
-    Entities: Oklahoma City Thunder, Milwaukee Bucks
-    Candidate IDs: cand-77bb76df48a1a8a6
-    Source [ESPN/espn-nba]: https://www.espn.com/nba/story/_/id/50629974/thunder-falter-vs-bucks-lose-fourth-straight-game
+ 2. [INJURY] Philadelphia was without Joel Embiid, LeBron James and Jaylen Brown in its 131-93 loss to Houston. (priority 75, age 17.22h)
+    Compact headline: Embiid, LeBron and Brown miss Sixers’ loss to Rockets
+    Occurred: 2026-11-29T04:47:44Z | Precision: exact | Status: active
+    Freshness basis: Joel Embiid, LeBron James and Jaylen Brown were all out for Philadelphia's loss to Houston.
+    Entities: Philadelphia 76ers, Joel Embiid, LeBron James, Jaylen Brown, Houston Rockets
+    Candidate IDs: cand-5f16c3cc7257ef1e
+    Source [ESPN/espn-nba]: https://www.espn.com/nba/story/_/id/50619298/source-sixers-joel-embiid-lebron-james-jaylen-brown-all-rockets
+
+ 3. [RETURN] Ja Morant returned for Portland against New Orleans after missing nearly a month with a hamstring strain. (priority 78, age 0.16h)
+    Compact headline: Ja Morant returns after missing nearly a month
+    Occurred: 2026-11-29T21:51:25Z | Precision: exact | Status: active
+    Freshness basis: Ja Morant returned to Portland’s lineup Sunday after missing nearly a month with a hamstring strain.
+    Entities: Portland Trail Blazers, Ja Morant, New Orleans Pelicans
+    Candidate IDs: cand-e8ae08a827964b61
+    Source [ESPN/espn-nba]: https://www.espn.com/nba/story/_/id/50637728/ja-morant-returns-missing-month-hamstring-strain
+
+ 4. [COACHING] Washington fired coach Brian Keefe, with president Michael Winger citing a lack of effort, accountability and team identity. (priority 76, age 2.81h)
+    Compact headline: Wizards fire Brian Keefe over effort and accountability
+    Occurred: 2026-11-29T19:12:35Z | Precision: exact | Status: active
+    Freshness basis: Washington fired Brian Keefe and cited effort, accountability and team identity in the coaching change.
+    Entities: Washington Wizards, Brian Keefe, Michael Winger
+    Candidate IDs: cand-44d1742e47462796
+    Source [ESPN/espn-nba]: https://www.espn.com/nba/story/_/id/50635048/wizards-cite-lack-effort-accountability-coaching-change
 
 ============================================================================
 NHL  [ACTIVE]
 ============================================================================
 
- 1. [RECORD] Cutter Gauthier tied an NHL record by scoring the 20th goal of his phenomenal November. (priority 86, age 7.27h)
+ 1. [RECORD] Anaheim’s Cutter Gauthier scored his 20th goal of November to tie an NHL record. (priority 88, age 7.77h)
     Compact headline: Cutter Gauthier ties NHL record with 20th November goal
     Occurred: 2026-11-29T14:15:07Z | Precision: exact | Status: active
-    Freshness basis: Cutter Gauthier tied an NHL record by scoring the 20th goal of his phenomenal November.
+    Freshness basis: Anaheim’s Cutter Gauthier scored his 20th goal of November to tie an NHL record.
     Entities: Anaheim Ducks, Cutter Gauthier
     Candidate IDs: cand-1bb6e962cb615edf
     Source [ESPN/espn-nhl]: https://www.espn.com/nhl/story/_/id/50631611/cutter-gauthier-ties-nhl-record-20th-goal-november
 
- 2. [MILESTONE] Brock Nelson had his sixth career hat trick, Artturi Lehkonen had his team-leading 18th goal and T.J. Hughes had two assists as the Colorado Avalanche defeated the San Jose Sharks 6-3 on Saturday night. (priority 79, age 16.38h)
-    Compact headline: Brock Nelson records sixth career hat trick for Avalanche
-    Occurred: 2026-11-29T05:08:33Z | Precision: exact | Status: active
-    Freshness basis: Brock Nelson scored his sixth career hat trick in Colorado's 6-3 win over San Jose.
-    Entities: Colorado Avalanche, San Jose Sharks, Brock Nelson
-    Candidate IDs: cand-2915b22f15186216
-    Source [ESPN/espn-nhl]: http://www.espn.com/nhl/recap?gameId=401892820
-
- 3. [RECORD] Cutter Gauthier tied the NHL’s November scoring record, but Los Angeles beat Anaheim 5-4 on Erik Haula’s tiebreaking goal with 5:48 remaining. (priority 77, age 16.51h)
-    Compact headline: Gauthier’s record-tying goal comes in Kings’ 5-4 win
+ 2. [RECORD] Cutter Gauthier scores 20th goal of November, but Laferriere's 4 points lead Kings past Ducks 5-4. (priority 84, age 17.01h)
+    Compact headline: Gauthier ties NHL November goal record in Kings loss
     Occurred: 2026-11-29T05:00:33Z | Precision: exact | Status: active
-    Freshness basis: Los Angeles defeated Anaheim 5-4 Saturday after Erik Haula scored the tiebreaking goal late in the third period.
-    Entities: Los Angeles Kings, Anaheim Ducks, Cutter Gauthier, Erik Haula
+    Freshness basis: Cutter Gauthier scored his 20th November goal as Los Angeles defeated Anaheim 5-4 Saturday.
+    Entities: Anaheim Ducks, Los Angeles Kings, Cutter Gauthier, Erik Haula
     Candidate IDs: cand-53953cfff6146207
     Source [ESPN/espn-nhl]: http://www.espn.com/nhl/recap?gameId=401892821
 
- 4. [MILESTONE] William Karlsson scored a hat trick Saturday and moved to second on Vegas’ career scoring list. (priority 79, age 21.21h)
-    Compact headline: William Karlsson hat trick moves him to No. 2 in Vegas
+ 3. [MILESTONE] William Karlsson scored three goals Saturday as Vegas beat Montreal 6-2 and he moved to second on the club’s career points list. (priority 79, age 21.71h)
+    Compact headline: William Karlsson’s hat trick moves him to No. 2 in Vegas
     Occurred: 2026-11-29T00:18:32Z | Precision: exact | Status: active
-    Freshness basis: William Karlsson scored a hat trick Saturday and moved to second on Vegas’ career scoring list.
+    Freshness basis: William Karlsson scored three goals Saturday as Vegas beat Montreal 6-2 and he moved to second on the club’s career points list.
     Entities: Vegas Golden Knights, Montreal Canadiens, William Karlsson
     Candidate IDs: cand-6881b1a04320c781
     Source [ESPN/espn-nhl]: http://www.espn.com/nhl/recap?gameId=401892810
 
- 5. [STREAK] Connor Hellebuyck made 30 saves against his former team as New Jersey beat Winnipeg 2-1 for its fourth consecutive victory. (priority 75, age 18.70h)
-    Compact headline: Hellebuyck stops 30 against Jets in Devils' fourth straight
+ 4. [MILESTONE] Brock Nelson recorded his sixth career hat trick and Colorado defeated San Jose 6-3, with Artturi Lehkonen adding his team-leading 18th goal. (priority 77, age 16.88h)
+    Compact headline: Nelson’s sixth career hat trick leads Avalanche past Sharks
+    Occurred: 2026-11-29T05:08:33Z | Precision: exact | Status: active
+    Freshness basis: Brock Nelson scored three times in Colorado's 6-3 win over San Jose Saturday.
+    Entities: Colorado Avalanche, San Jose Sharks, Brock Nelson, Artturi Lehkonen
+    Candidate IDs: cand-2915b22f15186216
+    Source [ESPN/espn-nhl]: http://www.espn.com/nhl/recap?gameId=401892820
+
+ 5. [RETURN] Connor Hellebuyck made 30 saves in his first start against Winnipeg since leaving the Jets, helping New Jersey win 2-1 for its fourth straight victory. (priority 76, age 19.19h)
+    Compact headline: Hellebuyck stops 30 against former team in Devils win
     Occurred: 2026-11-29T02:49:34Z | Precision: exact | Status: active
-    Freshness basis: New Jersey defeated Winnipeg 2-1 for its fourth straight win behind Connor Hellebuyck's 30 saves.
+    Freshness basis: Connor Hellebuyck made 30 saves against Winnipeg in New Jersey's 2-1 win Saturday.
     Entities: New Jersey Devils, Winnipeg Jets, Connor Hellebuyck
     Candidate IDs: cand-6c4fecda4136b0e8
     Source [ESPN/espn-nhl]: http://www.espn.com/nhl/recap?gameId=401892813
@@ -172,45 +180,37 @@ NHL  [ACTIVE]
 EPL  [ACTIVE]
 ============================================================================
 
- 1. [STREAK] Bournemouth extended its club-record winning streak to 11 matches as Justin Kluivert’s second-half goal secured a 2-1 win at Fulham. (priority 84, age 5.10h)
-    Compact headline: Bournemouth extend club-record streak to 11 wins
+ 1. [STANDINGS] Arsenal and Manchester City drew 2-2, with Arsenal retaining a six-point Premier League lead after a controversial late penalty appeal. (priority 80, age 3.07h)
+    Compact headline: Arsenal hold six-point lead after 2-2 draw with City
+    Occurred: 2026-11-29T18:57:02Z | Precision: exact | Status: active
+    Freshness basis: Arsenal drew Manchester City 2-2 Sunday and retained a six-point Premier League lead.
+    Entities: Arsenal, Manchester City
+    Candidate IDs: cand-298f82eb1baf701b
+    Source [ESPN/espn-epl]: http://www.espn.com/soccer/report/_/gameId/401878753
+
+ 2. [STREAK] Bournemouth extended its club-record winning streak to 11 matches when Justin Kluivert’s second-half goal secured a 2-1 win over Fulham. (priority 84, age 5.60h)
+    Compact headline: Bournemouth win 11th straight, set club record
     Occurred: 2026-11-29T16:25:24Z | Precision: exact | Status: active
-    Freshness basis: Bournemouth beat Fulham 2-1 Sunday to extend its club-record winning streak to 11 matches.
+    Freshness basis: Bournemouth beat Fulham 2-1 Sunday for an 11th consecutive victory, extending the club record.
     Entities: AFC Bournemouth, Fulham, Justin Kluivert
     Candidate IDs: cand-d25f9d82202d81f7
     Source [ESPN/espn-epl]: http://www.espn.com/soccer/report/_/gameId/401879228
 
- 2. [STANDINGS] Manchester United lost 4-0 at home to Brentford and faced the possibility of dropping to the bottom of the Premier League. (priority 78, age 18.82h)
-    Compact headline: Man United risk bottom place after 4-0 Brentford loss
-    Occurred: 2026-11-29T02:41:50Z | Precision: exact | Status: active
-    Freshness basis: Manchester United lost 4-0 to Brentford Saturday and could fall to last place.
-    Entities: Manchester United, Brentford
-    Candidate IDs: cand-3b2c7154d1cf12c4
-    Source [ESPN/espn-epl]: https://www.espn.com/soccer/story/_/id/50622177/man-united-brentford-premier-league
-
- 3. [INJURY] Arsenal midfielder Declan Rice missed the Manchester City match and is expected to be out for only days. (priority 73, age 4.58h)
-    Compact headline: Declan Rice out for days after missing Man City clash
+ 3. [INJURY] Declan Rice missed Arsenal's squad for the Manchester City match and is expected to be out for days with an injury. (priority 72, age 5.08h)
+    Compact headline: Arsenal’s Declan Rice out for days after City clash
     Occurred: 2026-11-29T16:56:34Z | Precision: exact | Status: active
-    Freshness basis: Declan Rice missed Arsenal's Sunday match against Manchester City and is expected to be out for days.
-    Entities: Arsenal, Declan Rice
+    Freshness basis: Declan Rice missed Arsenal's match against Manchester City and is expected to be out for days.
+    Entities: Arsenal, Declan Rice, Manchester City
     Candidate IDs: cand-0ecf3d417c341e9c
     Source [ESPN/espn-epl]: https://www.espn.com/soccer/story/_/id/50632983/david-raya-arsenal-declan-rice-manchester-city
 
- 4. [STANDINGS] Hull City won 3-2 at Crystal Palace for its second straight victory, leaving Palace at the bottom of the Premier League. (priority 71, age 4.91h)
-    Compact headline: Hull beat bottom club Crystal Palace 3-2
+ 4. [RESULT] Crystal Palace remain bottom after Hull triumph in London for back-to-back wins. (priority 72, age 5.41h)
+    Compact headline: Hull win again as Palace remain bottom after 3-2 loss
     Occurred: 2026-11-29T16:36:29Z | Precision: exact | Status: active
-    Freshness basis: Hull beat Crystal Palace 3-2 on Sunday for its second consecutive win, while Palace remained bottom.
-    Entities: Hull City, Crystal Palace
+    Freshness basis: Hull City beat Crystal Palace 3-2 for its second straight win, while Palace remained bottom.
+    Entities: Hull City, Crystal Palace, Premier League
     Candidate IDs: cand-afe5d8aeb52f7ef7
     Source [ESPN/espn-epl]: http://www.espn.com/soccer/report/_/gameId/401879230
-
- 5. [STREAK] Everton held Liverpool to a 1-1 Merseyside derby draw, ending Liverpool's three-match winning streak through Jeremie Frimpong's own goal. (priority 76, age 6.50h)
-    Compact headline: Everton end Liverpool's winning run in 1-1 derby draw
-    Occurred: 2026-11-29T15:01:01Z | Precision: exact | Status: active
-    Freshness basis: Everton and Liverpool drew 1-1 in Sunday's Merseyside derby, ending Liverpool's three-match winning run.
-    Entities: Everton, Liverpool, Jeremie Frimpong
-    Candidate IDs: cand-314cb7042b54ceb3
-    Source [ESPN/espn-epl]: http://www.espn.com/soccer/report/_/gameId/401879229
 
 ============================================================================
 MLS  [POSTSEASON]
@@ -222,80 +222,81 @@ MLS  [POSTSEASON]
 NCAAF  [ACTIVE]
 ============================================================================
 
- 1. [PLAYOFF] Washington stunned Oregon 33-27 in double overtime, eliminating the Ducks from Big Ten title-game and College Football Playoff contention. (priority 86, age 6.61h)
-    Compact headline: Washington's 2OT win eliminates Oregon from CFP race
-    Occurred: 2026-11-29T14:54:34Z | Precision: exact | Status: active
-    Freshness basis: Washington beat Oregon 33-27 in double overtime, ending Oregon's Big Ten title and CFP hopes.
-    Entities: Washington Huskies, Oregon Ducks
-    Candidate IDs: cand-f05af5ad92510dfe
-    Source [ESPN/espn-ncaaf]: https://www.espn.com/college-football/story/_/id/50629589/washington-stuns-oregon-stomps-ducks-big-ten-title-hopes
+ 1. [UPSET] Demond Williams Jr. threw three touchdown passes and ran for a score and Washington outlasted No. 14 Oregon 33-27 in double overtime Saturday night, leaving the Ducks out of the Big Ten title game and likely dashing their College Football Playoff... (priority 92, age 15.98h)
+    Compact headline: Washington stuns No. 14 Oregon in 2OT, ends CFP hopes
+    Occurred: 2026-11-29T06:02:32Z | Precision: exact | Status: active
+    Freshness basis: Washington beat No. 14 Oregon 33-27 in double overtime Saturday, eliminating Oregon from the Big Ten title game.
+    Entities: Washington Huskies, Oregon Ducks, Demond Williams Jr.
+    Candidate IDs: cand-1cc12d87b96b72f7
+    Source [ESPN/espn-ncaaf]: http://www.espn.com/ncf/recap?gameId=401858541
 
- 2. [UPSET] Already out of the Southeastern Conference championship game, No. 6 Alabama probably got knocked out of the College Football Playoff with a 30-23 loss to Auburn in the rivalry game known as the Iron Bowl on Saturday night. (priority 90, age 16.06h)
-    Compact headline: Auburn stuns No. 6 Alabama, imperiling CFP hopes
+ 2. [ADVANCEMENT] Indiana beat Purdue 41-14, then clinched a place in the Big Ten championship game when Oregon lost to Washington in double overtime. (priority 88, age 8.53h)
+    Compact headline: Indiana clinches Big Ten title game berth after Purdue win
+    Occurred: 2026-11-29T13:29:31Z | Precision: exact | Status: active
+    Freshness basis: Indiana beat Purdue 41-14 and clinched a Big Ten title game berth after Washington defeated Oregon Saturday.
+    Entities: Indiana Hoosiers, Purdue Boilermakers
+    Candidate IDs: cand-7551190c6a6e999f
+    Source [ESPN/espn-ncaaf]: https://www.espn.com/college-football/story/_/id/50629650/indiana-routs-purdue-later-clinches-big-ten-title-game-berth
+
+ 3. [UPSET] Already out of the Southeastern Conference championship game, No. 6 Alabama probably got knocked out of the College Football Playoff with a 30-23 loss to Auburn in the rivalry game known as the Iron Bowl on Saturday night. (priority 86, age 16.56h)
+    Compact headline: Auburn beats No. 6 Alabama, puts CFP hopes in peril
     Occurred: 2026-11-29T05:27:32Z | Precision: exact | Status: active
-    Freshness basis: Auburn defeated No. 6 Alabama 30-23 Saturday, putting Alabama’s CFP hopes in serious jeopardy.
+    Freshness basis: Auburn beat No. 6 Alabama 30-23 in the Iron Bowl Saturday, putting Alabama’s CFP hopes in peril.
     Entities: Auburn Tigers, Alabama Crimson Tide
     Candidate IDs: cand-8afb402770aa99c9
     Source [ESPN/espn-ncaaf]: http://www.espn.com/ncf/recap?gameId=401856757
 
- 3. [ADVANCEMENT] Indiana beat Purdue 41-14, then clinched a Big Ten championship-game berth when Oregon lost to Washington in double overtime. (priority 88, age 8.03h)
-    Compact headline: Indiana clinches Big Ten title-game berth after Purdue rout
-    Occurred: 2026-11-29T13:29:31Z | Precision: exact | Status: active
-    Freshness basis: Indiana defeated Purdue 41-14 and clinched a Big Ten title-game berth Saturday after Oregon’s loss.
-    Entities: Indiana Hoosiers, Purdue Boilermakers, Big Ten
-    Candidate IDs: cand-7551190c6a6e999f
-    Source [ESPN/espn-ncaaf]: https://www.espn.com/college-football/story/_/id/50629650/indiana-routs-purdue-later-clinches-big-ten-title-game-berth
+ 4. [PLAYOFF] No. 15 seed Montana beat Incarnate Word 48-32 in the FCS playoffs as Keali'i Ah Yat threw four touchdown passes. (priority 80, age 16.58h)
+    Compact headline: Montana advances in FCS playoffs behind four TD passes
+    Occurred: 2026-11-29T05:26:33Z | Precision: exact | Status: active
+    Freshness basis: No. 15 seed Montana defeated Incarnate Word 48-32 in the FCS playoff first round.
+    Entities: Montana Grizzlies, Incarnate Word Cardinals, FCS playoffs, Keali'i Ah Yat
+    Candidate IDs: cand-5db0dd11f1bb57a9
+    Source [ESPN/espn-ncaaf]: http://www.espn.com/ncf/recap?gameId=401934102
 
- 4. [RESULT] Demond Williams Jr. threw three touchdown passes and ran for a score and Washington outlasted No. 14 Oregon 33-27 in double overtime Saturday night, leaving the Ducks out of the Big Ten title game and likely dashing their College Football Playoff... (priority 89, age 15.48h)
-    Compact headline: Washington’s 2OT win eliminates Oregon from title race
-    Occurred: 2026-11-29T06:02:32Z | Precision: exact | Status: active
-    Freshness basis: Washington defeated No. 14 Oregon 33-27 in double overtime Saturday, ending Oregon’s title-game and CFP hopes.
-    Entities: Washington Huskies, Oregon Ducks
-    Candidate IDs: cand-1cc12d87b96b72f7
-    Source [ESPN/espn-ncaaf]: http://www.espn.com/ncf/recap?gameId=401858541
+ 5. [RANKING] Alabama dropped seven spots to No. 13 in the AP poll after losing to Auburn, while Wake Forest rose to a program-best No. 7 and BYU and Indiana returned to the top 10. (priority 80, age 0.38h)
+    Compact headline: Alabama falls to No. 13; Wake Forest reaches program-best No. 7
+    Occurred: 2026-11-29T21:38:19Z | Precision: exact | Status: active
+    Freshness basis: The AP poll released Sunday dropped Alabama to No. 13 and placed Wake Forest at a program-best No. 7.
+    Entities: Alabama Crimson Tide, Wake Forest Demon Deacons, BYU Cougars, Indiana Hoosiers
+    Candidate IDs: cand-0fcdcb33c220e57b
+    Source [ESPN/espn-ncaaf]: https://www.espn.com/college-football/story/_/id/50635506/alabama-drops-no-13-ap-poll-costly-loss
 
- 5. [ADVANCEMENT] North Dakota State won a three-team tiebreaker over UNLV and Wyoming and will play New Mexico in the Mountain West championship game. (priority 77, age 4.28h)
-    Compact headline: North Dakota State wins tiebreaker, reaches Mountain West title game
+ 6. [ADVANCEMENT] North Dakota State won a three-team tiebreaker and will play New Mexico in the Mountain West championship game. (priority 80, age 4.78h)
+    Compact headline: North Dakota State earns Mountain West title-game berth
     Occurred: 2026-11-29T17:14:39Z | Precision: exact | Status: active
-    Freshness basis: North Dakota State won the Mountain West tiebreaker and secured a championship-game matchup with New Mexico.
-    Entities: North Dakota State Bison, New Mexico Lobos, UNLV Rebels, Wyoming Cowboys
+    Freshness basis: North Dakota State won the Mountain West tiebreaker and secured a spot in the conference championship game.
+    Entities: North Dakota State Bison, New Mexico Lobos, Mountain West
     Candidate IDs: cand-7715bfdb3a7003d2
     Source [ESPN/espn-ncaaf]: https://www.espn.com/college-football/story/_/id/50633119/north-dakota-state-wins-3-way-tiebreaker-mwc-title-spot
 
- 6. [COACHING] Cincinnati fired football coach Scott Satterfield after he went 21-28 over four seasons, including a 1-4 finish in 2026. (priority 80, age 1.49h)
-    Compact headline: Cincinnati fires Scott Satterfield after four seasons
-    Occurred: 2026-11-29T20:01:56Z | Precision: exact | Status: active
-    Freshness basis: Cincinnati fired Scott Satterfield after a 21-28 record over four seasons and a 1-4 finish in 2026.
-    Entities: Cincinnati Bearcats, Scott Satterfield
-    Candidate IDs: cand-2bd403a0f5e17e35
-    Source [ESPN/espn-ncaaf]: https://www.espn.com/college-football/story/_/id/50634334/cincinnati-fires-scott-satterfield-4-years-sources-say
-
- 7. [MILESTONE] UNLV beat Nevada 34-14 as Jackson Arnold accounted for three touchdowns and Jai’Den Thomas scored to break the Rebels’ touchdown record. (priority 75, age 16.10h)
-    Compact headline: UNLV caps rivalry win with program touchdown record
-    Occurred: 2026-11-29T05:25:32Z | Precision: exact | Status: active
-    Freshness basis: UNLV defeated Nevada 34-14 Saturday, with Jai’Den Thomas breaking the program’s touchdown record.
-    Entities: UNLV Rebels, Nevada Wolf Pack, Jackson Arnold, Jai’Den Thomas
-    Candidate IDs: cand-6fc3611e6fb22217
-    Source [ESPN/espn-ncaaf]: http://www.espn.com/ncf/recap?gameId=401864548
+ 7. [COACHING] West Virginia fired defensive coordinator Zac Alley and its entire defensive staff Sunday. (priority 78, age 0.88h)
+    Compact headline: West Virginia fires coordinator Zac Alley and defense staff
+    Occurred: 2026-11-29T21:08:26Z | Precision: exact | Status: active
+    Freshness basis: West Virginia fired Zac Alley and its entire defensive staff Sunday.
+    Entities: West Virginia Mountaineers, Zac Alley
+    Candidate IDs: cand-ccd96439d8d91422
+    Source [ESPN/espn-ncaaf]: https://www.espn.com/college-football/story/_/id/50636921/west-virginia-fires-zac-alley-entire-defensive-staff
 
 ############################################################################
 SPECIAL EVENTS
 ############################################################################
 
-Qatar Grand Prix (Formula 1)
-----------------------------------------------------------------------------
-
- 1. [RESULT] Kimi Antonelli won the Qatar Grand Prix for his 10th career victory after debris damage disrupted George Russell’s Mercedes. (priority 82, age 3.44h)
-    Compact headline: Kimi Antonelli wins Qatar GP after Russell suffers damage
-    Freshness basis: Kimi Antonelli won the Qatar Grand Prix Sunday, earning his 10th career victory.
-    Candidate IDs: cand-f6384ff911389cb4
-    Source [ESPN/espn-f1]: https://www.espn.com/f1/story/_/id/50603982/kimi-antonelli-george-russell-mercedes-qatar-grand-prix-formula-1
-
 Australian PGA (Golf)
 ----------------------------------------------------------------------------
 
- 1. [RESULT] Nicolai von Dellingshausen won the Australian PGA by two strokes despite lightning delays, claiming his second DP World Tour title. (priority 82, age 6.79h)
-    Compact headline: Nicolai von Dellingshausen wins Australian PGA by two
-    Freshness basis: Nicolai von Dellingshausen won the Australian PGA by two strokes Sunday for his second DP World Tour title.
+ 1. [ADVANCEMENT] Nicolai von Dellingshausen overcame storm delays and a large chasing pack to win the Australian PGA by two strokes for his second DP World Tour title. (priority 84, age 7.29h)
+    Compact headline: Nicolai von Dellingshausen wins Australian PGA by two strokes
+    Freshness basis: Nicolai von Dellingshausen won the Australian PGA by two strokes Sunday for his second DP World Tour victory.
     Candidate IDs: cand-aa7eaf601b43c86c
     Source [ESPN/espn-pga]: https://www.espn.com/golf/story/_/id/50630518/nicolai-von-dellingshausen-braves-storms-capture-australian-pga-title
+
+Qatar Grand Prix (Formula 1)
+----------------------------------------------------------------------------
+
+ 1. [RESULT] Kimi Antonelli won the Qatar Grand Prix for his 10th career victory after George Russell’s Mercedes suffered damage from a piece of polystyrene. (priority 82, age 3.94h)
+    Compact headline: Kimi Antonelli wins Qatar GP after Russell suffers damage
+    Freshness basis: Kimi Antonelli won the Qatar Grand Prix Sunday, taking his 10th career victory after George Russell suffered damage.
+    Candidate IDs: cand-f6384ff911389cb4, cand-678da4dcc5f8330c
+    Source [ESPN/espn-f1]: https://www.espn.com/f1/story/_/id/50603982/kimi-antonelli-george-russell-mercedes-qatar-grand-prix-formula-1
+    Source [ESPN/espn-f1]: https://www.espn.com/f1/story/_/id/50604069/qatar-grand-prix-2026-live-updates-results-analysis-commentary
