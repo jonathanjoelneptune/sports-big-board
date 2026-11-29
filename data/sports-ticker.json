@@ -1,11 +1,11 @@
 {
   "schemaVersion": 11,
   "pipelineVersion": "A4.14-legacy-browser-display-compat",
-  "generatedAt": "2026-11-29T13:01:39Z",
+  "generatedAt": "2026-11-29T13:31:43Z",
   "freshnessHours": 24.0,
   "discoveryMode": "Highlightly + decisive parsing + result-story promotion + final relevance gate + game-event fusion + validated special events + hardened FBS identity + bounded ESPN football summary fallback + ESPN JSON news + ESPN FBS scoreboard context + official league pages; no OpenAI web search; A4 global 30-35 headline budget + conditional editor refill + compact-headline diversity selection",
   "model": "gpt-5.6-luna",
-  "sourceCandidateHash": "3375ab663d7e9fe54cee9009be7f8e6afdb9b9065d9997478af0d3e7d294f7f2",
+  "sourceCandidateHash": "293cbe1a8df088b67839a1f7a5052d4372e7e61878b2d486429223200c213bda",
   "leagues": [
     {
       "league": "MLB",
@@ -14,51 +14,19 @@
         {
           "rank": 1,
           "candidateIds": [
-            "cand-f5f63d2143a2495b"
-          ],
-          "type": "SIGNING",
-          "priority": 78,
-          "headline": "The White Sox agreed to a two-year, $44 million deal with first-time All-Star right-hander Nick Martinez.",
-          "text": "The White Sox agreed to a two-year, $44 million deal with first-time All-Star right-hander Nick Martinez.",
-          "entities": [
-            "Chicago White Sox",
-            "Nick Martinez"
-          ],
-          "occurredAt": "2026-11-28T21:56:27Z",
-          "timePrecision": "exact",
-          "ageHours": 15.09,
-          "freshnessBasis": "Chicago agreed to a two-year, $44 million deal with Nick Martinez.",
-          "status": "active",
-          "sourceUrls": [
-            "https://www.espn.com/mlb/story/_/id/50624714/sources-nick-martinez-white-sox-reach-2-year-44m-deal"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-mlb",
-              "url": "https://www.espn.com/mlb/story/_/id/50624714/sources-nick-martinez-white-sox-reach-2-year-44m-deal"
-            }
-          ],
-          "id": "a3-51fe5b0ceb65fa6c",
-          "feedRank": 20,
-          "compactHeadline": "White Sox land All-Star Nick Martinez on two-year deal"
-        },
-        {
-          "rank": 2,
-          "candidateIds": [
             "cand-7e621df80df2a263"
           ],
           "type": "CONTRACT",
-          "priority": 78,
-          "headline": "The Mets agreed to an eight-year, $130 million extension with Carson Benge, the largest deal in club history for a pre-arbitration player.",
-          "text": "The Mets agreed to an eight-year, $130 million extension with Carson Benge, the largest deal in club history for a pre-arbitration player.",
+          "priority": 80,
+          "headline": "The Mets agreed to an eight-year, $130 million extension with outfielder Carson Benge, the largest deal in club history for a pre-arbitration player.",
+          "text": "The Mets agreed to an eight-year, $130 million extension with outfielder Carson Benge, the largest deal in club history for a pre-arbitration player.",
           "entities": [
             "New York Mets",
             "Carson Benge"
           ],
           "occurredAt": "2026-11-29T01:24:30Z",
           "timePrecision": "exact",
-          "ageHours": 11.62,
+          "ageHours": 12.12,
           "freshnessBasis": "The Mets and Carson Benge agreed to an eight-year, $130 million extension Saturday.",
           "status": "active",
           "sourceUrls": [
@@ -71,9 +39,74 @@
               "url": "https://www.espn.com/mlb/story/_/id/50626450/sources-mets-extend-carson-benge-8-year-130m-deal"
             }
           ],
-          "id": "a3-d5c7b831d0a74afd",
-          "feedRank": 30,
-          "compactHeadline": "Mets give Carson Benge record eight-year, $130M extension"
+          "id": "a3-49cdc7b968b0f027",
+          "feedRank": 23,
+          "compactHeadline": "Mets give Carson Benge record pre-arbitration extension"
+        },
+        {
+          "rank": 2,
+          "candidateIds": [
+            "cand-83c1214d3a2084b2"
+          ],
+          "type": "SIGNING",
+          "priority": 74,
+          "headline": "Atlanta re-signed Tyler Mahle and Mauricio Dubón, retaining both players acquired in trades over the past year.",
+          "text": "Atlanta re-signed Tyler Mahle and Mauricio Dubón, retaining both players acquired in trades over the past year.",
+          "entities": [
+            "Atlanta Braves",
+            "Tyler Mahle",
+            "Mauricio Dubón"
+          ],
+          "occurredAt": "2026-11-28T20:19:23Z",
+          "timePrecision": "exact",
+          "ageHours": 17.21,
+          "freshnessBasis": "Atlanta re-signed Tyler Mahle and Mauricio Dubón on Nov. 28.",
+          "status": "active",
+          "sourceUrls": [
+            "https://www.espn.com/mlb/story/_/id/50622711/braves-bring-back-tyler-mahle-2-year-40-million-deal"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-mlb",
+              "url": "https://www.espn.com/mlb/story/_/id/50622711/braves-bring-back-tyler-mahle-2-year-40-million-deal"
+            }
+          ],
+          "id": "a3-c4527b40c330cf29",
+          "feedRank": 24,
+          "compactHeadline": "Braves re-sign Mahle and Dubón after trade acquisitions"
+        },
+        {
+          "rank": 3,
+          "candidateIds": [
+            "cand-fee60ab0fb80177f"
+          ],
+          "type": "CONTRACT",
+          "priority": 79,
+          "headline": "The Blue Jays agreed to a record five-year, $115 million contract with left-handed reliever Adrian Morejon.",
+          "text": "The Blue Jays agreed to a record five-year, $115 million contract with left-handed reliever Adrian Morejon.",
+          "entities": [
+            "Toronto Blue Jays",
+            "Adrian Morejon"
+          ],
+          "occurredAt": "2026-11-28T23:18:51Z",
+          "timePrecision": "exact",
+          "ageHours": 14.21,
+          "freshnessBasis": "Adrian Morejon and Toronto agreed to a record five-year, $115 million contract Saturday.",
+          "status": "active",
+          "sourceUrls": [
+            "https://www.espn.com/mlb/story/_/id/50625426/sources-adrian-morejon-blue-jays-reach-115m-contract"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-mlb",
+              "url": "https://www.espn.com/mlb/story/_/id/50625426/sources-adrian-morejon-blue-jays-reach-115m-contract"
+            }
+          ],
+          "id": "a3-09e9c0a08446196e",
+          "feedRank": 26,
+          "compactHeadline": "Blue Jays land Adrian Morejon on record $115M deal"
         }
       ]
     },
@@ -87,17 +120,17 @@
             "cand-91276e1512fb63b6"
           ],
           "type": "INJURY",
-          "priority": 76,
-          "headline": "New England placed wide receiver A.J. Brown on injured reserve, sidelining him for at least the next four games.",
-          "text": "New England placed wide receiver A.J. Brown on injured reserve, sidelining him for at least the next four games.",
+          "priority": 78,
+          "headline": "The Patriots placed wide receiver A.J. Brown on injured reserve, sidelining him for at least the next four games.",
+          "text": "The Patriots placed wide receiver A.J. Brown on injured reserve, sidelining him for at least the next four games.",
           "entities": [
             "New England Patriots",
             "A.J. Brown"
           ],
           "occurredAt": "2026-11-29T12:03:34Z",
           "timePrecision": "exact",
-          "ageHours": 0.97,
-          "freshnessBasis": "The Patriots placed A.J. Brown on injured reserve Saturday.",
+          "ageHours": 1.47,
+          "freshnessBasis": "New England placed A.J. Brown on injured reserve Saturday, guaranteeing at least a four-game absence.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/nfl/story/_/id/50625118/patriots-star-wr-aj-brown-placed-ir-latest-setback"
@@ -109,9 +142,9 @@
               "url": "https://www.espn.com/nfl/story/_/id/50625118/patriots-star-wr-aj-brown-placed-ir-latest-setback"
             }
           ],
-          "id": "a3-7ece17f9e01db93c",
-          "feedRank": 11,
-          "compactHeadline": "Patriots place A.J. Brown on IR for at least four games"
+          "id": "a3-b05f14a7ae6473fc",
+          "feedRank": 12,
+          "compactHeadline": "Patriots place A.J. Brown on injured reserve"
         },
         {
           "rank": 2,
@@ -120,8 +153,8 @@
           ],
           "type": "INJURY",
           "priority": 76,
-          "headline": "The Rams placed tight end Davis Allen on injured reserve with an ankle injury while Tyler Higbee is dealing with a pulmonary contusion.",
-          "text": "The Rams placed tight end Davis Allen on injured reserve with an ankle injury while Tyler Higbee is dealing with a pulmonary contusion.",
+          "headline": "The Rams placed tight end Davis Allen on injured reserve after an ankle injury, while Tyler Higbee is dealing with a pulmonary contusion.",
+          "text": "The Rams placed tight end Davis Allen on injured reserve after an ankle injury, while Tyler Higbee is dealing with a pulmonary contusion.",
           "entities": [
             "Los Angeles Rams",
             "Davis Allen",
@@ -129,8 +162,8 @@
           ],
           "occurredAt": "2026-11-28T19:36:49Z",
           "timePrecision": "exact",
-          "ageHours": 17.41,
-          "freshnessBasis": "Los Angeles placed Davis Allen on injured reserve and reported a chest injury for Tyler Higbee.",
+          "ageHours": 17.91,
+          "freshnessBasis": "The Rams placed Davis Allen on injured reserve and reported Tyler Higbee’s pulmonary contusion Nov. 28.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/nfl/story/_/id/50622799/rams-te-davis-allen-ir-tyler-higbee-chest-injury"
@@ -142,9 +175,9 @@
               "url": "https://www.espn.com/nfl/story/_/id/50622799/rams-te-davis-allen-ir-tyler-higbee-chest-injury"
             }
           ],
-          "id": "a3-5ae3ae3dccd14baf",
-          "feedRank": 15,
-          "compactHeadline": "Rams place Davis Allen on IR amid tight-end injuries"
+          "id": "a3-709f53389b5ed481",
+          "feedRank": 19,
+          "compactHeadline": "Rams lose Davis Allen to IR as Higbee suffers chest injury"
         },
         {
           "rank": 3,
@@ -152,17 +185,17 @@
             "cand-134955f52c236cad"
           ],
           "type": "ROSTER",
-          "priority": 77,
-          "headline": "Atlanta released Tua Tagovailoa, ending the veteran quarterback’s Falcons tenure less than nine months after it began.",
-          "text": "Atlanta released Tua Tagovailoa, ending the veteran quarterback’s Falcons tenure less than nine months after it began.",
+          "priority": 79,
+          "headline": "Atlanta released quarterback Tua Tagovailoa, ending his Falcons tenure after less than nine months.",
+          "text": "Atlanta released quarterback Tua Tagovailoa, ending his Falcons tenure after less than nine months.",
           "entities": [
             "Atlanta Falcons",
             "Tua Tagovailoa"
           ],
           "occurredAt": "2026-11-28T19:02:41Z",
           "timePrecision": "exact",
-          "ageHours": 17.98,
-          "freshnessBasis": "The Falcons released Tua Tagovailoa Saturday, ending his brief Atlanta stint.",
+          "ageHours": 18.48,
+          "freshnessBasis": "The Falcons released Tua Tagovailoa Saturday after less than nine months with Atlanta.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/nfl/story/_/id/50623183/sources-falcons-agree-part-ways-qb-tua-tagovailoa"
@@ -174,9 +207,9 @@
               "url": "https://www.espn.com/nfl/story/_/id/50623183/sources-falcons-agree-part-ways-qb-tua-tagovailoa"
             }
           ],
-          "id": "a3-9ffad1e6ccf10e06",
+          "id": "a3-75f3b91967d137af",
           "feedRank": 21,
-          "compactHeadline": "Falcons release Tua Tagovailoa after less than nine months"
+          "compactHeadline": "Falcons release Tua Tagovailoa after brief Atlanta stint"
         },
         {
           "rank": 4,
@@ -193,7 +226,7 @@
           ],
           "occurredAt": "2026-11-29T00:24:41Z",
           "timePrecision": "exact",
-          "ageHours": 12.62,
+          "ageHours": 13.12,
           "freshnessBasis": "The Bengals activated Andrei Iosivas from injured reserve Saturday after eight missed games.",
           "status": "active",
           "sourceUrls": [
@@ -207,7 +240,7 @@
             }
           ],
           "id": "a3-e4895e721fe02ea7",
-          "feedRank": 26,
+          "feedRank": 25,
           "compactHeadline": "Bengals activate Andrei Iosivas after eight-game absence"
         }
       ]
@@ -219,53 +252,21 @@
         {
           "rank": 1,
           "candidateIds": [
-            "cand-99dca46150f92289"
-          ],
-          "type": "COACHING",
-          "priority": 84,
-          "headline": "Washington fired head coach Brian Keefe following a blowout loss to Orlando; Keefe finished his tenure with a 50-173 record.",
-          "text": "Washington fired head coach Brian Keefe following a blowout loss to Orlando; Keefe finished his tenure with a 50-173 record.",
-          "entities": [
-            "Washington Wizards",
-            "Brian Keefe"
-          ],
-          "occurredAt": "2026-11-29T12:40:14Z",
-          "timePrecision": "exact",
-          "ageHours": 0.36,
-          "freshnessBasis": "The Wizards fired Brian Keefe Saturday following their blowout loss to the Magic.",
-          "status": "active",
-          "sourceUrls": [
-            "https://www.espn.com/nba/story/_/id/50629103/wizards-fire-head-coach-brian-keefe-sources-say"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-nba",
-              "url": "https://www.espn.com/nba/story/_/id/50629103/wizards-fire-head-coach-brian-keefe-sources-say"
-            }
-          ],
-          "id": "a3-ff63ed4ed6577ac3",
-          "feedRank": 9,
-          "compactHeadline": "Wizards fire Brian Keefe after blowout loss to Magic"
-        },
-        {
-          "rank": 2,
-          "candidateIds": [
             "cand-29f7c2b7c01c0658"
           ],
-          "type": "ADVANCEMENT",
-          "priority": 75,
-          "headline": "Philadelphia beat Indiana 111-87 to reach the NBA Cup knockout round, with LeBron James scoring 21 points for his fifth straight 20-point game.",
-          "text": "Philadelphia beat Indiana 111-87 to reach the NBA Cup knockout round, with LeBron James scoring 21 points for his fifth straight 20-point game.",
+          "type": "PLAYOFF",
+          "priority": 80,
+          "headline": "LeBron James scored 21 points for his fifth straight 20-point game as Philadelphia beat Indiana 111-87 to reach the NBA Cup knockout round.",
+          "text": "LeBron James scored 21 points for his fifth straight 20-point game as Philadelphia beat Indiana 111-87 to reach the NBA Cup knockout round.",
           "entities": [
             "Philadelphia 76ers",
-            "Indiana Pacers",
-            "LeBron James"
+            "LeBron James",
+            "Indiana Pacers"
           ],
           "occurredAt": "2026-11-28T20:41:28Z",
           "timePrecision": "exact",
-          "ageHours": 16.34,
-          "freshnessBasis": "The 76ers advanced to the NBA Cup knockout round after beating the Pacers 111-87 Friday.",
+          "ageHours": 16.84,
+          "freshnessBasis": "Philadelphia beat Indiana 111-87 Friday to advance to the NBA Cup knockout round.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/nba/story/_/id/50619012/lebron-scores-21-76ers-cruise-nba-cup-knockout-round"
@@ -277,51 +278,51 @@
               "url": "https://www.espn.com/nba/story/_/id/50619012/lebron-scores-21-76ers-cruise-nba-cup-knockout-round"
             }
           ],
-          "id": "a3-8ebf71cd4f275051",
-          "feedRank": 17,
-          "compactHeadline": "LeBron’s 20-point streak carries Sixers into NBA Cup knockout"
+          "id": "a3-90219877441671af",
+          "feedRank": 10,
+          "compactHeadline": "LeBron leads Sixers into NBA Cup knockout round"
         },
         {
-          "rank": 3,
+          "rank": 2,
           "candidateIds": [
-            "cand-77bb76df48a1a8a6"
+            "cand-99dca46150f92289"
           ],
-          "type": "STREAK",
-          "priority": 73,
-          "headline": "Oklahoma City lost its fourth consecutive game to Milwaukee, its longest losing streak in four years.",
-          "text": "Oklahoma City lost its fourth consecutive game to Milwaukee, its longest losing streak in four years.",
+          "type": "COACHING",
+          "priority": 83,
+          "headline": "Washington fired head coach Brian Keefe after the Wizards' latest blowout loss; he finished his tenure with a 50-173 record.",
+          "text": "Washington fired head coach Brian Keefe after the Wizards' latest blowout loss; he finished his tenure with a 50-173 record.",
           "entities": [
-            "Oklahoma City Thunder",
-            "Milwaukee Bucks"
+            "Washington Wizards",
+            "Brian Keefe"
           ],
-          "occurredAt": "2026-11-29T06:36:08Z",
+          "occurredAt": "2026-11-29T12:40:14Z",
           "timePrecision": "exact",
-          "ageHours": 6.43,
-          "freshnessBasis": "Oklahoma City lost its fourth straight game, extending the franchise's longest skid in four years.",
+          "ageHours": 0.86,
+          "freshnessBasis": "The Wizards fired Brian Keefe Saturday following a blowout loss.",
           "status": "active",
           "sourceUrls": [
-            "https://www.espn.com/nba/story/_/id/50629974/thunder-falter-vs-bucks-lose-fourth-straight-game"
+            "https://www.espn.com/nba/story/_/id/50629103/wizards-fire-head-coach-brian-keefe-sources-say"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-nba",
-              "url": "https://www.espn.com/nba/story/_/id/50629974/thunder-falter-vs-bucks-lose-fourth-straight-game"
+              "url": "https://www.espn.com/nba/story/_/id/50629103/wizards-fire-head-coach-brian-keefe-sources-say"
             }
           ],
-          "id": "a3-c0e19c3d319ef1da",
-          "feedRank": 27,
-          "compactHeadline": "Thunder drop fourth straight, longest skid in four years"
+          "id": "a3-9da7bbd5377bac2c",
+          "feedRank": 15,
+          "compactHeadline": "Wizards fire Brian Keefe after latest blowout loss"
         },
         {
-          "rank": 4,
+          "rank": 3,
           "candidateIds": [
             "cand-d345f2ea8a8c96af"
           ],
           "type": "SUSPENSION",
           "priority": 73,
-          "headline": "The G League suspended Washington rookie Felix Okpara five games for punching former Hornets guard Rob Dillingham during a game.",
-          "text": "The G League suspended Washington rookie Felix Okpara five games for punching former Hornets guard Rob Dillingham during a game.",
+          "headline": "The G League suspended Washington rookie Felix Okpara for five games after he punched former Hornets guard Rob Dillingham.",
+          "text": "The G League suspended Washington rookie Felix Okpara for five games after he punched former Hornets guard Rob Dillingham.",
           "entities": [
             "Washington Wizards",
             "Felix Okpara",
@@ -329,8 +330,8 @@
           ],
           "occurredAt": "2026-11-29T01:12:14Z",
           "timePrecision": "exact",
-          "ageHours": 11.82,
-          "freshnessBasis": "The G League suspended Felix Okpara five games for a punch that made significant contact with Rob Dillingham's face.",
+          "ageHours": 12.32,
+          "freshnessBasis": "The G League issued Felix Okpara a five-game suspension Saturday for punching Rob Dillingham.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/nba/story/_/id/50627654/g-league-bans-wizards-rookie-felix-okpara-punching-rob-dillingham"
@@ -342,9 +343,76 @@
               "url": "https://www.espn.com/nba/story/_/id/50627654/g-league-bans-wizards-rookie-felix-okpara-punching-rob-dillingham"
             }
           ],
-          "id": "a3-14e0601880631e70",
+          "id": "a3-9bdab2820764d454",
+          "feedRank": 29,
+          "compactHeadline": "G League bans Wizards rookie Felix Okpara five games"
+        },
+        {
+          "rank": 4,
+          "candidateIds": [
+            "cand-e0350ede842582af"
+          ],
+          "type": "RESULT",
+          "priority": 72,
+          "headline": "Kel'el Ware scored a career-high 30 points with 13 rebounds as Milwaukee beat Oklahoma City 119-111.",
+          "text": "Kel'el Ware scored a career-high 30 points with 13 rebounds as Milwaukee beat Oklahoma City 119-111.",
+          "entities": [
+            "Milwaukee Bucks",
+            "Oklahoma City Thunder",
+            "Kel'el Ware"
+          ],
+          "occurredAt": "2026-11-29T04:02:44Z",
+          "timePrecision": "exact",
+          "ageHours": 9.48,
+          "freshnessBasis": "Kel'el Ware scored a career-high 30 points Saturday in Milwaukee's 119-111 win over Oklahoma City.",
+          "status": "active",
+          "sourceUrls": [
+            "http://www.espn.com/nba/recap?gameId=401910049"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-nba",
+              "url": "http://www.espn.com/nba/recap?gameId=401910049"
+            }
+          ],
+          "id": "a3-a74a79c68848d4be",
           "feedRank": 31,
-          "compactHeadline": "G League suspends Wizards rookie Felix Okpara five games"
+          "compactHeadline": "Kel'el Ware's career night carries Bucks past Thunder"
+        },
+        {
+          "rank": 5,
+          "candidateIds": [
+            "cand-9cd8eac00c17c2c6"
+          ],
+          "type": "RESULT",
+          "priority": 72,
+          "headline": "Rockets rout the short-handed 76ers 131-93 behind Alperen Sengun and Amen Thompson.",
+          "text": "Rockets rout the short-handed 76ers 131-93 behind Alperen Sengun and Amen Thompson.",
+          "entities": [
+            "Houston Rockets",
+            "Philadelphia 76ers",
+            "Alperen Şengün",
+            "Amen Thompson"
+          ],
+          "occurredAt": "2026-11-29T03:59:47Z",
+          "timePrecision": "exact",
+          "ageHours": 9.53,
+          "freshnessBasis": "Houston beat Philadelphia 131-93 on Nov. 29, with Philadelphia missing its three biggest stars.",
+          "status": "active",
+          "sourceUrls": [
+            "http://www.espn.com/nba/recap?gameId=401910050"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-nba",
+              "url": "http://www.espn.com/nba/recap?gameId=401910050"
+            }
+          ],
+          "id": "a3-77b0cb75b2b0b39b",
+          "feedRank": 32,
+          "compactHeadline": "Rockets rout short-handed 76ers 131-93"
         }
       ]
     },
@@ -358,17 +426,17 @@
             "cand-1bb6e962cb615edf"
           ],
           "type": "RECORD",
-          "priority": 91,
-          "headline": "Cutter Gauthier scored his 20th November goal to tie an NHL record.",
-          "text": "Cutter Gauthier scored his 20th November goal to tie an NHL record.",
+          "priority": 89,
+          "headline": "Anaheim’s Cutter Gauthier tied an NHL record by scoring his 20th goal of November.",
+          "text": "Anaheim’s Cutter Gauthier tied an NHL record by scoring his 20th goal of November.",
           "entities": [
             "Anaheim Ducks",
             "Cutter Gauthier"
           ],
-          "occurredAt": "2026-11-29T12:26:09Z",
+          "occurredAt": "2026-11-29T13:04:49Z",
           "timePrecision": "exact",
-          "ageHours": 0.59,
-          "freshnessBasis": "Cutter Gauthier scored his 20th November goal to tie an NHL record.",
+          "ageHours": 0.45,
+          "freshnessBasis": "Cutter Gauthier scored his 20th goal of November and tied an NHL record on Nov. 29.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/nhl/story/_/id/50631611/cutter-gauthier-ties-nhl-record-20th-goal-november"
@@ -380,9 +448,9 @@
               "url": "https://www.espn.com/nhl/story/_/id/50631611/cutter-gauthier-ties-nhl-record-20th-goal-november"
             }
           ],
-          "id": "a3-7d0631a09481c478",
-          "feedRank": 1,
-          "compactHeadline": "Cutter Gauthier ties NHL record with 20th November goal"
+          "id": "a3-c7c91eace51e793d",
+          "feedRank": 4,
+          "compactHeadline": "Gauthier ties NHL record with 20th goal in November"
         },
         {
           "rank": 2,
@@ -390,9 +458,9 @@
             "cand-53953cfff6146207"
           ],
           "type": "RECORD",
-          "priority": 91,
-          "headline": "Cutter Gauthier tied the NHL record with his 20th November goal, but Los Angeles beat Anaheim 5-4 on Erik Haula’s late tiebreaker.",
-          "text": "Cutter Gauthier tied the NHL record with his 20th November goal, but Los Angeles beat Anaheim 5-4 on Erik Haula’s late tiebreaker.",
+          "priority": 90,
+          "headline": "Cutter Gauthier tied the NHL record with his 20th goal of November, though the Kings beat the Ducks 5-4 on Erik Haula's late tiebreaker.",
+          "text": "Cutter Gauthier tied the NHL record with his 20th goal of November, though the Kings beat the Ducks 5-4 on Erik Haula's late tiebreaker.",
           "entities": [
             "Anaheim Ducks",
             "Los Angeles Kings",
@@ -401,8 +469,8 @@
           ],
           "occurredAt": "2026-11-29T05:00:33Z",
           "timePrecision": "exact",
-          "ageHours": 8.02,
-          "freshnessBasis": "Cutter Gauthier scored his 20th goal of November in Anaheim’s 5-4 loss to Los Angeles Saturday.",
+          "ageHours": 8.52,
+          "freshnessBasis": "Cutter Gauthier tied the NHL record with his 20th goal of November, though the Kings beat the Ducks 5-4 on Erik Haula's late tiebreaker.",
           "status": "active",
           "sourceUrls": [
             "http://www.espn.com/nhl/recap?gameId=401892821"
@@ -414,9 +482,9 @@
               "url": "http://www.espn.com/nhl/recap?gameId=401892821"
             }
           ],
-          "id": "a3-7fc05c8d9c176d34",
-          "feedRank": 2,
-          "compactHeadline": "Gauthier ties NHL November goal record despite Kings’ 5-4 win"
+          "id": "a3-606893bfc6614e36",
+          "feedRank": 5,
+          "compactHeadline": "Gauthier ties NHL record with 20th November goal"
         },
         {
           "rank": 3,
@@ -424,9 +492,9 @@
             "cand-6881b1a04320c781"
           ],
           "type": "MILESTONE",
-          "priority": 80,
-          "headline": "William Karlsson scored a hat trick and moved to second on Vegas’ career points list Saturday.",
-          "text": "William Karlsson scored a hat trick and moved to second on Vegas’ career points list Saturday.",
+          "priority": 82,
+          "headline": "William Karlsson scored three goals to move into second place on the Golden Knights' career points list in a 6-2 win over Montreal.",
+          "text": "William Karlsson scored three goals to move into second place on the Golden Knights' career points list in a 6-2 win over Montreal.",
           "entities": [
             "Vegas Golden Knights",
             "Montreal Canadiens",
@@ -434,8 +502,8 @@
           ],
           "occurredAt": "2026-11-29T00:18:32Z",
           "timePrecision": "exact",
-          "ageHours": 12.72,
-          "freshnessBasis": "William Karlsson scored a hat trick and moved to second on Vegas’ career points list Saturday.",
+          "ageHours": 13.22,
+          "freshnessBasis": "William Karlsson scored a hat trick Saturday and moved into second place on Vegas' career points list.",
           "status": "active",
           "sourceUrls": [
             "http://www.espn.com/nhl/recap?gameId=401892810"
@@ -447,9 +515,9 @@
               "url": "http://www.espn.com/nhl/recap?gameId=401892810"
             }
           ],
-          "id": "a3-6073af1c92d74f1b",
-          "feedRank": 8,
-          "compactHeadline": "Karlsson hat trick moves him to second in Golden Knights scoring"
+          "id": "a3-c7a365b32ba60843",
+          "feedRank": 11,
+          "compactHeadline": "Karlsson hat trick moves him to No. 2 in Vegas scoring"
         },
         {
           "rank": 4,
@@ -458,8 +526,8 @@
           ],
           "type": "RESULT",
           "priority": 82,
-          "headline": "Edmonton erased a two-goal third-period deficit before Leon Draisaitl scored about eight seconds into overtime for a 3-2 win over Seattle.",
-          "text": "Edmonton erased a two-goal third-period deficit before Leon Draisaitl scored about eight seconds into overtime for a 3-2 win over Seattle.",
+          "headline": "Leon Draisaitl scored about eight seconds into overtime as Edmonton rallied from a two-goal third-period deficit to beat Seattle 3-2.",
+          "text": "Leon Draisaitl scored about eight seconds into overtime as Edmonton rallied from a two-goal third-period deficit to beat Seattle 3-2.",
           "entities": [
             "Edmonton Oilers",
             "Seattle Kraken",
@@ -467,8 +535,8 @@
           ],
           "occurredAt": "2026-11-29T06:26:32Z",
           "timePrecision": "exact",
-          "ageHours": 6.59,
-          "freshnessBasis": "Leon Draisaitl scored about eight seconds into overtime to give Edmonton a 3-2 win Saturday.",
+          "ageHours": 7.09,
+          "freshnessBasis": "Leon Draisaitl scored about eight seconds into overtime Saturday to give Edmonton a 3-2 win over Seattle.",
           "status": "active",
           "sourceUrls": [
             "http://www.espn.com/nhl/recap?gameId=401892822"
@@ -480,9 +548,9 @@
               "url": "http://www.espn.com/nhl/recap?gameId=401892822"
             }
           ],
-          "id": "a3-9a3b77821aeaf7cd",
-          "feedRank": 14,
-          "compactHeadline": "Draisaitl scores eight seconds into OT after Oilers rally"
+          "id": "a3-8a00cfe8ad49c804",
+          "feedRank": 18,
+          "compactHeadline": "Draisaitl's overtime goal completes Oilers' two-goal rally"
         },
         {
           "rank": 5,
@@ -490,17 +558,19 @@
             "cand-d683343da658990b"
           ],
           "type": "INJURY",
-          "priority": 70,
-          "headline": "Toronto placed defenseman Chris Tanev on injured reserve after he needed help leaving Saturday’s game following a collision.",
-          "text": "Toronto placed defenseman Chris Tanev on injured reserve after he needed help leaving Saturday’s game following a collision.",
+          "priority": 76,
+          "headline": "Toronto placed Chris Tanev on injured reserve after the defenseman needed help leaving the ice following a collision with Boston’s Mark Kastelic.",
+          "text": "Toronto placed Chris Tanev on injured reserve after the defenseman needed help leaving the ice following a collision with Boston’s Mark Kastelic.",
           "entities": [
             "Toronto Maple Leafs",
-            "Chris Tanev"
+            "Chris Tanev",
+            "Boston Bruins",
+            "Mark Kastelic"
           ],
           "occurredAt": "2026-11-28T17:13:41Z",
           "timePrecision": "exact",
-          "ageHours": 19.8,
-          "freshnessBasis": "The Maple Leafs placed Chris Tanev on injured reserve Saturday after his collision with Boston.",
+          "ageHours": 20.3,
+          "freshnessBasis": "Toronto placed Chris Tanev on injured reserve after his collision with Mark Kastelic on Nov. 28.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/nhl/story/_/id/50622164/maple-leafs-place-chris-tanev-injured-reserve"
@@ -513,7 +583,7 @@
             }
           ],
           "id": "a3-78d5d57dfce21756",
-          "feedRank": 23,
+          "feedRank": 20,
           "compactHeadline": "Maple Leafs place Chris Tanev on injured reserve"
         },
         {
@@ -522,7 +592,7 @@
             "cand-5a2ac6989a6cb23d"
           ],
           "type": "STREAK",
-          "priority": 74,
+          "priority": 73,
           "headline": "Sebastian Aho opened the scoring with a goal on the first shift and the Carolina Hurricanes held on to beat the Ottawa Senators 3-2 to win their fourth game in a row on Saturday night.",
           "text": "Sebastian Aho opened the scoring with a goal on the first shift and the Carolina Hurricanes held on to beat the Ottawa Senators 3-2 to win their fourth game in a row on Saturday night.",
           "entities": [
@@ -532,8 +602,8 @@
           ],
           "occurredAt": "2026-11-29T02:54:33Z",
           "timePrecision": "exact",
-          "ageHours": 10.12,
-          "freshnessBasis": "Carolina beat Ottawa 3-2 for its fourth straight win after Sebastian Aho scored on the opening shift.",
+          "ageHours": 10.62,
+          "freshnessBasis": "Sebastian Aho scored on the opening shift in Carolina’s 3-2 win over Ottawa on Nov. 29.",
           "status": "active",
           "sourceUrls": [
             "http://www.espn.com/nhl/recap?gameId=401892816"
@@ -545,9 +615,9 @@
               "url": "http://www.espn.com/nhl/recap?gameId=401892816"
             }
           ],
-          "id": "a3-ad2b1c948ebb88e5",
-          "feedRank": 24,
-          "compactHeadline": "Hurricanes win fourth straight behind Aho's opening-shift goal"
+          "id": "a3-772649ab1ae8befb",
+          "feedRank": 28,
+          "compactHeadline": "Hurricanes win fourth straight behind Aho’s early goal"
         },
         {
           "rank": 7,
@@ -556,8 +626,8 @@
           ],
           "type": "RESULT",
           "priority": 72,
-          "headline": "Connor Hellebuyck made 30 saves against Winnipeg in New Jersey's 2-1 win.",
-          "text": "Connor Hellebuyck made 30 saves against Winnipeg in New Jersey's 2-1 win.",
+          "headline": "Connor Hellebuyck made 30 saves in his first start against Winnipeg as New Jersey beat the Jets 2-1 for its fourth straight victory.",
+          "text": "Connor Hellebuyck made 30 saves in his first start against Winnipeg as New Jersey beat the Jets 2-1 for its fourth straight victory.",
           "entities": [
             "New Jersey Devils",
             "Winnipeg Jets",
@@ -565,8 +635,8 @@
           ],
           "occurredAt": "2026-11-29T06:25:05Z",
           "timePrecision": "exact",
-          "ageHours": 6.61,
-          "freshnessBasis": "Connor Hellebuyck made 30 saves against Winnipeg in New Jersey's 2-1 win.",
+          "ageHours": 7.11,
+          "freshnessBasis": "Connor Hellebuyck made 30 saves Saturday in New Jersey's 2-1 win over his former team, Winnipeg.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/nhl/story/_/id/50628980/hellebuyck-faces-jets-first-backstops-devils-win"
@@ -579,7 +649,7 @@
             }
           ],
           "id": "a3-fb8f8d27429edf37",
-          "feedRank": 32,
+          "feedRank": 30,
           "compactHeadline": "Hellebuyck stops 30 against former team in Devils win"
         }
       ]
@@ -594,17 +664,17 @@
             "cand-47399f309190b6a1"
           ],
           "type": "RECORD",
-          "priority": 84,
-          "headline": "Manchester United became the first Premier League team to concede at least two goals in seven consecutive halves.",
-          "text": "Manchester United became the first Premier League team to concede at least two goals in seven consecutive halves.",
+          "priority": 78,
+          "headline": "Manchester United became the first team in Premier League history to concede at least two goals in seven consecutive halves.",
+          "text": "Manchester United became the first team in Premier League history to concede at least two goals in seven consecutive halves.",
           "entities": [
             "Manchester United",
             "Premier League"
           ],
           "occurredAt": "2026-11-28T17:30:36Z",
           "timePrecision": "exact",
-          "ageHours": 19.52,
-          "freshnessBasis": "Manchester United conceded at least two goals in a seventh consecutive Premier League half, an unwanted record.",
+          "ageHours": 20.02,
+          "freshnessBasis": "Manchester United set an unwanted Premier League record Saturday by conceding two or more goals in seven straight halves.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/soccer/story/_/id/50621721/man-united-brentford-premier-league-record"
@@ -616,41 +686,42 @@
               "url": "https://www.espn.com/soccer/story/_/id/50621721/man-united-brentford-premier-league-record"
             }
           ],
-          "id": "a3-f8b72677f4ad4a4e",
-          "feedRank": 6,
-          "compactHeadline": "Man United set unwanted Premier League defensive record"
+          "id": "a3-3d8e3a07be5e6a83",
+          "feedRank": 14,
+          "compactHeadline": "Man United concede two-plus goals in seven straight halves"
         },
         {
           "rank": 2,
           "candidateIds": [
-            "cand-3b2c7154d1cf12c4"
+            "cand-2e1aa5a94579111e"
           ],
-          "type": "STANDINGS",
+          "type": "STREAK",
           "priority": 84,
-          "headline": "Brentford won 4-0 at Old Trafford, leaving Manchester United at risk of dropping to the bottom of the Premier League.",
-          "text": "Brentford won 4-0 at Old Trafford, leaving Manchester United at risk of dropping to the bottom of the Premier League.",
+          "headline": "Brentford won at Old Trafford for the first time since 1937, beating Manchester United 4-0 as United’s league winless run reached 10 matches.",
+          "text": "Brentford won at Old Trafford for the first time since 1937, beating Manchester United 4-0 as United’s league winless run reached 10 matches.",
           "entities": [
             "Brentford",
-            "Manchester United"
+            "Manchester United",
+            "Mauricio Pochettino"
           ],
-          "occurredAt": "2026-11-29T02:41:50Z",
+          "occurredAt": "2026-11-28T17:30:03Z",
           "timePrecision": "exact",
-          "ageHours": 10.33,
-          "freshnessBasis": "Brentford beat Manchester United 4-0 at Old Trafford Saturday.",
+          "ageHours": 20.03,
+          "freshnessBasis": "Brentford beat Manchester United 4-0 at Old Trafford on Nov. 28, extending United’s league winless run to 10 games.",
           "status": "active",
           "sourceUrls": [
-            "https://www.espn.com/soccer/story/_/id/50622177/man-united-brentford-premier-league"
+            "https://www.espn.com/soccer/story/_/id/50613817/premier-league-live-updates-manchester-united-brentford"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-epl",
-              "url": "https://www.espn.com/soccer/story/_/id/50622177/man-united-brentford-premier-league"
+              "url": "https://www.espn.com/soccer/story/_/id/50613817/premier-league-live-updates-manchester-united-brentford"
             }
           ],
-          "id": "a3-1423029ed1490d71",
-          "feedRank": 7,
-          "compactHeadline": "Brentford hammer Man United 4-0 as relegation danger grows"
+          "id": "a3-e8469aa4d4209322",
+          "feedRank": 16,
+          "compactHeadline": "Brentford rout United 4-0 as winless run reaches 10"
         },
         {
           "rank": 3,
@@ -659,16 +730,16 @@
           ],
           "type": "CONTRACT",
           "priority": 76,
-          "headline": "Manchester United triggered an extension in Bruno Fernandes’ contract that keeps the midfielder tied to the club through 2028.",
-          "text": "Manchester United triggered an extension in Bruno Fernandes’ contract that keeps the midfielder tied to the club through 2028.",
+          "headline": "Manchester United triggered an extension in Bruno Fernandes' contract that keeps the midfielder under club control through 2028.",
+          "text": "Manchester United triggered an extension in Bruno Fernandes' contract that keeps the midfielder under club control through 2028.",
           "entities": [
             "Manchester United",
             "Bruno Fernandes"
           ],
           "occurredAt": "2026-11-29T02:43:27Z",
           "timePrecision": "exact",
-          "ageHours": 10.3,
-          "freshnessBasis": "Manchester United triggered Bruno Fernandes’ contract extension through 2028 Saturday.",
+          "ageHours": 10.8,
+          "freshnessBasis": "Manchester United triggered Bruno Fernandes' contract extension through 2028 Saturday.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/soccer/story/_/id/50610575/bruno-fernandes-man-united-brentford"
@@ -680,78 +751,12 @@
               "url": "https://www.espn.com/soccer/story/_/id/50610575/bruno-fernandes-man-united-brentford"
             }
           ],
-          "id": "a3-b435f01c08a5279d",
+          "id": "a3-1e21bdd97c34866d",
           "feedRank": 22,
-          "compactHeadline": "Manchester United extend Bruno Fernandes contract through 2028"
+          "compactHeadline": "Man United trigger Bruno Fernandes extension through 2028"
         },
         {
           "rank": 4,
-          "candidateIds": [
-            "cand-1fe012b840200b27"
-          ],
-          "type": "STREAK",
-          "priority": 75,
-          "headline": "Sean Longstaff scored twice in Leeds’ 3-0 win over Coventry Saturday.",
-          "text": "Sean Longstaff scored twice in Leeds’ 3-0 win over Coventry Saturday.",
-          "entities": [
-            "Leeds United",
-            "Coventry City",
-            "Sean Longstaff"
-          ],
-          "occurredAt": "2026-11-28T17:02:36Z",
-          "timePrecision": "exact",
-          "ageHours": 19.98,
-          "freshnessBasis": "Sean Longstaff scored twice in Leeds’ 3-0 win over Coventry Saturday.",
-          "status": "active",
-          "sourceUrls": [
-            "http://www.espn.com/soccer/report/_/gameId/401879227"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-epl",
-              "url": "http://www.espn.com/soccer/report/_/gameId/401879227"
-            }
-          ],
-          "id": "a3-db55431aa8ea04c9",
-          "feedRank": 25,
-          "compactHeadline": "Longstaff double gives Leeds first three-game top-flight run in years"
-        },
-        {
-          "rank": 5,
-          "candidateIds": [
-            "cand-d5b0561ddc58e4a9"
-          ],
-          "type": "STREAK",
-          "priority": 74,
-          "headline": "Aston Villa's winless run reached seven matches after Ipswich erased another lead, prompting manager Unai Emery to say he was worried.",
-          "text": "Aston Villa's winless run reached seven matches after Ipswich erased another lead, prompting manager Unai Emery to say he was worried.",
-          "entities": [
-            "Aston Villa",
-            "Ipswich Town",
-            "Unai Emery"
-          ],
-          "occurredAt": "2026-11-28T21:28:43Z",
-          "timePrecision": "exact",
-          "ageHours": 15.55,
-          "freshnessBasis": "Aston Villa's winless run stretched to seven matches after a draw at Ipswich.",
-          "status": "active",
-          "sourceUrls": [
-            "https://www.espn.com/soccer/story/_/id/50624953/unai-emery-aston-villa-ipswich"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-epl",
-              "url": "https://www.espn.com/soccer/story/_/id/50624953/unai-emery-aston-villa-ipswich"
-            }
-          ],
-          "id": "a3-a29114e6eda18896",
-          "feedRank": 28,
-          "compactHeadline": "Aston Villa's winless run reaches seven matches"
-        },
-        {
-          "rank": 6,
           "candidateIds": [
             "cand-64d056996d8fea4d"
           ],
@@ -761,12 +766,13 @@
           "text": "Ipswich came from behind twice to draw Aston Villa 2-2, extending Villa’s winless run to seven matches.",
           "entities": [
             "Ipswich Town",
-            "Aston Villa"
+            "Aston Villa",
+            "Unai Emery"
           ],
           "occurredAt": "2026-11-28T19:38:00Z",
           "timePrecision": "exact",
-          "ageHours": 17.39,
-          "freshnessBasis": "Ipswich drew Aston Villa 2-2 Saturday, extending Villa’s winless run to seven matches.",
+          "ageHours": 17.9,
+          "freshnessBasis": "Ipswich drew Aston Villa 2-2 on Nov. 28 after coming from behind twice.",
           "status": "active",
           "sourceUrls": [
             "http://www.espn.com/soccer/report/_/gameId/401878752"
@@ -778,9 +784,9 @@
               "url": "http://www.espn.com/soccer/report/_/gameId/401878752"
             }
           ],
-          "id": "a3-17a3d52a53673b25",
-          "feedRank": 29,
-          "compactHeadline": "Ipswich rally twice to extend Aston Villa’s winless run to seven"
+          "id": "a3-d6c11cc5ad96f08d",
+          "feedRank": 27,
+          "compactHeadline": "Ipswich rally twice to extend Villa’s winless run to seven"
         }
       ]
     },
@@ -796,52 +802,21 @@
         {
           "rank": 1,
           "candidateIds": [
-            "cand-1cc12d87b96b72f7"
-          ],
-          "type": "UPSET",
-          "priority": 88,
-          "headline": "Demond Williams Jr. threw three touchdown passes and ran for a score and Washington outlasted No. 14 Oregon 33-27 in double overtime Saturday night, leaving the Ducks out of the Big Ten title game and likely dashing their College Football Playoff...",
-          "text": "Demond Williams Jr. threw three touchdown passes and ran for a score and Washington outlasted No. 14 Oregon 33-27 in double overtime Saturday night, leaving the Ducks out of the Big Ten title game and likely dashing their College Football Playoff...",
-          "entities": [
-            "Washington Huskies",
-            "Oregon Ducks"
-          ],
-          "occurredAt": "2026-11-29T06:02:32Z",
-          "timePrecision": "exact",
-          "ageHours": 6.99,
-          "freshnessBasis": "Washington beat No. 14 Oregon 33-27 in double overtime Saturday.",
-          "status": "active",
-          "sourceUrls": [
-            "http://www.espn.com/ncf/recap?gameId=401858541"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-ncaaf",
-              "url": "http://www.espn.com/ncf/recap?gameId=401858541"
-            }
-          ],
-          "id": "a3-a29e6a1c3e618a19",
-          "feedRank": 3,
-          "compactHeadline": "Washington stuns No. 14 Oregon in double overtime, 33-27"
-        },
-        {
-          "rank": 2,
-          "candidateIds": [
             "cand-7551190c6a6e999f"
           ],
-          "type": "ADVANCEMENT",
+          "type": "PLAYOFF",
           "priority": 88,
-          "headline": "Indiana beat Purdue 41-14, then waited about an hour for Oregon’s loss to Washington to clinch a second straight Big Ten title-game berth.",
-          "text": "Indiana beat Purdue 41-14, then waited about an hour for Oregon’s loss to Washington to clinch a second straight Big Ten title-game berth.",
+          "headline": "Indiana beat Purdue 41-14 and later clinched a second straight Big Ten championship game berth when Oregon lost to Washington.",
+          "text": "Indiana beat Purdue 41-14 and later clinched a second straight Big Ten championship game berth when Oregon lost to Washington.",
           "entities": [
             "Indiana Hoosiers",
-            "Purdue Boilermakers"
+            "Purdue Boilermakers",
+            "Big Ten"
           ],
-          "occurredAt": "2026-11-29T12:39:26Z",
+          "occurredAt": "2026-11-29T13:29:31Z",
           "timePrecision": "exact",
-          "ageHours": 0.37,
-          "freshnessBasis": "Indiana clinched a Big Ten championship-game berth after beating Purdue 41-14 Saturday.",
+          "ageHours": 0.04,
+          "freshnessBasis": "Indiana defeated Purdue 41-14 Saturday and clinched a Big Ten title game berth after Oregon's loss.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/college-football/story/_/id/50629650/indiana-routs-purdue-later-clinches-big-ten-title-game-berth"
@@ -853,158 +828,94 @@
               "url": "https://www.espn.com/college-football/story/_/id/50629650/indiana-routs-purdue-later-clinches-big-ten-title-game-berth"
             }
           ],
-          "id": "a3-636e82ea5f10dd95",
-          "feedRank": 4,
-          "compactHeadline": "Indiana clinches Big Ten title berth after rout and tense wait"
+          "id": "a3-df61abf474f9a667",
+          "feedRank": 1,
+          "compactHeadline": "Indiana clinches Big Ten title berth after Purdue rout"
+        },
+        {
+          "rank": 2,
+          "candidateIds": [
+            "cand-e837da67539e589d"
+          ],
+          "type": "PLAYOFF",
+          "priority": 88,
+          "headline": "Auburn beat No. 6 Alabama 30-23, leaving the Crimson Tide’s College Football Playoff hopes in serious jeopardy.",
+          "text": "Auburn beat No. 6 Alabama 30-23, leaving the Crimson Tide’s College Football Playoff hopes in serious jeopardy.",
+          "entities": [
+            "Auburn Tigers",
+            "Alabama Crimson Tide"
+          ],
+          "occurredAt": "2026-11-29T13:11:43Z",
+          "timePrecision": "exact",
+          "ageHours": 0.33,
+          "freshnessBasis": "Auburn beat No. 6 Alabama 30-23 on Nov. 29, putting Alabama’s CFP hopes in peril.",
+          "status": "active",
+          "sourceUrls": [
+            "https://www.espn.com/college-football/story/_/id/50629482/alabama-cfp-hopes-peril-shocking-loss-auburn"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-ncaaf",
+              "url": "https://www.espn.com/college-football/story/_/id/50629482/alabama-cfp-hopes-peril-shocking-loss-auburn"
+            }
+          ],
+          "id": "a3-1c9932671b1646c0",
+          "feedRank": 2,
+          "compactHeadline": "Auburn knocks No. 6 Alabama out of CFP picture"
         },
         {
           "rank": 3,
           "candidateIds": [
-            "cand-b7666a6868af4c04"
+            "cand-1cc12d87b96b72f7"
           ],
-          "type": "INJURY",
-          "priority": 84,
-          "headline": "Tennessee backup quarterback Faizon Brandon returned to travel with the team after being taken to a hospital with a knee injury.",
-          "text": "Tennessee backup quarterback Faizon Brandon returned to travel with the team after being taken to a hospital with a knee injury.",
+          "type": "UPSET",
+          "priority": 90,
+          "headline": "Demond Williams Jr. threw three touchdown passes and ran for a score and Washington outlasted No. 14 Oregon 33-27 in double overtime Saturday night, leaving the Ducks out of the Big Ten title game and likely dashing their College Football Playoff...",
+          "text": "Demond Williams Jr. threw three touchdown passes and ran for a score and Washington outlasted No. 14 Oregon 33-27 in double overtime Saturday night, leaving the Ducks out of the Big Ten title game and likely dashing their College Football Playoff...",
           "entities": [
-            "Tennessee Volunteers",
-            "Faizon Brandon"
+            "Washington Huskies",
+            "Oregon Ducks",
+            "Big Ten",
+            "College Football Playoff"
           ],
-          "occurredAt": "2026-11-29T07:46:06Z",
+          "occurredAt": "2026-11-29T06:02:32Z",
           "timePrecision": "exact",
-          "ageHours": 5.26,
-          "freshnessBasis": "Faizon Brandon returned to Tennessee's travel party after a hospital visit for a knee injury.",
+          "ageHours": 7.49,
+          "freshnessBasis": "Washington defeated No. 14 Oregon 33-27 in double overtime Saturday, ending Oregon's Big Ten title and CFP hopes.",
           "status": "active",
           "sourceUrls": [
-            "https://www.espn.com/college-football/story/_/id/50628337/vols-qb-faizon-brandon-taken-hospital-knee-injury"
+            "http://www.espn.com/ncf/recap?gameId=401858541"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-ncaaf",
-              "url": "https://www.espn.com/college-football/story/_/id/50628337/vols-qb-faizon-brandon-taken-hospital-knee-injury"
+              "url": "http://www.espn.com/ncf/recap?gameId=401858541"
             }
           ],
-          "id": "a3-865dec73ad08fc3b",
-          "feedRank": 5,
-          "compactHeadline": "Tennessee QB Faizon Brandon returns after hospital visit"
+          "id": "a3-f9a12c2120bd34de",
+          "feedRank": 3,
+          "compactHeadline": "Washington stuns No. 14 Oregon in 2OT, ends CFP hopes"
         },
         {
           "rank": 4,
           "candidateIds": [
-            "cand-18ae6bac98b60f52"
-          ],
-          "type": "ADVANCEMENT",
-          "priority": 79,
-          "headline": "North Texas turned to wide receiver James Tyre at quarterback with three quarterbacks unavailable and clinched a spot in the American title game.",
-          "text": "North Texas turned to wide receiver James Tyre at quarterback with three quarterbacks unavailable and clinched a spot in the American title game.",
-          "entities": [
-            "North Texas Mean Green",
-            "James Tyre"
-          ],
-          "occurredAt": "2026-11-29T03:09:33Z",
-          "timePrecision": "exact",
-          "ageHours": 9.87,
-          "freshnessBasis": "North Texas clinched an American Conference title-game berth after using wide receiver James Tyre as an emergency quarterback.",
-          "status": "active",
-          "sourceUrls": [
-            "https://www.espn.com/college-football/story/_/id/50628522/emergency-qb-james-tyre-propels-north-texas-american-title-game"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-ncaaf",
-              "url": "https://www.espn.com/college-football/story/_/id/50628522/emergency-qb-james-tyre-propels-north-texas-american-title-game"
-            }
-          ],
-          "id": "a3-daf96e6dd3a8d1a5",
-          "feedRank": 10,
-          "compactHeadline": "Emergency QB James Tyre guides North Texas to title game"
-        },
-        {
-          "rank": 5,
-          "candidateIds": [
-            "cand-f20e51d1392bb72e"
-          ],
-          "type": "ADVANCEMENT",
-          "priority": 77,
-          "headline": "North Texas beat UAB 23-8 behind emergency quarterback James Tyre and clinched a place in the American Conference championship game.",
-          "text": "North Texas beat UAB 23-8 behind emergency quarterback James Tyre and clinched a place in the American Conference championship game.",
-          "entities": [
-            "North Texas Mean Green",
-            "UAB Blazers",
-            "James Tyre"
-          ],
-          "occurredAt": "2026-11-29T02:04:32Z",
-          "timePrecision": "exact",
-          "ageHours": 10.95,
-          "freshnessBasis": "North Texas clinched an American Conference title-game berth by beating UAB 23-8 Saturday.",
-          "status": "active",
-          "sourceUrls": [
-            "http://www.espn.com/ncf/recap?gameId=401862843"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-ncaaf",
-              "url": "http://www.espn.com/ncf/recap?gameId=401862843"
-            }
-          ],
-          "id": "a3-1415ba7fe7768a50",
-          "feedRank": 12,
-          "compactHeadline": "North Texas reaches conference title game with 23-8 win"
-        },
-        {
-          "rank": 6,
-          "candidateIds": [
-            "cand-6fc3611e6fb22217"
-          ],
-          "type": "MILESTONE",
-          "priority": 75,
-          "headline": "UNLV beat Nevada 34-14 as Jai’Den Thomas scored the touchdown that broke the Rebels’ program record; Jackson Arnold threw two touchdown passes.",
-          "text": "UNLV beat Nevada 34-14 as Jai’Den Thomas scored the touchdown that broke the Rebels’ program record; Jackson Arnold threw two touchdown passes.",
-          "entities": [
-            "UNLV Rebels",
-            "Nevada Wolf Pack",
-            "Jai’Den Thomas",
-            "Jackson Arnold"
-          ],
-          "occurredAt": "2026-11-29T05:25:32Z",
-          "timePrecision": "exact",
-          "ageHours": 7.6,
-          "freshnessBasis": "UNLV beat Nevada 34-14 and set a program touchdown record Saturday.",
-          "status": "active",
-          "sourceUrls": [
-            "http://www.espn.com/ncf/recap?gameId=401864548"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-ncaaf",
-              "url": "http://www.espn.com/ncf/recap?gameId=401864548"
-            }
-          ],
-          "id": "a3-d71ae72e639c889c",
-          "feedRank": 16,
-          "compactHeadline": "UNLV sets touchdown record while beating rival Nevada 34-14"
-        },
-        {
-          "rank": 7,
-          "candidateIds": [
             "cand-a2374f5e1fcade85"
           ],
-          "type": "STREAK",
-          "priority": 79,
-          "headline": "No. 7 Tennessee beat Vanderbilt 26-12 for its first undefeated November, moving closer to hosting a College Football Playoff game.",
-          "text": "No. 7 Tennessee beat Vanderbilt 26-12 for its first undefeated November, moving closer to hosting a College Football Playoff game.",
+          "type": "PLAYOFF",
+          "priority": 80,
+          "headline": "No. 7 Tennessee beat Vanderbilt 26-12, finishing an undefeated November and taking a major step toward hosting a College Football Playoff game.",
+          "text": "No. 7 Tennessee beat Vanderbilt 26-12, finishing an undefeated November and taking a major step toward hosting a College Football Playoff game.",
           "entities": [
             "Tennessee Volunteers",
-            "Vanderbilt Commodores"
+            "Vanderbilt Commodores",
+            "College Football Playoff"
           ],
           "occurredAt": "2026-11-29T07:05:32Z",
           "timePrecision": "exact",
-          "ageHours": 5.94,
-          "freshnessBasis": "Tennessee beat Vanderbilt 26-12 Saturday and moved closer to hosting a CFP game.",
+          "ageHours": 6.44,
+          "freshnessBasis": "Tennessee defeated Vanderbilt 26-12 Saturday and completed an undefeated November.",
           "status": "active",
           "sourceUrls": [
             "http://www.espn.com/ncf/recap?gameId=401856765"
@@ -1016,9 +927,107 @@
               "url": "http://www.espn.com/ncf/recap?gameId=401856765"
             }
           ],
-          "id": "a3-0417071ec52ba92d",
-          "feedRank": 19,
-          "compactHeadline": "Tennessee beats Vanderbilt, closes in on hosting CFP game"
+          "id": "a3-7e84f9e8c4c0bf80",
+          "feedRank": 6,
+          "compactHeadline": "No. 7 Tennessee closes in on CFP home game"
+        },
+        {
+          "rank": 5,
+          "candidateIds": [
+            "cand-ca70530fb8d6d80e"
+          ],
+          "type": "ADVANCEMENT",
+          "priority": 86,
+          "headline": "No. 12 Indiana beat rival Purdue 41-14 to advance to its second consecutive Big Ten championship game.",
+          "text": "No. 12 Indiana beat rival Purdue 41-14 to advance to its second consecutive Big Ten championship game.",
+          "entities": [
+            "Indiana Hoosiers",
+            "Purdue Boilermakers"
+          ],
+          "occurredAt": "2026-11-29T04:45:32Z",
+          "timePrecision": "exact",
+          "ageHours": 8.77,
+          "freshnessBasis": "No. 12 Indiana beat Purdue 41-14 on Nov. 29 to advance to the Big Ten title game.",
+          "status": "active",
+          "sourceUrls": [
+            "http://www.espn.com/ncf/recap?gameId=401858538"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-ncaaf",
+              "url": "http://www.espn.com/ncf/recap?gameId=401858538"
+            }
+          ],
+          "id": "a3-4959b4c6d240eda9",
+          "feedRank": 7,
+          "compactHeadline": "Indiana reaches second straight Big Ten title game"
+        },
+        {
+          "rank": 6,
+          "candidateIds": [
+            "cand-c8c35e30ee8fe2f1"
+          ],
+          "type": "PLAYOFF",
+          "priority": 80,
+          "headline": "No. 22 Boise State beat Colorado State 49-28, with Dylan Riley rushing for 108 yards and three touchdowns to keep the Broncos’ CFP hopes alive.",
+          "text": "No. 22 Boise State beat Colorado State 49-28, with Dylan Riley rushing for 108 yards and three touchdowns to keep the Broncos’ CFP hopes alive.",
+          "entities": [
+            "Boise State Broncos",
+            "Colorado State Rams",
+            "Dylan Riley"
+          ],
+          "occurredAt": "2026-11-29T02:42:32Z",
+          "timePrecision": "exact",
+          "ageHours": 10.82,
+          "freshnessBasis": "No. 22 Boise State beat Colorado State 49-28 on Nov. 29 to keep its CFP hopes alive.",
+          "status": "active",
+          "sourceUrls": [
+            "http://www.espn.com/ncf/recap?gameId=401860926"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-ncaaf",
+              "url": "http://www.espn.com/ncf/recap?gameId=401860926"
+            }
+          ],
+          "id": "a3-857a654bc647610d",
+          "feedRank": 8,
+          "compactHeadline": "Boise State keeps CFP hopes alive with 49-28 win"
+        },
+        {
+          "rank": 7,
+          "candidateIds": [
+            "cand-8afb402770aa99c9"
+          ],
+          "type": "RESULT",
+          "priority": 91,
+          "headline": "Already out of the Southeastern Conference championship game, No. 6 Alabama probably got knocked out of the College Football Playoff with a 30-23 loss to Auburn in the rivalry game known as the Iron Bowl on Saturday night.",
+          "text": "Already out of the Southeastern Conference championship game, No. 6 Alabama probably got knocked out of the College Football Playoff with a 30-23 loss to Auburn in the rivalry game known as the Iron Bowl on Saturday night.",
+          "entities": [
+            "Auburn Tigers",
+            "Alabama Crimson Tide",
+            "College Football Playoff"
+          ],
+          "occurredAt": "2026-11-29T05:27:32Z",
+          "timePrecision": "exact",
+          "ageHours": 8.07,
+          "freshnessBasis": "Auburn defeated No. 6 Alabama 30-23 Saturday, potentially ending Alabama's CFP hopes.",
+          "status": "active",
+          "sourceUrls": [
+            "http://www.espn.com/ncf/recap?gameId=401856757"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-ncaaf",
+              "url": "http://www.espn.com/ncf/recap?gameId=401856757"
+            }
+          ],
+          "id": "a3-b8068f04873b8ba8",
+          "feedRank": 9,
+          "compactHeadline": "Auburn knocks No. 6 Alabama out of CFP picture"
         }
       ]
     }
@@ -1035,18 +1044,18 @@
           ],
           "type": "QUALIFYING",
           "priority": 83,
-          "headline": "George Russell took pole for the Qatar Grand Prix after topping all three qualifying sessions, with Kimi Antonelli qualifying second.",
-          "text": "George Russell took pole for the Qatar Grand Prix after topping all three qualifying sessions, with Kimi Antonelli qualifying second.",
+          "headline": "George Russell secured pole for the Qatar Grand Prix after topping all three qualifying sessions, with Kimi Antonelli starting behind him.",
+          "text": "George Russell secured pole for the Qatar Grand Prix after topping all three qualifying sessions, with Kimi Antonelli starting behind him.",
           "entities": [
             "Qatar Grand Prix",
             "George Russell",
-            "Kimi Antonelli",
-            "Mercedes"
+            "Mercedes",
+            "Kimi Antonelli"
           ],
           "occurredAt": "2026-11-28T22:39:47Z",
           "timePrecision": "exact",
-          "ageHours": 14.36,
-          "freshnessBasis": "George Russell took pole for the Qatar Grand Prix Saturday after topping all three qualifying sessions.",
+          "ageHours": 14.87,
+          "freshnessBasis": "George Russell took pole position for the Qatar Grand Prix Saturday after leading all three qualifying sessions.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/f1/story/_/id/50603973/george-russell-qualifying-qatar-grand-prix-formula-1"
@@ -1058,9 +1067,9 @@
               "url": "https://www.espn.com/f1/story/_/id/50603973/george-russell-qualifying-qatar-grand-prix-formula-1"
             }
           ],
-          "id": "a3-special-746dbe356102ec42",
-          "feedRank": 13,
-          "compactHeadline": "George Russell takes Qatar GP pole after qualifying sweep"
+          "id": "a3-special-3a6f536bdf266f66",
+          "feedRank": 17,
+          "compactHeadline": "George Russell takes dominant Qatar GP pole"
         }
       ]
     },
@@ -1073,17 +1082,18 @@
           "candidateIds": [
             "cand-aa7eaf601b43c86c"
           ],
-          "type": "RESULT",
+          "type": "ADVANCEMENT",
           "priority": 82,
-          "headline": "Nicolai von Dellingshausen overcame lightning delays and a charging field to win the Australian PGA by two strokes for his second DP World Tour title.",
-          "text": "Nicolai von Dellingshausen overcame lightning delays and a charging field to win the Australian PGA by two strokes for his second DP World Tour title.",
+          "headline": "Nicolai von Dellingshausen overcame storm delays and a large chasing pack to win the Australian PGA by two strokes for his second DP World Tour title.",
+          "text": "Nicolai von Dellingshausen overcame storm delays and a large chasing pack to win the Australian PGA by two strokes for his second DP World Tour title.",
           "entities": [
             "Australian PGA",
-            "Nicolai von Dellingshausen"
+            "Nicolai von Dellingshausen",
+            "DP World Tour"
           ],
           "occurredAt": "2026-11-29T07:51:39Z",
           "timePrecision": "exact",
-          "ageHours": 5.17,
+          "ageHours": 5.67,
           "freshnessBasis": "Nicolai von Dellingshausen won the Australian PGA by two strokes Sunday.",
           "status": "active",
           "sourceUrls": [
@@ -1096,9 +1106,9 @@
               "url": "https://www.espn.com/golf/story/_/id/50630518/nicolai-von-dellingshausen-braves-storms-capture-australian-pga-title"
             }
           ],
-          "id": "a3-special-27ad367aa0085d84",
-          "feedRank": 18,
-          "compactHeadline": "Nicolai von Dellingshausen wins Australian PGA by two strokes"
+          "id": "a3-special-bb5157c2a9eec5bf",
+          "feedRank": 13,
+          "compactHeadline": "Nicolai von Dellingshausen wins Australian PGA title"
         }
       ]
     }
