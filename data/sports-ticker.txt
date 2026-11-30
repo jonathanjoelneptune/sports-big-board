@@ -1,216 +1,219 @@
 SPORTS BIG BOARD — SPORTS TICKER A4
-Updated: 2026-11-30T20:31:16Z
+Updated: 2026-11-30T21:01:15Z
 Global headline budget: 32/30-35 total
 Compact headline length: target <= 80 chars; hard max 96
 Primary display copy: item.text (standalone polished update); headline is compact metadata
 Freshness window: last 24.0 hours
 Discovery: Highlightly + decisive parsing + result-story promotion + final relevance gate + game-event fusion + validated special events + hardened FBS identity + bounded ESPN football summary fallback + ESPN JSON news + ESPN FBS scoreboard context + official league pages; no OpenAI web search
 Editor model: gpt-5.6-luna
-Candidate hash: 36d0dd6c094e3aa5f1d01c84cc4d884c17adb1ad76dd570a3d4cb348c95bf68a
+Candidate hash: f9fe33d28413abc4c3b6a158369ea3771d794139dd3e1e93b68a42be4bbf9a35
 
 ============================================================================
 MLB  [OFFSEASON]
 ============================================================================
 
- 1. [SIGNING] San Diego signed Seiya Suzuki, Michael King, Shane Bieber, Ty France and Bryan Abreu while retaining King and France. (priority 88, age 12.17h)
-    Compact headline: Padres land Suzuki, Bieber and three more in major spree
+ 1. [SIGNING] San Diego signed Seiya Suzuki, Michael King, Shane Bieber, Ty France and Bryan Abreu in a major offseason roster overhaul. (priority 80, age 12.67h)
+    Compact headline: Padres add Suzuki, Bieber and three more
     Occurred: 2026-11-30T08:21:16Z | Precision: exact | Status: active
-    Freshness basis: The Padres agreed to the signings and retentions Sunday.
+    Freshness basis: San Diego agreed to five reported free-agent deals Sunday.
     Entities: San Diego Padres, Seiya Suzuki, Michael King, Shane Bieber, Ty France, Bryan Abreu
     Candidate IDs: cand-616a1e010a545ba7
     Source [ESPN/espn-mlb]: https://www.espn.com/mlb/story/_/id/50641289/padres-sign-suzuki-bieber-abreu-king-france-flurry
 
- 2. [CONTRACT] Toronto agreed to a $115 million contract with left-handed reliever Adrian Morejon, described as a record deal. (priority 86, age 19.61h)
-    Compact headline: Blue Jays give reliever Adrian Morejon record $115M deal
+ 2. [CONTRACT] The Blue Jays agreed to a record $115 million contract with left-handed reliever Adrian Morejon. (priority 82, age 20.11h)
+    Compact headline: Blue Jays give Adrian Morejon record $115M deal
     Occurred: 2026-11-30T00:54:33Z | Precision: exact | Status: active
-    Freshness basis: The Blue Jays and Adrian Morejon agreed to the $115 million contract Sunday.
+    Freshness basis: Toronto agreed to a $115 million contract with Adrian Morejon Sunday.
     Entities: Toronto Blue Jays, Adrian Morejon
     Candidate IDs: cand-810650fabc8c992e
     Source [ESPN/espn-mlb]: https://www.espn.com/mlb/story/_/id/50625426/sources-adrian-morejon-blue-jays-reach-115m-contract
 
- 3. [SIGNING] New York agreed to a three-year, $45 million contract with free-agent infielder Luis Arraez. (priority 76, age 19.02h)
-    Compact headline: Yankees agree with Luis Arraez on three-year, $45M deal
+ 3. [SIGNING] The Yankees agreed to a three-year, $45 million contract with free-agent infielder Luis Arraez. (priority 75, age 19.51h)
+    Compact headline: Yankees land Luis Arraez on three-year deal
     Occurred: 2026-11-30T01:30:22Z | Precision: exact | Status: active
-    Freshness basis: The Yankees and Luis Arraez agreed to the three-year contract Sunday.
+    Freshness basis: New York agreed to a three-year, $45 million deal with Luis Arraez Sunday.
     Entities: New York Yankees, Luis Arraez
     Candidate IDs: cand-8516e7a0fb74989b
     Source [ESPN/espn-mlb]: https://www.espn.com/mlb/story/_/id/50637818/sources-free-agent-luis-arraez-yankees-reach-deal
-
- 4. [CONTRACT] Tampa Bay reached agreement with right-hander Drew Rasmussen on a three-year, $60 million extension. (priority 78, age 0.99h)
-    Compact headline: Rays extend ace Drew Rasmussen for three years, $60M
-    Occurred: 2026-11-30T19:31:38Z | Precision: exact | Status: active
-    Freshness basis: The Rays and Drew Rasmussen reached agreement on the three-year extension Monday.
-    Entities: Tampa Bay Rays, Drew Rasmussen
-    Candidate IDs: cand-725a32489c8ceb8c
-    Source [ESPN/espn-mlb]: https://www.espn.com/mlb/story/_/id/50646804/rays-give-drew-rasmussen-3-year-60m-extension-sources-say
 
 ============================================================================
 NFL  [ACTIVE]
 ============================================================================
 
- 1. [INJURY] Cleveland quarterback Deshaun Watson suffered a fractured left tibial plateau and ligament damage during Sunday night's loss. (priority 92, age 0.19h)
-    Compact headline: Watson has fractured tibial plateau, ligament damage in knee
-    Occurred: 2026-11-30T20:19:53Z | Precision: exact | Status: active
-    Freshness basis: The Browns announced Watson's fracture and ligament damage Monday.
+ 1. [INJURY] Browns quarterback Deshaun Watson suffered a fractured left tibial plateau and ligament damage, an injury expected to end his season. (priority 90, age 0.03h)
+    Compact headline: Deshaun Watson suffers fracture, ligament damage
+    Occurred: 2026-11-30T20:59:25Z | Precision: exact | Status: active
+    Freshness basis: Cleveland announced Watson’s tibial fracture and ligament damage Monday after Sunday night’s loss.
     Entities: Cleveland Browns, Deshaun Watson
-    Candidate IDs: cand-ae9c8c2d1f957573
+    Candidate IDs: cand-ae9c8c2d1f957573, cand-3c2a46a75cd0114b
     Source [ESPN/espn-nfl]: https://www.espn.com/nfl/story/_/id/50646751/browns-qb-deshaun-watson-tibial-fracture-ligament-damage
+    Source [ESPN/espn-nfl]: https://www.espn.com/nfl/story/_/id/50641755/browns-qb-deshaun-watson-suffers-significant-leg-injury
 
- 2. [INJURY] Jacksonville left tackle Walker Little and cornerback Jarrian Jones will miss the rest of the season because of knee injuries. (priority 86, age 1.02h)
-    Compact headline: Jaguars lose Walker Little, Jarrian Jones for season
-    Occurred: 2026-11-30T19:29:48Z | Precision: exact | Status: active
-    Freshness basis: The Jaguars announced Monday that both players will miss the remainder of the season.
-    Entities: Jacksonville Jaguars, Walker Little, Jarrian Jones
-    Candidate IDs: cand-e83923167504394b
-    Source [ESPN/espn-nfl]: https://www.espn.com/nfl/story/_/id/50644007/sources-walker-little-feared-season-ending-injury
-
- 3. [RECORD] Rhamondre Stevenson scored four touchdowns with 109 rushing and 31 receiving yards as New England ended its skid. (priority 84, age 15.13h)
-    Compact headline: Rhamondre Stevenson joins rare Patriots four-touchdown club
+ 2. [RECORD] Rhamondre Stevenson scored four touchdowns with 109 rushing yards and 31 receiving yards as New England ended its skid. (priority 86, age 15.63h)
+    Compact headline: Rhamondre Stevenson joins Patriots’ four-TD club
     Occurred: 2026-11-30T05:23:39Z | Precision: exact | Status: active
-    Freshness basis: Stevenson scored four touchdowns in New England's Sunday victory.
+    Freshness basis: Stevenson scored four touchdowns in New England’s Sunday win over the Chargers.
     Entities: New England Patriots, Rhamondre Stevenson
     Candidate IDs: cand-9cf6dd3fba3a2050
     Source [ESPN/espn-nfl]: https://www.espn.com/nfl/story/_/id/50641553/rhamondre-stevenson-4-tds-helps-patriots-end-skid
 
- 4. [INJURY] Dolphins wide receiver Malik Washington suffered a torn ACL in Sunday’s 23-12 loss to the Jets, coach Jeff Hafley announced. (priority 76, age 2.95h)
-    Compact headline: Dolphins receiver Malik Washington suffers torn ACL
+ 3. [INJURY] Dolphins wide receiver Malik Washington tore an ACL in Sunday’s 23-12 loss to the Jets, Miami announced Monday. (priority 78, age 3.45h)
+    Compact headline: Dolphins’ Malik Washington tears ACL
     Occurred: 2026-11-30T17:34:13Z | Precision: exact | Status: active
-    Freshness basis: Miami announced that Malik Washington suffered a torn ACL in Sunday’s 23-12 loss to the Jets.
+    Freshness basis: Miami announced Monday that Malik Washington tore an ACL in Sunday’s loss to the Jets.
     Entities: Miami Dolphins, Malik Washington
     Candidate IDs: cand-0b485c9071559c52
     Source [ESPN/espn-nfl]: https://www.espn.com/nfl/story/_/id/50645695/dolphins-third-year-wr-malik-washington-suffered-torn-acl
 
- 5. [LEAGUE_NEWS] Denver defensive line coach Jamar Cain has died at age 46, the Broncos announced Monday. (priority 82, age 0.17h)
+ 4. [INJURY] Jacksonville left tackle Walker Little and cornerback Jarrian Jones will miss the rest of the season with knee injuries. (priority 77, age 1.52h)
+    Compact headline: Jaguars lose Walker Little and Jarrian Jones for season
+    Occurred: 2026-11-30T19:29:48Z | Precision: exact | Status: active
+    Freshness basis: Jacksonville announced that Walker Little and Jarrian Jones will miss the remainder of the season Monday.
+    Entities: Jacksonville Jaguars, Walker Little, Jarrian Jones
+    Candidate IDs: cand-e83923167504394b
+    Source [ESPN/espn-nfl]: https://www.espn.com/nfl/story/_/id/50644007/sources-walker-little-feared-season-ending-injury
+
+ 5. [INJURY] Commanders rookie wide receiver Antonio Williams is expected to undergo surgery on his right-knee meniscus in the coming days. (priority 76, age 1.32h)
+    Compact headline: Commanders rookie Antonio Williams set for knee surgery
+    Occurred: 2026-11-30T19:42:15Z | Precision: exact | Status: active
+    Freshness basis: Antonio Williams was reported Monday to be scheduled for meniscus surgery on his right knee.
+    Entities: Washington Commanders, Antonio Williams
+    Candidate IDs: cand-9e6bf2d0a602e253
+    Source [ESPN/espn-nfl]: https://www.espn.com/nfl/story/_/id/50646261/sources-commanders-wr-williams-surgery-meniscus
+
+ 6. [LEAGUE_NEWS] Denver Broncos defensive line coach Jamar Cain has died at age 46, the team announced Monday. (priority 82, age 0.30h)
     Compact headline: Broncos defensive line coach Jamar Cain dies at 46
-    Occurred: 2026-11-30T20:20:53Z | Precision: exact | Status: active
-    Freshness basis: The Broncos announced Jamar Cain's death Monday.
+    Occurred: 2026-11-30T20:43:31Z | Precision: exact | Status: active
+    Freshness basis: The Broncos announced Monday that defensive line coach Jamar Cain had died at age 46.
     Entities: Denver Broncos, Jamar Cain
     Candidate IDs: cand-a4ba307c0000dd85
     Source [ESPN/espn-nfl]: https://www.espn.com/nfl/story/_/id/50646697/broncos-defensive-line-coach-jamar-cain-dies-46
 
- 6. [SIGNING] Atlanta is signing free-agent quarterback Daniel Jones, who previously played for the Colts. (priority 75, age 0.42h)
+ 7. [SIGNING] Atlanta is signing free-agent quarterback Daniel Jones, adding depth behind Michael Penix Jr. (priority 74, age 0.92h)
     Compact headline: Falcons sign former Colts quarterback Daniel Jones
     Occurred: 2026-11-30T20:05:53Z | Precision: exact | Status: active
-    Freshness basis: The Falcons agreed to sign Daniel Jones Monday.
-    Entities: Atlanta Falcons, Daniel Jones, Indianapolis Colts
+    Freshness basis: Atlanta agreed to sign free-agent quarterback Daniel Jones Monday.
+    Entities: Atlanta Falcons, Daniel Jones, Michael Penix Jr
     Candidate IDs: cand-acd4711f8452e72a
     Source [ESPN/espn-nfl]: https://www.espn.com/nfl/story/_/id/50646527/former-colts-qb-daniel-jones-signing-falcons-sources-say
-
- 7. [INJURY] Commanders rookie wide receiver Antonio Williams is expected to undergo surgery on his right knee after a meniscus injury. (priority 73, age 0.82h)
-    Compact headline: Commanders receiver Antonio Williams set for knee surgery
-    Occurred: 2026-11-30T19:42:15Z | Precision: exact | Status: active
-    Freshness basis: Antonio Williams was expected to have surgery on his right-knee meniscus in the coming days.
-    Entities: Washington Commanders, Antonio Williams
-    Candidate IDs: cand-9e6bf2d0a602e253
-    Source [ESPN/espn-nfl]: https://www.espn.com/nfl/story/_/id/50646261/sources-commanders-wr-williams-surgery-meniscus
 
 ============================================================================
 NBA  [ACTIVE]
 ============================================================================
 
- 1. [RECORD] Victor Wembanyama had 40 points, 10 rebounds and seven blocks as San Antonio beat Boston 126-105. (priority 89, age 20.81h)
-    Compact headline: Wembanyama powers Spurs past Celtics with 40-10-7 line
-    Occurred: 2026-11-29T23:42:32Z | Precision: exact | Status: active
-    Freshness basis: Wembanyama posted 40 points, 10 rebounds and seven blocks in Sunday's win.
+ 1. [RECORD] Victor Wembanyama had 40 points, 10 rebounds and seven blocks in San Antonio’s 126-105 win over Boston, his fourth 40-10-5 game this season. (priority 84, age 17.44h)
+    Compact headline: Wembanyama delivers another 40-10-5 performance
+    Occurred: 2026-11-30T03:34:39Z | Precision: exact | Status: active
+    Freshness basis: Wembanyama recorded 40 points, 10 rebounds and seven blocks in Sunday’s win over Boston.
     Entities: San Antonio Spurs, Boston Celtics, Victor Wembanyama
-    Candidate IDs: cand-95b1f4fa845df8c4
+    Candidate IDs: cand-725b3504ae1a28d6, cand-95b1f4fa845df8c4
+    Source [ESPN/espn-nba]: https://www.espn.com/nba/story/_/id/50641144/spurs-victor-wembanyama-consistency-fourth-40-10-5-game
     Source [ESPN/espn-nba]: http://www.espn.com/nba/recap?gameId=401910052
 
- 2. [INJURY] Milwaukee center Myles Turner will miss at least six weeks with a sprained MCL in his right knee. (priority 79, age 0.04h)
-    Compact headline: Bucks' Myles Turner out at least six weeks with MCL sprain
+ 2. [INJURY] Milwaukee center Myles Turner will miss at least six weeks with a sprained MCL in his right knee. (priority 78, age 0.54h)
+    Compact headline: Bucks’ Myles Turner out at least six weeks
     Occurred: 2026-11-30T20:28:48Z | Precision: exact | Status: active
-    Freshness basis: The Bucks announced Turner's six-week absence and MCL sprain Monday.
+    Freshness basis: Milwaukee announced Monday that Turner will miss at least six weeks with a right-knee MCL sprain.
     Entities: Milwaukee Bucks, Myles Turner
     Candidate IDs: cand-4e2d1ba698b0c8f8
     Source [ESPN/espn-nba]: https://www.espn.com/nba/story/_/id/50647144/bucks-myles-turner-6-weeks-sprained-mcl-right-knee
 
- 3. [INJURY] Warriors star Stephen Curry said he is targeting a Dec. 7 return at New Orleans, or Dec. 10 against Denver, from his torn oblique. (priority 76, age 15.34h)
-    Compact headline: Stephen Curry targets Dec. 7 return from oblique injury
-    Occurred: 2026-11-30T05:10:37Z | Precision: exact | Status: watch
-    Freshness basis: Stephen Curry identified Dec. 7 or Dec. 10 as target return dates from his torn oblique.
-    Entities: Golden State Warriors, Stephen Curry
-    Candidate IDs: cand-4ca45121988c8b82
-    Source [ESPN/espn-nba]: https://www.espn.com/nba/story/_/id/50640635/warriors-stephen-curry-targeting-december-7-return-oblique-injury-vs-pelicans
-
- 4. [MILESTONE] Giannis Antetokounmpo scored 36 points after coming off the bench for the first time in 11 years as Miami beat Cleveland 124-119. (priority 77, age 21.00h)
-    Compact headline: Giannis scores 36 in first reserve appearance in 11 years
-    Occurred: 2026-11-29T23:31:33Z | Precision: exact | Status: active
-    Freshness basis: Antetokounmpo made his first reserve appearance in 11 years Sunday.
+ 3. [MILESTONE] Giannis Antetokounmpo scored 36 points after coming off the bench for the first time in 11 years as Miami beat Cleveland 124-119. (priority 76, age 15.92h)
+    Compact headline: Giannis scores 36 in rare reserve appearance
+    Occurred: 2026-11-30T05:06:18Z | Precision: exact | Status: active
+    Freshness basis: Antetokounmpo made his first reserve appearance in 11 years during Sunday’s Miami win.
     Entities: Miami Heat, Cleveland Cavaliers, Giannis Antetokounmpo
-    Candidate IDs: cand-a91fd1222228dd68
+    Candidate IDs: cand-a91fd1222228dd68, cand-854359efde704eff
     Source [ESPN/espn-nba]: http://www.espn.com/nba/recap?gameId=401910054
+    Source [ESPN/espn-nba]: https://www.espn.com/nba/story/_/id/50641548/giannis-comes-bench-win-needed-extra-warm
 
- 5. [RESULT] Santos made the game-winning layup at the final buzzer Sunday. (priority 82, age 16.50h)
-    Compact headline: Gui Santos beats buzzer as Warriors rally past Clippers
-    Occurred: 2026-11-30T04:01:33Z | Precision: exact | Status: active
-    Freshness basis: Santos made the game-winning layup at the final buzzer Sunday.
-    Entities: Golden State Warriors, LA Clippers, Gui Santos
-    Candidate IDs: cand-5500d6761d257f94
-    Source [ESPN/espn-nba]: http://www.espn.com/nba/recap?gameId=401910059
+ 4. [RETURN] Pacers star Tyrese Haliburton is set to return Tuesday against Cleveland after missing 16 games with a left hamstring injury. (priority 80, age 0.90h)
+    Compact headline: Tyrese Haliburton set to return after 16-game absence
+    Occurred: 2026-11-30T20:07:18Z | Precision: exact | Status: active
+    Freshness basis: Indiana announced Haliburton is set to return Tuesday after a 16-game absence.
+    Entities: Indiana Pacers, Tyrese Haliburton, Cleveland Cavaliers
+    Candidate IDs: cand-3338c2fb4db62a5c
+    Source [ESPN/espn-nba]: https://www.espn.com/nba/story/_/id/50646923/pacers-haliburton-hamstring-set-return-16-game-absence
 
- 6. [MILESTONE] Scottie Barnes matched his career high with 41 points and added 10 rebounds in Toronto's 118-105 win over Denver. (priority 76, age 18.70h)
-    Compact headline: Scottie Barnes matches career high with 41 against Denver
-    Occurred: 2026-11-30T01:49:32Z | Precision: exact | Status: active
-    Freshness basis: Barnes matched his career scoring high in Sunday's victory.
-    Entities: Toronto Raptors, Denver Nuggets, Scottie Barnes
-    Candidate IDs: cand-5b76a5bc1cc8dc0f
-    Source [ESPN/espn-nba]: http://www.espn.com/nba/recap?gameId=401910057
+ 5. [SIGNING] Free-agent guard Cam Thomas is signing a two-year deal with Utah, giving the Jazz another scoring option in the backcourt. (priority 76, age 19.84h)
+    Compact headline: Jazz agree to two-year deal with guard Cam Thomas
+    Occurred: 2026-11-30T01:10:44Z | Precision: exact | Status: active
+    Freshness basis: Cam Thomas agreed to a two-year deal with Utah in free agency Sunday.
+    Entities: Utah Jazz, Cam Thomas
+    Candidate IDs: cand-92750cda4e8bae96
+    Source [ESPN/espn-nba]: https://www.espn.com/nba/story/_/id/50640024/sources-jazz-signing-free-agent-guard-thomas-2-year-deal
 
- 7. [RETURN] Ja Morant returned after nearly a month out with a Grade 2 hamstring strain and scored 14 fourth-quarter points in Portland's 122-109 comeback win. (priority 80, age 18.37h)
-    Compact headline: Ja Morant returns from monthlong absence to spark Blazers
-    Occurred: 2026-11-30T02:09:07Z | Precision: exact | Status: active
-    Freshness basis: Morant returned from the hamstring injury in Sunday's 122-109 victory.
-    Entities: Portland Trail Blazers, Ja Morant
-    Candidate IDs: cand-e8ae08a827964b61
-    Source [ESPN/espn-nba]: https://www.espn.com/nba/story/_/id/50637728/ja-morant-returns-missing-month-hamstring-strain
+ 6. [RETURN] Ja Morant returned from injury with 24 points and 10 assists as Portland rallied past New Orleans 112-109. (priority 80, age 18.92h)
+    Compact headline: Ja Morant returns with 24 points in Portland comeback win
+    Occurred: 2026-11-30T02:05:48Z | Precision: exact | Status: active
+    Freshness basis: Ja Morant returned from injury and scored 24 points in Portland's 112-109 win over New Orleans Sunday.
+    Entities: Portland Trail Blazers, New Orleans Pelicans, Ja Morant
+    Candidate IDs: cand-a3947f113fe7d745
+    Source [ESPN/espn-nba]: http://www.espn.com/nba/recap?gameId=401910058
+
+ 7. [RETURN] Cleveland cleared Evan Mobley for full basketball activities, with the forward expected to progress toward a return within one to two weeks. (priority 75, age 0.38h)
+    Compact headline: Cavs clear Evan Mobley for full basketball activities
+    Occurred: 2026-11-30T20:38:40Z | Precision: exact | Status: active
+    Freshness basis: The Cavaliers cleared Evan Mobley for full basketball activities Monday.
+    Entities: Cleveland Cavaliers, Evan Mobley
+    Candidate IDs: cand-59703d9999ea2ff5
+    Source [ESPN/espn-nba]: https://www.espn.com/nba/story/_/id/50647075/cavs-evan-mobley-cleared-expected-return-1-2-weeks
 
 ============================================================================
 NHL  [ACTIVE]
 ============================================================================
 
- 1. [INJURY] Boston placed its top two scorers, David Pastrnak and Elias Lindholm, on injured reserve Monday. (priority 86, age 1.07h)
-    Compact headline: Bruins place top scorers Pastrnak, Lindholm on injured reserve
+ 1. [INJURY] Boston placed its top two scorers, David Pastrnak and Elias Lindholm, on injured reserve Monday. (priority 83, age 1.57h)
+    Compact headline: Bruins place Pastrnak and Lindholm on injured reserve
     Occurred: 2026-11-30T19:27:16Z | Precision: exact | Status: active
-    Freshness basis: The Bruins placed Pastrnak and Lindholm on injured reserve Monday.
+    Freshness basis: Boston placed Pastrnak and Lindholm on injured reserve Monday.
     Entities: Boston Bruins, David Pastrnak, Elias Lindholm
     Candidate IDs: cand-596f047e52164ed1
     Source [ESPN/espn-nhl]: https://www.espn.com/nhl/story/_/id/50646689/bruins-place-top-2-scorers-pastrnak-lindholm-injured-reserve
 
- 2. [INJURY] Columbus coach Rick Bowness is expected to miss a couple of games after a setback in his recovery from a recent ailment. (priority 73, age 19.42h)
-    Compact headline: Blue Jackets coach Rick Bowness steps away after health setback
+ 2. [STREAK] Kaiser's late goal lifts the Blackhawks past the Wild 3-2 for a fifth straight win. (priority 75, age 23.01h)
+    Compact headline: Blackhawks win fifth straight behind late Kaiser goal
+    Occurred: 2026-11-29T22:00:33Z | Precision: exact | Status: active
+    Freshness basis: Kaiser's late goal lifts the Blackhawks past the Wild 3-2 for a fifth straight win.
+    Entities: Chicago Blackhawks, Minnesota Wild, Wyatt Kaiser
+    Candidate IDs: cand-fd463c0eba1bd6bd
+    Source [ESPN/espn-nhl]: http://www.espn.com/nhl/recap?gameId=401892823
+
+ 3. [RESULT] Nikolas Matinpalo scored with 1:23 remaining as Ottawa overcame a two-goal deficit to beat Nashville 3-2. (priority 72, age 0.04h)
+    Compact headline: Senators erase two-goal deficit to beat Predators
+    Occurred: 2026-11-30T20:58:33Z | Precision: exact | Status: active
+    Freshness basis: Matinpalo scored with 1:23 left in Ottawa’s 3-2 win over Nashville Monday.
+    Entities: Ottawa Senators, Nashville Predators, Nikolas Matinpalo
+    Candidate IDs: cand-3e8241ada39ceade
+    Source [ESPN/espn-nhl]: http://www.espn.com/nhl/recap?gameId=401892825
+
+ 4. [COACHING] Blue Jackets coach Rick Bowness is expected to miss a couple of games after a setback in his recovery from a recent ailment. (priority 74, age 19.92h)
+    Compact headline: Blue Jackets coach Rick Bowness steps away again
     Occurred: 2026-11-30T01:06:10Z | Precision: exact | Status: active
-    Freshness basis: The Blue Jackets announced Bowness would be away again after a health setback.
+    Freshness basis: Columbus announced that Rick Bowness would be away from the team again after a health setback.
     Entities: Columbus Blue Jackets, Rick Bowness
     Candidate IDs: cand-1cdec49a74345e3c
     Source [ESPN/espn-nhl]: https://www.espn.com/nhl/story/_/id/50639950/rick-bowness-steps-away-blue-jackets-again-health-setback
-
- 3. [STREAK] Wyatt Kaiser scored with less than four minutes left and Teuvo Teravainen added two goals as Chicago beat Minnesota 3-2. (priority 76, age 22.51h)
-    Compact headline: Blackhawks win fifth straight on Kaiser's late goal
-    Occurred: 2026-11-29T22:00:33Z | Precision: exact | Status: active
-    Freshness basis: Chicago beat Minnesota 3-2 for its fifth straight win Sunday.
-    Entities: Chicago Blackhawks, Minnesota Wild, Wyatt Kaiser, Teuvo Teravainen
-    Candidate IDs: cand-fd463c0eba1bd6bd
-    Source [ESPN/espn-nhl]: http://www.espn.com/nhl/recap?gameId=401892823
 
 ============================================================================
 EPL  [ACTIVE]
 ============================================================================
 
- 1. [SUSPENSION] Arsenal manager Mikel Arteta will serve a one-match touchline ban against Brentford on Wednesday. (priority 73, age 4.52h)
-    Compact headline: Arsenal's Arteta to serve one-match touchline ban
-    Occurred: 2026-11-30T16:00:09Z | Precision: exact | Status: active
-    Freshness basis: Arteta's one-match touchline ban was confirmed ahead of Wednesday's match.
-    Entities: Arsenal, Mikel Arteta, Brentford
-    Candidate IDs: cand-61c0d417c5413fbe
-    Source [ESPN/espn-epl]: https://www.espn.com/soccer/story/_/id/50643099/mikel-arteta-arsenal-brentford
-
- 2. [LEAGUE_NEWS] Manchester City will write to Pro Ref seeking answers after the VAR controversy in its match against Arsenal. (priority 74, age 13.23h)
-    Compact headline: Man City seeks answers over Arsenal VAR controversy
+ 1. [LEAGUE_NEWS] Manchester City will write to Pro Ref seeking answers after the VAR controversy in its match against Arsenal. (priority 75, age 13.73h)
+    Compact headline: Man City seek answers over Arsenal VAR controversy
     Occurred: 2026-11-30T07:17:10Z | Precision: exact | Status: active
-    Freshness basis: Manchester City said it will write to Pro Ref after the VAR controversy against Arsenal.
+    Freshness basis: Manchester City said Monday it will write to Pro Ref about the VAR decision against Arsenal.
     Entities: Manchester City, Arsenal, Pro Ref
     Candidate IDs: cand-27b1e71f6ce39b94
     Source [ESPN/espn-epl]: https://www.espn.com/soccer/story/_/id/50635950/man-city-apology-var-gyokeres-handball
+
+ 2. [SUSPENSION] Arsenal manager Mikel Arteta will serve a one-match touchline ban against Brentford on Wednesday. (priority 73, age 5.02h)
+    Compact headline: Arsenal’s Mikel Arteta begins one-match touchline ban
+    Occurred: 2026-11-30T16:00:09Z | Precision: exact | Status: active
+    Freshness basis: Arteta’s one-match touchline ban was confirmed ahead of Arsenal’s Wednesday match at Brentford.
+    Entities: Arsenal, Mikel Arteta, Brentford
+    Candidate IDs: cand-61c0d417c5413fbe
+    Source [ESPN/espn-epl]: https://www.espn.com/soccer/story/_/id/50643099/mikel-arteta-arsenal-brentford
 
 ============================================================================
 MLS  [POSTSEASON]
@@ -222,61 +225,61 @@ MLS  [POSTSEASON]
 NCAAF  [ACTIVE]
 ============================================================================
 
- 1. [INJURY] Tennessee quarterback Faizon Brandon will miss the rest of the season after undergoing knee surgery ahead of a likely CFP berth. (priority 85, age 3.89h)
-    Compact headline: Tennessee QB Faizon Brandon out for season after knee surgery
+ 1. [INJURY] Tennessee quarterback Faizon Brandon will miss the rest of the season after undergoing knee surgery ahead of a likely CFP berth. (priority 82, age 4.39h)
+    Compact headline: Tennessee QB Faizon Brandon out for season
     Occurred: 2026-11-30T16:37:58Z | Precision: exact | Status: active
-    Freshness basis: Brandon underwent season-ending knee surgery, Tennessee confirmed Monday.
+    Freshness basis: Tennessee confirmed Monday that Brandon will miss the rest of the season after knee surgery.
     Entities: Tennessee Volunteers, Faizon Brandon
     Candidate IDs: cand-dac8f7855aae94a8
     Source [ESPN/espn-ncaaf]: https://www.espn.com/college-football/story/_/id/50645372/sources-vols-qb-brandon-season-ending-knee-surgery
 
- 2. [RANKING] Alabama dropped seven spots to No. 13 in the AP poll after losing to Auburn, while BYU and Indiana moved back into the top 10. (priority 78, age 19.11h)
-    Compact headline: Alabama falls to No. 13 as BYU, Indiana return to top 10
+ 2. [RANKING] Alabama dropped seven spots to No. 13 after losing to Auburn, while BYU and Indiana moved back into the AP top 10. (priority 77, age 19.61h)
+    Compact headline: Alabama falls to No. 13; BYU and Indiana return to top 10
     Occurred: 2026-11-30T01:24:54Z | Precision: exact | Status: active
-    Freshness basis: The AP poll moved Alabama to No. 13 and returned BYU and Indiana to the top 10 Monday.
+    Freshness basis: The AP poll released Monday moved Alabama to No. 13 and returned BYU and Indiana to the top 10.
     Entities: Alabama Crimson Tide, BYU Cougars, Indiana Hoosiers, Auburn Tigers
     Candidate IDs: cand-0fcdcb33c220e57b
     Source [ESPN/espn-ncaaf]: https://www.espn.com/college-football/story/_/id/50635506/alabama-drops-no-13-ap-poll-costly-loss
 
- 3. [COACHING] Colorado announced that Deion Sanders will return as the Buffaloes' coach next season. (priority 76, age 2.55h)
-    Compact headline: Colorado announces Deion Sanders will return next season
+ 3. [COACHING] Colorado announced that Deion Sanders will return as the Buffaloes’ head coach next season. (priority 78, age 3.05h)
+    Compact headline: Colorado confirms Deion Sanders will return
     Occurred: 2026-11-30T17:58:05Z | Precision: exact | Status: active
-    Freshness basis: Colorado announced Sanders' return Monday.
+    Freshness basis: Colorado announced Monday that Sanders will return as coach next season.
     Entities: Colorado Buffaloes, Deion Sanders
     Candidate IDs: cand-b3b37bf6e89d8307
     Source [ESPN/espn-ncaaf]: https://www.espn.com/college-football/story/_/id/50645521/colorado-announces-deion-sanders-return-coach
 
- 4. [COACHING] West Virginia fired defensive coordinator Zac Alley and the entire defensive staff Sunday. (priority 78, age 23.38h)
-    Compact headline: West Virginia fires coordinator and entire defensive staff
-    Occurred: 2026-11-29T21:08:26Z | Precision: exact | Status: active
-    Freshness basis: West Virginia dismissed Alley and its entire defensive staff Sunday.
-    Entities: West Virginia Mountaineers, Zac Alley
-    Candidate IDs: cand-ccd96439d8d91422
-    Source [ESPN/espn-ncaaf]: https://www.espn.com/college-football/story/_/id/50636921/west-virginia-fires-zac-alley-entire-defensive-staff
+ 4. [RETURN] Miami star receiver Malachi Toney is set to return against Wake Forest in next week’s ACC championship game after missing four games. (priority 80, age 20.85h)
+    Compact headline: Miami’s Malachi Toney cleared for ACC title game
+    Occurred: 2026-11-30T00:10:20Z | Precision: exact | Status: active
+    Freshness basis: Miami announced Toney is available for next week’s ACC championship game after a four-game absence.
+    Entities: Miami Hurricanes, Wake Forest Demon Deacons, Malachi Toney
+    Candidate IDs: cand-6149ded4fc80f179
+    Source [ESPN/espn-ncaaf]: https://www.espn.com/college-football/story/_/id/50638173/miami-star-wr-malachi-toney-return-acc-title-game
 
- 5. [COACHING] TCU is targeting New Mexico coach Jason Eck to replace Sonny Dykes, who was fired after five seasons with the Horned Frogs. (priority 74, age 1.92h)
-    Compact headline: TCU targets New Mexico coach Jason Eck
-    Occurred: 2026-11-30T18:36:20Z | Precision: exact | Status: active
-    Freshness basis: Sources said TCU is targeting New Mexico’s Jason Eck as its next head coach after firing Sonny Dykes.
-    Entities: TCU Horned Frogs, Jason Eck, New Mexico Lobos, Sonny Dykes
-    Candidate IDs: cand-d47356c7bd242d55
-    Source [ESPN/espn-ncaaf]: https://www.espn.com/college-football/story/_/id/50646456/tcu-eyes-new-mexico-jason-eck-next-coach-sources-say
+ 5. [COACHING] Arizona State is hiring Sean Brophy from Oklahoma State to become the Sun Devils' new offensive coordinator. (priority 76, age 2.91h)
+    Compact headline: Arizona State hires Sean Brophy as offensive coordinator
+    Occurred: 2026-11-30T18:06:46Z | Precision: exact | Status: active
+    Freshness basis: Arizona State agreed to hire Oklahoma State's Sean Brophy as offensive coordinator Monday.
+    Entities: Arizona State Sun Devils, Sean Brophy, Oklahoma State Cowboys
+    Candidate IDs: cand-f3efeaede5d53a5b
+    Source [ESPN/espn-ncaaf]: https://www.espn.com/college-football/story/_/id/50645980/sources-arizona-st-lands-oklahoma-state-brophy-new-oc
 
- 6. [COACHING] Cal coach Tosh Lupoi is not expected to return next season after leading the Golden Bears to a 41-17 win over Pittsburgh. (priority 76, age 18.35h)
+ 6. [COACHING] Cal coach Tosh Lupoi is not expected to return after leading the Golden Bears to a 41-17 win over Pittsburgh in his first season. (priority 76, age 18.85h)
     Compact headline: Cal coach Tosh Lupoi not expected back after one season
     Occurred: 2026-11-30T02:10:12Z | Precision: exact | Status: active
-    Freshness basis: Sources said Tosh Lupoi is not expected to return as Cal coach after the 2026 season.
-    Entities: California Golden Bears, Tosh Lupoi
+    Freshness basis: Sources said Sunday that Cal does not expect Lupoi to return after one season.
+    Entities: California Golden Bears, Tosh Lupoi, Pittsburgh Panthers
     Candidate IDs: cand-24999063ad785a34
     Source [ESPN/espn-ncaaf]: https://www.espn.com/college-football/story/_/id/50639946/cal-coach-tosh-lupoi-not-expected-return-next-year
 
- 7. [RETURN] Miami receiver Malachi Toney is set to return against Wake Forest in the ACC championship after missing four games with an ankle sprain. (priority 76, age 20.35h)
-    Compact headline: Miami star receiver Malachi Toney cleared for ACC title game
-    Occurred: 2026-11-30T00:10:20Z | Precision: exact | Status: active
-    Freshness basis: Miami confirmed Toney is available for next week's ACC championship game.
-    Entities: Miami Hurricanes, Malachi Toney, Wake Forest Demon Deacons
-    Candidate IDs: cand-6149ded4fc80f179
-    Source [ESPN/espn-ncaaf]: https://www.espn.com/college-football/story/_/id/50638173/miami-star-wr-malachi-toney-return-acc-title-game
+ 7. [COACHING] Florida State is set to hire Houston offensive coordinator Slade Nagle for the same role under coach Glenn Schumann. (priority 74, age 3.42h)
+    Compact headline: Florida State set to hire Slade Nagle as offensive coordinator
+    Occurred: 2026-11-30T17:35:57Z | Precision: exact | Status: active
+    Freshness basis: Florida State was reported Monday to be hiring Houston offensive coordinator Slade Nagle.
+    Entities: Florida State Seminoles, Slade Nagle, Houston Cougars
+    Candidate IDs: cand-2a3003658b007359
+    Source [ESPN/espn-ncaaf]: https://www.espn.com/college-football/story/_/id/50640685/slade-nagle-set-become-florida-state-next-oc-sources-say
 
 ############################################################################
 SPECIAL EVENTS
@@ -285,17 +288,17 @@ SPECIAL EVENTS
 Qatar Grand Prix (Formula 1)
 ----------------------------------------------------------------------------
 
- 1. [RESULT] Kimi Antonelli won the Qatar Grand Prix after a piece of polystyrene became lodged under George Russell's Mercedes and caused damage. (priority 82, age 22.62h)
+ 1. [RESULT] Kimi Antonelli won the Qatar Grand Prix after a piece of polystyrene became lodged under George Russell’s Mercedes and caused damage. (priority 82, age 23.12h)
     Compact headline: Kimi Antonelli wins Qatar GP after Russell suffers damage
-    Freshness basis: Antonelli won the Qatar Grand Prix Sunday.
+    Freshness basis: Antonelli won the Qatar Grand Prix Sunday after Russell’s Mercedes suffered damage.
     Candidate IDs: cand-f6384ff911389cb4
     Source [ESPN/espn-f1]: https://www.espn.com/f1/story/_/id/50603982/kimi-antonelli-george-russell-mercedes-qatar-grand-prix-formula-1
 
 Davis Cup (Tennis)
 ----------------------------------------------------------------------------
 
- 1. [RESULT] Italy won its fourth straight Davis Cup when Lorenzo Musetti and Andrea Vavassori beat Carlos Alcaraz and Marcel Granollers 6-2, 7-5. (priority 82, age 21.02h)
-    Compact headline: Italy wins fourth straight Davis Cup as Alcaraz falls
-    Freshness basis: Italy secured the Davis Cup title with Sunday's decisive doubles victory.
+ 1. [RESULT] Italy won its fourth straight Davis Cup title as Lorenzo Musetti and Andrea Vavassori beat Carlos Alcaraz and Marcel Granollers 6-2, 7-5. (priority 82, age 21.52h)
+    Compact headline: Italy wins fourth straight Davis Cup title
+    Freshness basis: Italy won the Davis Cup final Sunday with a 6-2, 7-5 doubles victory over Spain.
     Candidate IDs: cand-42c1a58981f3b4da
     Source [ESPN/espn-atp]: https://www.espn.com/tennis/story/_/id/50638016/alcaraz-bid-first-davis-cup-ends-loss-champions-italy
