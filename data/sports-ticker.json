@@ -1,11 +1,11 @@
 {
   "schemaVersion": 11,
   "pipelineVersion": "A4.14-legacy-browser-display-compat",
-  "generatedAt": "2026-12-01T23:01:35Z",
+  "generatedAt": "2026-12-01T23:31:32Z",
   "freshnessHours": 24.0,
   "discoveryMode": "Highlightly + decisive parsing + result-story promotion + final relevance gate + game-event fusion + validated special events + hardened FBS identity + bounded ESPN football summary fallback + ESPN JSON news + ESPN FBS scoreboard context + official league pages; no OpenAI web search; A4 global 30-35 headline budget + conditional editor refill + compact-headline diversity selection",
   "model": "gpt-5.6-luna",
-  "sourceCandidateHash": "1d022748653acf25bab012af75765bb25d219df24816e325b38d74d7e0b0e233",
+  "sourceCandidateHash": "dd1fdd6220bd08f3c08ce64f5dadbfe86718d376b600be0a357e603c24126765",
   "leagues": [
     {
       "league": "MLB",
@@ -14,54 +14,20 @@
         {
           "rank": 1,
           "candidateIds": [
-            "cand-2ea63fe1c31f0fa7"
-          ],
-          "type": "TRADE",
-          "priority": 76,
-          "headline": "The Yankees traded utilityman José Caballero to Seattle for Michael Rucker and Nate Taylor, clearing a path for Anthony Volpe.",
-          "text": "The Yankees traded utilityman José Caballero to Seattle for Michael Rucker and Nate Taylor, clearing a path for Anthony Volpe.",
-          "entities": [
-            "New York Yankees",
-            "Seattle Mariners",
-            "José Caballero",
-            "Anthony Volpe"
-          ],
-          "occurredAt": "2026-12-01T12:27:50Z",
-          "timePrecision": "exact",
-          "ageHours": 10.56,
-          "freshnessBasis": "New York traded José Caballero to Seattle for Michael Rucker and Nate Taylor Monday.",
-          "status": "active",
-          "sourceUrls": [
-            "https://www.espn.com/mlb/story/_/id/50650127/yankees-trade-caballero-mariners-clear-path-volpe"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-mlb",
-              "url": "https://www.espn.com/mlb/story/_/id/50650127/yankees-trade-caballero-mariners-clear-path-volpe"
-            }
-          ],
-          "id": "a3-cbd43c8af3eaec48",
-          "feedRank": 9,
-          "compactHeadline": "Yankees trade José Caballero, clear path for Anthony Volpe"
-        },
-        {
-          "rank": 2,
-          "candidateIds": [
             "cand-10adf69a90b83d93"
           ],
           "type": "LEAGUE_NEWS",
           "priority": 82,
-          "headline": "MLB entered a lockout as owners and players remained apart in negotiations over a new collective bargaining agreement.",
-          "text": "MLB entered a lockout as owners and players remained apart in negotiations over a new collective bargaining agreement.",
+          "headline": "MLB’s 2026 lockout arrived as owners and players remained locked in a difficult labor battle over a new collective bargaining agreement.",
+          "text": "MLB’s 2026 lockout arrived as owners and players remained locked in a difficult labor battle over a new collective bargaining agreement.",
           "entities": [
             "MLB",
-            "MLB Players Association"
+            "MLBPA"
           ],
           "occurredAt": "2026-12-01T21:10:04Z",
           "timePrecision": "exact",
-          "ageHours": 1.86,
-          "freshnessBasis": "MLB entered a lockout amid ongoing CBA negotiations Monday night.",
+          "ageHours": 2.36,
+          "freshnessBasis": "MLB entered a lockout as negotiations continued ahead of the CBA deadline.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/mlb/story/_/id/50654055/negotiations-ugly-battle-mlb-lockout-2026"
@@ -73,42 +39,75 @@
               "url": "https://www.espn.com/mlb/story/_/id/50654055/negotiations-ugly-battle-mlb-lockout-2026"
             }
           ],
-          "id": "a3-60e84ba8d039014e",
-          "feedRank": 15,
-          "compactHeadline": "MLB lockout arrives as labor talks reach deadline"
+          "id": "a3-e159eba5e1a2d79b",
+          "feedRank": 12,
+          "compactHeadline": "MLB lockout arrives as labor talks reach critical deadline"
         },
         {
-          "rank": 3,
+          "rank": 2,
           "candidateIds": [
-            "cand-8702b8b3adc30239"
+            "cand-2ea63fe1c31f0fa7"
           ],
-          "type": "SIGNING",
-          "priority": 77,
-          "headline": "Philadelphia agreed to one-year, $12 million contracts with outfielder Daulton Varsho and infielder Gleyber Torres.",
-          "text": "Philadelphia agreed to one-year, $12 million contracts with outfielder Daulton Varsho and infielder Gleyber Torres.",
+          "type": "TRADE",
+          "priority": 73,
+          "headline": "The Yankees traded José Caballero to Seattle for reliever Michael Rucker and minor league pitcher Nate Taylor, clearing a path for Anthony Volpe.",
+          "text": "The Yankees traded José Caballero to Seattle for reliever Michael Rucker and minor league pitcher Nate Taylor, clearing a path for Anthony Volpe.",
           "entities": [
-            "Philadelphia Phillies",
-            "Daulton Varsho",
-            "Gleyber Torres"
+            "José Caballero",
+            "New York Yankees",
+            "Seattle Mariners",
+            "Anthony Volpe"
           ],
-          "occurredAt": "2026-12-01T00:22:55Z",
+          "occurredAt": "2026-12-01T12:27:50Z",
           "timePrecision": "exact",
-          "ageHours": 22.64,
-          "freshnessBasis": "The Phillies agreed to one-year, $12 million deals with Daulton Varsho and Gleyber Torres Monday.",
+          "ageHours": 11.06,
+          "freshnessBasis": "New York traded José Caballero to Seattle on Nov. 30 for Michael Rucker and Nate Taylor.",
           "status": "active",
           "sourceUrls": [
-            "https://www.espn.com/mlb/story/_/id/50648132/phillies-reach-1-year-deals-daulton-varsho-gleyber-torres"
+            "https://www.espn.com/mlb/story/_/id/50650127/yankees-trade-caballero-mariners-clear-path-volpe"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-mlb",
-              "url": "https://www.espn.com/mlb/story/_/id/50648132/phillies-reach-1-year-deals-daulton-varsho-gleyber-torres"
+              "url": "https://www.espn.com/mlb/story/_/id/50650127/yankees-trade-caballero-mariners-clear-path-volpe"
             }
           ],
-          "id": "a3-4a3851c53b9b8496",
-          "feedRank": 19,
-          "compactHeadline": "Phillies reach one-year deals with Varsho and Torres"
+          "id": "a3-2a54e0f6dd5beb9d",
+          "feedRank": 13,
+          "compactHeadline": "Yankees trade José Caballero to Mariners"
+        },
+        {
+          "rank": 3,
+          "candidateIds": [
+            "cand-e9f207af41c982dc"
+          ],
+          "type": "SIGNING",
+          "priority": 74,
+          "headline": "A.J. Puk agreed to a one-year, $5 million deal with Washington after missing the 2026 season because of shoulder issues.",
+          "text": "A.J. Puk agreed to a one-year, $5 million deal with Washington after missing the 2026 season because of shoulder issues.",
+          "entities": [
+            "A.J. Puk",
+            "Washington Nationals"
+          ],
+          "occurredAt": "2026-12-01T23:23:53Z",
+          "timePrecision": "exact",
+          "ageHours": 0.13,
+          "freshnessBasis": "A.J. Puk agreed to a one-year, $5 million Nationals deal on Dec. 1.",
+          "status": "active",
+          "sourceUrls": [
+            "https://www.espn.com/mlb/story/_/id/50657723/aj-puk-agrees-1-year-5-million-deal-nationals"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-mlb",
+              "url": "https://www.espn.com/mlb/story/_/id/50657723/aj-puk-agrees-1-year-5-million-deal-nationals"
+            }
+          ],
+          "id": "a3-b04e74a34950c3f4",
+          "feedRank": 15,
+          "compactHeadline": "Nationals sign A.J. Puk to one-year, $5M deal"
         },
         {
           "rank": 4,
@@ -116,17 +115,17 @@
             "cand-4aa8fc0432e029e2"
           ],
           "type": "CONTRACT",
-          "priority": 80,
+          "priority": 79,
           "headline": "The Padres and closer Mason Miller agreed to a six-year, $83 million extension after his 38-save season.",
           "text": "The Padres and closer Mason Miller agreed to a six-year, $83 million extension after his 38-save season.",
           "entities": [
-            "San Diego Padres",
-            "Mason Miller"
+            "Mason Miller",
+            "San Diego Padres"
           ],
           "occurredAt": "2026-12-01T20:52:59Z",
           "timePrecision": "exact",
-          "ageHours": 2.14,
-          "freshnessBasis": "San Diego and Mason Miller agreed to a six-year, $83 million extension Tuesday.",
+          "ageHours": 2.64,
+          "freshnessBasis": "San Diego agreed to a six-year, $83 million extension with Mason Miller on Dec. 1.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/mlb/story/_/id/50654232/sources-mason-miller-padres-reach-long-term-extension"
@@ -138,9 +137,9 @@
               "url": "https://www.espn.com/mlb/story/_/id/50654232/sources-mason-miller-padres-reach-long-term-extension"
             }
           ],
-          "id": "a3-e99edb1894911d92",
-          "feedRank": 20,
-          "compactHeadline": "Padres lock up closer Mason Miller on six-year extension"
+          "id": "a3-c13c81dd2042ec9f",
+          "feedRank": 19,
+          "compactHeadline": "Mason Miller, Padres agree to six-year, $83M extension"
         },
         {
           "rank": 5,
@@ -148,17 +147,17 @@
             "cand-d2d69e36e0fdd207"
           ],
           "type": "CONTRACT",
-          "priority": 78,
-          "headline": "The Twins agreed to a five-year, $72 million contract with pitcher Taj Bradley as their offseason spending continued.",
-          "text": "The Twins agreed to a five-year, $72 million contract with pitcher Taj Bradley as their offseason spending continued.",
+          "priority": 77,
+          "headline": "The Twins agreed to a five-year, $72 million deal with pitcher Taj Bradley as their offseason spending continued.",
+          "text": "The Twins agreed to a five-year, $72 million deal with pitcher Taj Bradley as their offseason spending continued.",
           "entities": [
-            "Minnesota Twins",
-            "Taj Bradley"
+            "Taj Bradley",
+            "Minnesota Twins"
           ],
           "occurredAt": "2026-12-01T17:05:10Z",
           "timePrecision": "exact",
-          "ageHours": 5.94,
-          "freshnessBasis": "Minnesota and Taj Bradley agreed to a five-year, $72 million deal Monday.",
+          "ageHours": 6.44,
+          "freshnessBasis": "Minnesota agreed to a five-year, $72 million deal with Taj Bradley on Nov. 30.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/mlb/story/_/id/50648715/twins-taj-bradley-agree-5-year-72-million-deal"
@@ -170,9 +169,9 @@
               "url": "https://www.espn.com/mlb/story/_/id/50648715/twins-taj-bradley-agree-5-year-72-million-deal"
             }
           ],
-          "id": "a3-dcdbc76a2c784685",
-          "feedRank": 27,
-          "compactHeadline": "Twins agree to five-year, $72 million deal with Taj Bradley"
+          "id": "a3-e91965165eb72f9c",
+          "feedRank": 31,
+          "compactHeadline": "Twins give Taj Bradley a five-year, $72M deal"
         }
       ]
     },
@@ -183,106 +182,10 @@
         {
           "rank": 1,
           "candidateIds": [
-            "cand-b1fc6f33edf21c79"
+            "cand-18a15acd9903ae50"
           ],
           "type": "BREAKING",
           "priority": 90,
-          "headline": "Former Ravens Pro Bowl defensive tackle Haloti Ngata, one of his era’s dominant interior defenders, has died at 42, according to his agent.",
-          "text": "Former Ravens Pro Bowl defensive tackle Haloti Ngata, one of his era’s dominant interior defenders, has died at 42, according to his agent.",
-          "entities": [
-            "Haloti Ngata",
-            "Baltimore Ravens"
-          ],
-          "occurredAt": "2026-12-01T14:10:26Z",
-          "timePrecision": "exact",
-          "ageHours": 8.85,
-          "freshnessBasis": "Haloti Ngata’s agent confirmed the former Pro Bowl defensive tackle died Tuesday at age 42.",
-          "status": "active",
-          "sourceUrls": [
-            "https://www.espn.com/nfl/story/_/id/50649571/former-baltimore-ravens-pro-bowl-haloti-ngata-dies-42"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-ncaaf",
-              "url": "https://www.espn.com/nfl/story/_/id/50649571/former-baltimore-ravens-pro-bowl-haloti-ngata-dies-42"
-            }
-          ],
-          "id": "a3-8a719b64bc8d96c6",
-          "feedRank": 1,
-          "compactHeadline": "Former Pro Bowl DT Haloti Ngata dies at 42"
-        },
-        {
-          "rank": 2,
-          "candidateIds": [
-            "cand-1c3550a853836c97"
-          ],
-          "type": "INJURY",
-          "priority": 80,
-          "headline": "Saints quarterback Tyler Shough is out indefinitely with a separated shoulder suffered in Sunday's loss to Cincinnati.",
-          "text": "Saints quarterback Tyler Shough is out indefinitely with a separated shoulder suffered in Sunday's loss to Cincinnati.",
-          "entities": [
-            "New Orleans Saints",
-            "Tyler Shough"
-          ],
-          "occurredAt": "2026-12-01T19:54:17Z",
-          "timePrecision": "exact",
-          "ageHours": 3.12,
-          "freshnessBasis": "New Orleans reported Tyler Shough is out indefinitely with a separated shoulder Tuesday.",
-          "status": "active",
-          "sourceUrls": [
-            "https://www.espn.com/nfl/story/_/id/50656167/saints-shough-expected-miss-weeks-least"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-nfl",
-              "url": "https://www.espn.com/nfl/story/_/id/50656167/saints-shough-expected-miss-weeks-least"
-            }
-          ],
-          "id": "a3-0f9a2155c5967e35",
-          "feedRank": 4,
-          "compactHeadline": "Saints QB Tyler Shough out indefinitely with shoulder injury"
-        },
-        {
-          "rank": 3,
-          "candidateIds": [
-            "cand-59bb28b9cdaea548"
-          ],
-          "type": "INJURY",
-          "priority": 74,
-          "headline": "Seattle placed quarterback Drew Lock on injured reserve because of an elbow injury that has kept him on the injury list since Week 6.",
-          "text": "Seattle placed quarterback Drew Lock on injured reserve because of an elbow injury that has kept him on the injury list since Week 6.",
-          "entities": [
-            "Seattle Seahawks",
-            "Drew Lock"
-          ],
-          "occurredAt": "2026-12-01T22:24:29Z",
-          "timePrecision": "exact",
-          "ageHours": 0.62,
-          "freshnessBasis": "Seattle placed Drew Lock on injured reserve with an elbow injury Tuesday.",
-          "status": "active",
-          "sourceUrls": [
-            "https://www.espn.com/nfl/story/_/id/50657236/seahawks-put-qb-drew-lock-ir-due-lingering-elbow-injury"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-nfl",
-              "url": "https://www.espn.com/nfl/story/_/id/50657236/seahawks-put-qb-drew-lock-ir-due-lingering-elbow-injury"
-            }
-          ],
-          "id": "a3-090495beb3f29b90",
-          "feedRank": 7,
-          "compactHeadline": "Seahawks place Drew Lock on injured reserve"
-        },
-        {
-          "rank": 4,
-          "candidateIds": [
-            "cand-18a15acd9903ae50"
-          ],
-          "type": "OTHER",
-          "priority": 82,
           "headline": "Former Ravens Pro Bowl defensive tackle Haloti Ngata died at 42 after suffering a medical emergency at his Utah home.",
           "text": "Former Ravens Pro Bowl defensive tackle Haloti Ngata died at 42 after suffering a medical emergency at his Utah home.",
           "entities": [
@@ -291,8 +194,8 @@
           ],
           "occurredAt": "2026-12-01T22:57:27Z",
           "timePrecision": "exact",
-          "ageHours": 0.07,
-          "freshnessBasis": "Haloti Ngata died at 42 after a medical emergency at his Utah home Tuesday.",
+          "ageHours": 0.57,
+          "freshnessBasis": "Haloti Ngata died after a medical emergency at his Utah home on Dec. 1.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/nfl/story/_/id/50656993/ngata-suffered-medical-emergency-home-prior-death"
@@ -305,26 +208,90 @@
             }
           ],
           "id": "a3-a0aee2acf59d9327",
-          "feedRank": 11,
+          "feedRank": 1,
           "compactHeadline": "Former Ravens Pro Bowl DT Haloti Ngata dies at 42"
         },
         {
-          "rank": 5,
+          "rank": 2,
+          "candidateIds": [
+            "cand-b1fc6f33edf21c79"
+          ],
+          "type": "BREAKING",
+          "priority": 90,
+          "headline": "Haloti Ngata, a dominant former Pro Bowl defensive tackle for the Baltimore Ravens, has died at age 42, according to his agent.",
+          "text": "Haloti Ngata, a dominant former Pro Bowl defensive tackle for the Baltimore Ravens, has died at age 42, according to his agent.",
+          "entities": [
+            "Haloti Ngata",
+            "Baltimore Ravens"
+          ],
+          "occurredAt": "2026-12-01T14:10:26Z",
+          "timePrecision": "exact",
+          "ageHours": 9.35,
+          "freshnessBasis": "Former Ravens Pro Bowl defensive tackle Haloti Ngata died at age 42.",
+          "status": "active",
+          "sourceUrls": [
+            "https://www.espn.com/nfl/story/_/id/50649571/former-baltimore-ravens-pro-bowl-haloti-ngata-dies-42"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-ncaaf",
+              "url": "https://www.espn.com/nfl/story/_/id/50649571/former-baltimore-ravens-pro-bowl-haloti-ngata-dies-42"
+            }
+          ],
+          "id": "a3-a3d3228d5839e4e3",
+          "feedRank": 2,
+          "compactHeadline": "Former Ravens Pro Bowl tackle Haloti Ngata dies at 42"
+        },
+        {
+          "rank": 3,
+          "candidateIds": [
+            "cand-1c3550a853836c97"
+          ],
+          "type": "INJURY",
+          "priority": 76,
+          "headline": "Saints quarterback Tyler Shough is out indefinitely with a separated shoulder suffered in Sunday's loss to Cincinnati.",
+          "text": "Saints quarterback Tyler Shough is out indefinitely with a separated shoulder suffered in Sunday's loss to Cincinnati.",
+          "entities": [
+            "Tyler Shough",
+            "New Orleans Saints"
+          ],
+          "occurredAt": "2026-12-01T19:54:17Z",
+          "timePrecision": "exact",
+          "ageHours": 3.62,
+          "freshnessBasis": "New Orleans announced Tyler Shough is out indefinitely with a separated shoulder on Dec. 1.",
+          "status": "active",
+          "sourceUrls": [
+            "https://www.espn.com/nfl/story/_/id/50656167/saints-shough-expected-miss-weeks-least"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-nfl",
+              "url": "https://www.espn.com/nfl/story/_/id/50656167/saints-shough-expected-miss-weeks-least"
+            }
+          ],
+          "id": "a3-0f9a2155c5967e35",
+          "feedRank": 5,
+          "compactHeadline": "Saints QB Tyler Shough out indefinitely with shoulder injury"
+        },
+        {
+          "rank": 4,
           "candidateIds": [
             "cand-8af97f1ee08121cd"
           ],
           "type": "ROSTER",
-          "priority": 77,
-          "headline": "Dallas waived eight-time Pro Bowl pass rusher Von Miller, the NFL's active leader in career sacks, after signing him in the offseason.",
-          "text": "Dallas waived eight-time Pro Bowl pass rusher Von Miller, the NFL's active leader in career sacks, after signing him in the offseason.",
+          "priority": 74,
+          "headline": "The Cowboys waived eight-time Pro Bowler Von Miller, who joined Dallas on a one-year contract in the offseason.",
+          "text": "The Cowboys waived eight-time Pro Bowler Von Miller, who joined Dallas on a one-year contract in the offseason.",
           "entities": [
-            "Dallas Cowboys",
-            "Von Miller"
+            "Von Miller",
+            "Dallas Cowboys"
           ],
           "occurredAt": "2026-12-01T21:21:24Z",
           "timePrecision": "exact",
-          "ageHours": 1.67,
-          "freshnessBasis": "Dallas waived Von Miller Tuesday after signing the pass rusher to a one-year offseason contract.",
+          "ageHours": 2.17,
+          "freshnessBasis": "Dallas waived Von Miller on Dec. 1 after signing him to a one-year deal in the offseason.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/nfl/story/_/id/50656723/cowboys-waive-pass-rusher-miller-nfl-active-sacks-leader"
@@ -337,8 +304,40 @@
             }
           ],
           "id": "a3-5391fd9c730dd616",
-          "feedRank": 14,
+          "feedRank": 18,
           "compactHeadline": "Cowboys waive active sacks leader Von Miller"
+        },
+        {
+          "rank": 5,
+          "candidateIds": [
+            "cand-59bb28b9cdaea548"
+          ],
+          "type": "INJURY",
+          "priority": 65,
+          "headline": "Seattle placed quarterback Drew Lock on injured reserve because of a lingering elbow injury that has kept him on the injury list since Week 6.",
+          "text": "Seattle placed quarterback Drew Lock on injured reserve because of a lingering elbow injury that has kept him on the injury list since Week 6.",
+          "entities": [
+            "Drew Lock",
+            "Seattle Seahawks"
+          ],
+          "occurredAt": "2026-12-01T22:24:29Z",
+          "timePrecision": "exact",
+          "ageHours": 1.12,
+          "freshnessBasis": "Seattle placed Drew Lock on injured reserve for a lingering elbow injury on Dec. 1.",
+          "status": "active",
+          "sourceUrls": [
+            "https://www.espn.com/nfl/story/_/id/50657236/seahawks-put-qb-drew-lock-ir-due-lingering-elbow-injury"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-nfl",
+              "url": "https://www.espn.com/nfl/story/_/id/50657236/seahawks-put-qb-drew-lock-ir-due-lingering-elbow-injury"
+            }
+          ],
+          "id": "a3-090495beb3f29b90",
+          "feedRank": 24,
+          "compactHeadline": "Seahawks place Drew Lock on injured reserve"
         },
         {
           "rank": 6,
@@ -347,16 +346,16 @@
           ],
           "type": "INJURY",
           "priority": 65,
-          "headline": "Steelers defensive lineman Derrick Harmon is headed back to injured reserve with a nagging foot injury.",
-          "text": "Steelers defensive lineman Derrick Harmon is headed back to injured reserve with a nagging foot injury.",
+          "headline": "Pittsburgh Steelers defensive tackle Derrick Harmon is headed back to injured reserve with a nagging foot injury.",
+          "text": "Pittsburgh Steelers defensive tackle Derrick Harmon is headed back to injured reserve with a nagging foot injury.",
           "entities": [
-            "Derrick Harmon",
-            "Pittsburgh Steelers"
+            "Pittsburgh Steelers",
+            "Derrick Harmon"
           ],
           "occurredAt": "2026-12-01T17:59:07Z",
           "timePrecision": "exact",
-          "ageHours": 5.04,
-          "freshnessBasis": "Pittsburgh announced Derrick Harmon is returning to injured reserve with a foot injury Tuesday.",
+          "ageHours": 5.54,
+          "freshnessBasis": "The Steelers placed Derrick Harmon back on injured reserve because of a foot injury.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/nfl/story/_/id/50654889/steelers-dt-derrick-harmon-headed-back-ir"
@@ -384,17 +383,17 @@
             "cand-b13277914ee26b59"
           ],
           "type": "INJURY",
-          "priority": 74,
-          "headline": "The Timberwolves ruled LaMelo Ball out for a third consecutive game because of a left ankle sprain.",
-          "text": "The Timberwolves ruled LaMelo Ball out for a third consecutive game because of a left ankle sprain.",
+          "priority": 73,
+          "headline": "LaMelo Ball missed his third consecutive game because of a left ankle sprain after being ruled out ahead of Tuesday’s matchup.",
+          "text": "LaMelo Ball missed his third consecutive game because of a left ankle sprain after being ruled out ahead of Tuesday’s matchup.",
           "entities": [
-            "Minnesota Timberwolves",
-            "LaMelo Ball"
+            "LaMelo Ball",
+            "Minnesota Timberwolves"
           ],
           "occurredAt": "2026-11-30T23:55:49Z",
           "timePrecision": "exact",
-          "ageHours": 23.1,
-          "freshnessBasis": "Minnesota ruled LaMelo Ball out for his third straight game with a left ankle sprain Tuesday.",
+          "ageHours": 23.6,
+          "freshnessBasis": "LaMelo Ball was ruled out for a third consecutive game with a left ankle sprain.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/nba/story/_/id/50648379/timberwolves-rule-ball-ankle-3rd-straight-game"
@@ -406,9 +405,9 @@
               "url": "https://www.espn.com/nba/story/_/id/50648379/timberwolves-rule-ball-ankle-3rd-straight-game"
             }
           ],
-          "id": "a3-8bad69b63d362c14",
-          "feedRank": 10,
-          "compactHeadline": "LaMelo Ball misses third straight game with ankle sprain"
+          "id": "a3-84f08c5268e5a197",
+          "feedRank": 11,
+          "compactHeadline": "LaMelo Ball ruled out for third straight game with ankle sprain"
         },
         {
           "rank": 2,
@@ -416,18 +415,18 @@
             "cand-123027a64a88adf5"
           ],
           "type": "STREAK",
-          "priority": 76,
+          "priority": 74,
           "headline": "Alperen Sengun scored 27 points and Houston beat the Lakers 110-105 for its fourth consecutive victory.",
           "text": "Alperen Sengun scored 27 points and Houston beat the Lakers 110-105 for its fourth consecutive victory.",
           "entities": [
+            "Alperen Sengun",
             "Houston Rockets",
-            "Los Angeles Lakers",
-            "Alperen Sengun"
+            "Los Angeles Lakers"
           ],
           "occurredAt": "2026-12-01T03:34:33Z",
           "timePrecision": "exact",
-          "ageHours": 19.45,
-          "freshnessBasis": "Houston beat Los Angeles 110-105 Monday for its fourth straight win.",
+          "ageHours": 19.95,
+          "freshnessBasis": "Houston beat Los Angeles 110-105 for its fourth straight win on Nov. 30.",
           "status": "active",
           "sourceUrls": [
             "http://www.espn.com/nba/recap?gameId=401910064"
@@ -439,9 +438,9 @@
               "url": "http://www.espn.com/nba/recap?gameId=401910064"
             }
           ],
-          "id": "a3-f729651cb158c714",
-          "feedRank": 25,
-          "compactHeadline": "Sengun leads Rockets to fourth straight win over Lakers"
+          "id": "a3-c1f827e142ba99a0",
+          "feedRank": 28,
+          "compactHeadline": "Rockets win fourth straight behind Sengun’s 27 points"
         },
         {
           "rank": 3,
@@ -450,17 +449,17 @@
           ],
           "type": "STREAK",
           "priority": 74,
-          "headline": "Oklahoma City beat Brooklyn 109-101 Monday to snap a four-game losing streak.",
-          "text": "Oklahoma City beat Brooklyn 109-101 Monday to snap a four-game losing streak.",
+          "headline": "Oklahoma City beat Brooklyn 109-101 to snap a four-game losing streak on Nov. 30.",
+          "text": "Oklahoma City beat Brooklyn 109-101 to snap a four-game losing streak on Nov. 30.",
           "entities": [
+            "Shai Gilgeous-Alexander",
             "Oklahoma City Thunder",
-            "Brooklyn Nets",
-            "Shai Gilgeous-Alexander"
+            "Brooklyn Nets"
           ],
           "occurredAt": "2026-12-01T03:01:33Z",
           "timePrecision": "exact",
-          "ageHours": 20.0,
-          "freshnessBasis": "Oklahoma City beat Brooklyn 109-101 Monday to snap a four-game losing streak.",
+          "ageHours": 20.5,
+          "freshnessBasis": "Oklahoma City beat Brooklyn 109-101 to snap a four-game losing streak on Nov. 30.",
           "status": "active",
           "sourceUrls": [
             "http://www.espn.com/nba/recap?gameId=401910063"
@@ -472,9 +471,9 @@
               "url": "http://www.espn.com/nba/recap?gameId=401910063"
             }
           ],
-          "id": "a3-9998b6a25922f37c",
+          "id": "a3-6363a773cf21e822",
           "feedRank": 29,
-          "compactHeadline": "Shai Gilgeous-Alexander ends Thunder's four-game skid"
+          "compactHeadline": "Thunder snap four-game skid behind Shai’s 31 points"
         }
       ]
     },
@@ -485,53 +484,21 @@
         {
           "rank": 1,
           "candidateIds": [
-            "cand-89fdd2987252898a"
-          ],
-          "type": "INJURY",
-          "priority": 84,
-          "headline": "Boston forward Elias Lindholm underwent wrist surgery and will be reevaluated in four months to determine his return timeline.",
-          "text": "Boston forward Elias Lindholm underwent wrist surgery and will be reevaluated in four months to determine his return timeline.",
-          "entities": [
-            "Boston Bruins",
-            "Elias Lindholm"
-          ],
-          "occurredAt": "2026-12-01T20:55:45Z",
-          "timePrecision": "exact",
-          "ageHours": 2.1,
-          "freshnessBasis": "Elias Lindholm underwent wrist surgery and will be reevaluated in four months Tuesday.",
-          "status": "active",
-          "sourceUrls": [
-            "https://www.espn.com/nhl/story/_/id/50656535/bruins-elias-lindholm-wrist-surgery-reevaluated-4-months"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-nhl",
-              "url": "https://www.espn.com/nhl/story/_/id/50656535/bruins-elias-lindholm-wrist-surgery-reevaluated-4-months"
-            }
-          ],
-          "id": "a3-36fad270cec67d8b",
-          "feedRank": 2,
-          "compactHeadline": "Bruins' Elias Lindholm has wrist surgery, faces four-month reevaluation"
-        },
-        {
-          "rank": 2,
-          "candidateIds": [
             "cand-dbc8b3ebba11318c"
           ],
           "type": "SIGNING",
           "priority": 83,
-          "headline": "Seattle signed Red Wings restricted free agent defenseman Simon Edvinsson to a two-year, $19 million offer sheet, which Detroit can match.",
-          "text": "Seattle signed Red Wings restricted free agent defenseman Simon Edvinsson to a two-year, $19 million offer sheet, which Detroit can match.",
+          "headline": "Seattle signed Red Wings restricted free agent Simon Edvinsson to a two-year, $19 million offer sheet, which Detroit can match.",
+          "text": "Seattle signed Red Wings restricted free agent Simon Edvinsson to a two-year, $19 million offer sheet, which Detroit can match.",
           "entities": [
+            "Simon Edvinsson",
             "Seattle Kraken",
-            "Detroit Red Wings",
-            "Simon Edvinsson"
+            "Detroit Red Wings"
           ],
           "occurredAt": "2026-12-01T21:48:34Z",
           "timePrecision": "exact",
-          "ageHours": 1.22,
-          "freshnessBasis": "Seattle submitted a two-year, $19 million offer sheet for Simon Edvinsson Tuesday.",
+          "ageHours": 1.72,
+          "freshnessBasis": "Seattle submitted a two-year, $19 million offer sheet for Simon Edvinsson on Dec. 1.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/nhl/story/_/id/50656194/kraken-sign-edvinsson-red-wings-match"
@@ -543,9 +510,41 @@
               "url": "https://www.espn.com/nhl/story/_/id/50656194/kraken-sign-edvinsson-red-wings-match"
             }
           ],
-          "id": "a3-21ee75c96c1bf03b",
+          "id": "a3-4d3a02df1c854ffc",
           "feedRank": 3,
-          "compactHeadline": "Kraken submit $19 million offer sheet for Simon Edvinsson"
+          "compactHeadline": "Kraken submit $19M offer sheet for Simon Edvinsson"
+        },
+        {
+          "rank": 2,
+          "candidateIds": [
+            "cand-89fdd2987252898a"
+          ],
+          "type": "INJURY",
+          "priority": 82,
+          "headline": "Boston forward Elias Lindholm underwent wrist surgery and will be reevaluated in four months to determine his return-to-play timeline.",
+          "text": "Boston forward Elias Lindholm underwent wrist surgery and will be reevaluated in four months to determine his return-to-play timeline.",
+          "entities": [
+            "Elias Lindholm",
+            "Boston Bruins"
+          ],
+          "occurredAt": "2026-12-01T20:55:45Z",
+          "timePrecision": "exact",
+          "ageHours": 2.6,
+          "freshnessBasis": "Elias Lindholm underwent wrist surgery and received a four-month reevaluation timeline on Dec. 1.",
+          "status": "active",
+          "sourceUrls": [
+            "https://www.espn.com/nhl/story/_/id/50656535/bruins-elias-lindholm-wrist-surgery-reevaluated-4-months"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-nhl",
+              "url": "https://www.espn.com/nhl/story/_/id/50656535/bruins-elias-lindholm-wrist-surgery-reevaluated-4-months"
+            }
+          ],
+          "id": "a3-a1be3ac96cc2b339",
+          "feedRank": 4,
+          "compactHeadline": "Bruins’ Elias Lindholm has wrist surgery, faces four-month reevaluation"
         },
         {
           "rank": 3,
@@ -553,18 +552,17 @@
             "cand-66213968a91f57e8"
           ],
           "type": "LEGAL",
-          "priority": 84,
-          "headline": "The driver charged in the deaths of Johnny Gaudreau and his brother Matthew pleaded guilty to two counts of vehicular homicide.",
-          "text": "The driver charged in the deaths of Johnny Gaudreau and his brother Matthew pleaded guilty to two counts of vehicular homicide.",
+          "priority": 78,
+          "headline": "The driver charged in the deaths of Johnny and Matthew Gaudreau pleaded guilty to two counts of vehicular homicide in New Jersey.",
+          "text": "The driver charged in the deaths of Johnny and Matthew Gaudreau pleaded guilty to two counts of vehicular homicide in New Jersey.",
           "entities": [
             "Johnny Gaudreau",
-            "Matthew Gaudreau",
-            "Columbus Blue Jackets"
+            "Matthew Gaudreau"
           ],
           "occurredAt": "2026-12-01T01:56:26Z",
           "timePrecision": "exact",
-          "ageHours": 21.09,
-          "freshnessBasis": "The driver charged in the Gaudreau brothers’ deaths pleaded guilty to two vehicular-homicide counts Tuesday.",
+          "ageHours": 21.59,
+          "freshnessBasis": "The driver charged in the Gaudreau brothers’ deaths pleaded guilty to two vehicular-homicide counts on Dec. 1.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/nhl/story/_/id/50648806/man-charged-death-gaudreau-brothers-pleads-guilty"
@@ -576,30 +574,95 @@
               "url": "https://www.espn.com/nhl/story/_/id/50648806/man-charged-death-gaudreau-brothers-pleads-guilty"
             }
           ],
-          "id": "a3-9f91098b7b9157b7",
-          "feedRank": 6,
-          "compactHeadline": "Driver pleads guilty in deaths of Johnny and Matthew Gaudreau"
+          "id": "a3-a56e5f7c5bdcade5",
+          "feedRank": 14,
+          "compactHeadline": "Man pleads guilty in deaths of Johnny and Matthew Gaudreau"
         },
         {
           "rank": 4,
           "candidateIds": [
+            "cand-bb69933a997bb3fd"
+          ],
+          "type": "STREAK",
+          "priority": 74,
+          "headline": "Anton Frondell had a goal and an assist as Chicago beat Winnipeg 3-2 for its sixth consecutive victory.",
+          "text": "Anton Frondell had a goal and an assist as Chicago beat Winnipeg 3-2 for its sixth consecutive victory.",
+          "entities": [
+            "Anton Frondell",
+            "Chicago Blackhawks",
+            "Winnipeg Jets"
+          ],
+          "occurredAt": "2026-12-01T03:49:33Z",
+          "timePrecision": "exact",
+          "ageHours": 19.7,
+          "freshnessBasis": "Chicago beat Winnipeg 3-2 for its sixth straight win on Nov. 30.",
+          "status": "active",
+          "sourceUrls": [
+            "http://www.espn.com/nhl/recap?gameId=401892829"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-nhl",
+              "url": "http://www.espn.com/nhl/recap?gameId=401892829"
+            }
+          ],
+          "id": "a3-b1215061b257a7b6",
+          "feedRank": 26,
+          "compactHeadline": "Blackhawks win sixth straight by edging Jets 3-2"
+        },
+        {
+          "rank": 5,
+          "candidateIds": [
+            "cand-434ac668d1d7f8f0"
+          ],
+          "type": "STREAK",
+          "priority": 74,
+          "headline": "Gavin McKenna scored the winner on a third-period power play as Toronto beat Philadelphia 3-2 to end an eight-game home slide.",
+          "text": "Gavin McKenna scored the winner on a third-period power play as Toronto beat Philadelphia 3-2 to end an eight-game home slide.",
+          "entities": [
+            "Gavin McKenna",
+            "Toronto Maple Leafs",
+            "Philadelphia Flyers"
+          ],
+          "occurredAt": "2026-12-01T03:39:32Z",
+          "timePrecision": "exact",
+          "ageHours": 19.87,
+          "freshnessBasis": "Toronto beat Philadelphia 3-2 to end an eight-game home losing streak on Nov. 30.",
+          "status": "active",
+          "sourceUrls": [
+            "http://www.espn.com/nhl/recap?gameId=401892828"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-nhl",
+              "url": "http://www.espn.com/nhl/recap?gameId=401892828"
+            }
+          ],
+          "id": "a3-2bf7dfe8d29841fc",
+          "feedRank": 27,
+          "compactHeadline": "McKenna ends Leafs’ eight-game home slide"
+        },
+        {
+          "rank": 6,
+          "candidateIds": [
             "cand-b0e8f0cdf1e8e400"
           ],
-          "type": "MILESTONE",
+          "type": "AWARD",
           "priority": 73,
-          "headline": "T.J. Oshie, Amanda Kessel, Phil Kessel, Ryan Suter and Stan Wong were inducted into the U.S. Hockey Hall of Fame Monday.",
-          "text": "T.J. Oshie, Amanda Kessel, Phil Kessel, Ryan Suter and Stan Wong were inducted into the U.S. Hockey Hall of Fame Monday.",
+          "headline": "T.J. Oshie, Amanda Kessel, Phil Kessel, Ryan Suter and Stan Wong were inducted into the U.S. Hockey Hall of Fame.",
+          "text": "T.J. Oshie, Amanda Kessel, Phil Kessel, Ryan Suter and Stan Wong were inducted into the U.S. Hockey Hall of Fame.",
           "entities": [
             "T.J. Oshie",
             "Amanda Kessel",
             "Phil Kessel",
-            "Ryan Suter",
-            "Stan Wong"
+            "Ryan Suter"
           ],
           "occurredAt": "2026-12-01T01:37:16Z",
           "timePrecision": "exact",
-          "ageHours": 21.41,
-          "freshnessBasis": "T.J. Oshie, Amanda Kessel, Phil Kessel, Ryan Suter and Stan Wong were inducted Monday.",
+          "ageHours": 21.9,
+          "freshnessBasis": "T.J. Oshie, Amanda Kessel, Phil Kessel, Ryan Suter and Stan Wong were inducted on Nov. 30.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/nhl/story/_/id/50649306/oshie-kessels-suter-wong-inducted-us-hockey-hall-fame"
@@ -612,106 +675,8 @@
             }
           ],
           "id": "a3-348979b988488623",
-          "feedRank": 16,
+          "feedRank": 32,
           "compactHeadline": "Oshie, Kessels and Suter enter U.S. Hockey Hall of Fame"
-        },
-        {
-          "rank": 5,
-          "candidateIds": [
-            "cand-bb69933a997bb3fd"
-          ],
-          "type": "STREAK",
-          "priority": 77,
-          "headline": "Anton Frondell had a goal and an assist as Chicago beat Winnipeg 3-2 for its sixth consecutive victory.",
-          "text": "Anton Frondell had a goal and an assist as Chicago beat Winnipeg 3-2 for its sixth consecutive victory.",
-          "entities": [
-            "Chicago Blackhawks",
-            "Winnipeg Jets",
-            "Anton Frondell"
-          ],
-          "occurredAt": "2026-12-01T03:49:33Z",
-          "timePrecision": "exact",
-          "ageHours": 19.2,
-          "freshnessBasis": "Chicago beat Winnipeg 3-2 Monday for its sixth straight win.",
-          "status": "active",
-          "sourceUrls": [
-            "http://www.espn.com/nhl/recap?gameId=401892829"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-nhl",
-              "url": "http://www.espn.com/nhl/recap?gameId=401892829"
-            }
-          ],
-          "id": "a3-fa9811203af6ba51",
-          "feedRank": 21,
-          "compactHeadline": "Blackhawks extend winning streak to six games"
-        },
-        {
-          "rank": 6,
-          "candidateIds": [
-            "cand-434ac668d1d7f8f0"
-          ],
-          "type": "STREAK",
-          "priority": 77,
-          "headline": "Gavin McKenna scored the winner on a third-period power play as Toronto beat Philadelphia 3-2 and ended an eight-game home losing streak.",
-          "text": "Gavin McKenna scored the winner on a third-period power play as Toronto beat Philadelphia 3-2 and ended an eight-game home losing streak.",
-          "entities": [
-            "Toronto Maple Leafs",
-            "Philadelphia Flyers",
-            "Gavin McKenna"
-          ],
-          "occurredAt": "2026-12-01T03:39:32Z",
-          "timePrecision": "exact",
-          "ageHours": 19.37,
-          "freshnessBasis": "Toronto beat Philadelphia 3-2 Monday to end an eight-game home slide.",
-          "status": "active",
-          "sourceUrls": [
-            "http://www.espn.com/nhl/recap?gameId=401892828"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-nhl",
-              "url": "http://www.espn.com/nhl/recap?gameId=401892828"
-            }
-          ],
-          "id": "a3-0d27ab70e734538b",
-          "feedRank": 22,
-          "compactHeadline": "Maple Leafs snap eight-game home slide against Flyers"
-        },
-        {
-          "rank": 7,
-          "candidateIds": [
-            "cand-b10b0ccfb64d6b6e"
-          ],
-          "type": "INJURY",
-          "priority": 65,
-          "headline": "Washington coach Spencer Carbery will miss Tuesday’s game against Vancouver because of an illness, the team announced.",
-          "text": "Washington coach Spencer Carbery will miss Tuesday’s game against Vancouver because of an illness, the team announced.",
-          "entities": [
-            "Spencer Carbery",
-            "Washington Capitals"
-          ],
-          "occurredAt": "2026-12-01T17:50:30Z",
-          "timePrecision": "exact",
-          "ageHours": 5.18,
-          "freshnessBasis": "Washington announced Spencer Carbery would miss Tuesday’s game because of illness.",
-          "status": "active",
-          "sourceUrls": [
-            "https://www.espn.com/nhl/story/_/id/50655183/capitals-coach-spencer-carbery-illness-miss-canucks-game"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-nhl",
-              "url": "https://www.espn.com/nhl/story/_/id/50655183/capitals-coach-spencer-carbery-illness-miss-canucks-game"
-            }
-          ],
-          "id": "a3-53022d2bb3c3c5cf",
-          "feedRank": 31,
-          "compactHeadline": "Capitals coach Spencer Carbery to miss game with illness"
         }
       ]
     },
@@ -722,20 +687,52 @@
         {
           "rank": 1,
           "candidateIds": [
+            "cand-7a68422d554ed892"
+          ],
+          "type": "MILESTONE",
+          "priority": 73,
+          "headline": "Former Arsenal and England defender Sol Campbell was inducted into the Premier League Hall of Fame.",
+          "text": "Former Arsenal and England defender Sol Campbell was inducted into the Premier League Hall of Fame.",
+          "entities": [
+            "Sol Campbell",
+            "Arsenal"
+          ],
+          "occurredAt": "2026-12-01T08:49:08Z",
+          "timePrecision": "exact",
+          "ageHours": 14.71,
+          "freshnessBasis": "Sol Campbell was inducted into the Premier League Hall of Fame on Dec. 1.",
+          "status": "active",
+          "sourceUrls": [
+            "https://www.espn.com/soccer/story/_/id/50651553/sol-campbell-premier-league-hall-fame"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-epl",
+              "url": "https://www.espn.com/soccer/story/_/id/50651553/sol-campbell-premier-league-hall-fame"
+            }
+          ],
+          "id": "a3-9457df10753a6171",
+          "feedRank": 10,
+          "compactHeadline": "Sol Campbell inducted into Premier League Hall of Fame"
+        },
+        {
+          "rank": 2,
+          "candidateIds": [
             "cand-627dbaa4e5aa99dc"
           ],
           "type": "COACHING",
           "priority": 75,
-          "headline": "Manchester United confirmed that Jason Wilcox has left his position as the club's director of football.",
-          "text": "Manchester United confirmed that Jason Wilcox has left his position as the club's director of football.",
+          "headline": "Manchester United confirmed that Jason Wilcox has left his role as the club’s director of football.",
+          "text": "Manchester United confirmed that Jason Wilcox has left his role as the club’s director of football.",
           "entities": [
-            "Manchester United",
-            "Jason Wilcox"
+            "Jason Wilcox",
+            "Manchester United"
           ],
           "occurredAt": "2026-12-01T16:45:37Z",
           "timePrecision": "exact",
-          "ageHours": 6.27,
-          "freshnessBasis": "Manchester United confirmed Jason Wilcox's departure from the director of football role Tuesday.",
+          "ageHours": 6.77,
+          "freshnessBasis": "Manchester United confirmed Jason Wilcox’s departure from the director of football role on Dec. 1.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/soccer/story/_/id/50653029/jason-wilcox-man-united-director-football"
@@ -748,27 +745,27 @@
             }
           ],
           "id": "a3-f9f604cf311e8f93",
-          "feedRank": 24,
+          "feedRank": 17,
           "compactHeadline": "Jason Wilcox leaves Manchester United director role"
         },
         {
-          "rank": 2,
+          "rank": 3,
           "candidateIds": [
             "cand-95c4b02eb87bd1d6"
           ],
-          "type": "RESULT",
-          "priority": 72,
+          "type": "STREAK",
+          "priority": 73,
           "headline": "Brandon Thomas-Asante scored in each half as Coventry beat Ipswich 2-0 for its third consecutive Premier League home victory.",
           "text": "Brandon Thomas-Asante scored in each half as Coventry beat Ipswich 2-0 for its third consecutive Premier League home victory.",
           "entities": [
+            "Brandon Thomas-Asante",
             "Coventry City",
-            "Ipswich Town",
-            "Brandon Thomas-Asante"
+            "Ipswich Town"
           ],
           "occurredAt": "2026-12-01T22:17:47Z",
           "timePrecision": "exact",
-          "ageHours": 0.73,
-          "freshnessBasis": "Coventry beat Ipswich 2-0 Tuesday as Brandon Thomas-Asante scored twice.",
+          "ageHours": 1.23,
+          "freshnessBasis": "Coventry beat Ipswich 2-0 for its third straight Premier League home win on Dec. 1.",
           "status": "active",
           "sourceUrls": [
             "http://www.espn.com/soccer/report/_/gameId/401879221"
@@ -780,9 +777,9 @@
               "url": "http://www.espn.com/soccer/report/_/gameId/401879221"
             }
           ],
-          "id": "a3-dfd460e8093ac33d",
-          "feedRank": 28,
-          "compactHeadline": "Thomas-Asante double powers Coventry to third straight home win"
+          "id": "a3-c87af9e5a0dee6fa",
+          "feedRank": 21,
+          "compactHeadline": "Thomas-Asante double gives Coventry third straight home win"
         }
       ]
     },
@@ -801,18 +798,18 @@
             "cand-e24c4d7a6a2dfb07"
           ],
           "type": "COACHING",
-          "priority": 82,
-          "headline": "TCU finalized a deal to hire New Mexico coach Jason Eck as its next football coach.",
-          "text": "TCU finalized a deal to hire New Mexico coach Jason Eck as its next football coach.",
+          "priority": 80,
+          "headline": "New Mexico’s Jason Eck finalized a deal to become TCU’s next football coach.",
+          "text": "New Mexico’s Jason Eck finalized a deal to become TCU’s next football coach.",
           "entities": [
+            "Jason Eck",
             "TCU Horned Frogs",
-            "New Mexico Lobos",
-            "Jason Eck"
+            "New Mexico Lobos"
           ],
           "occurredAt": "2026-12-01T22:44:41Z",
           "timePrecision": "exact",
-          "ageHours": 0.28,
-          "freshnessBasis": "Jason Eck finalized a deal to become TCU's next coach Tuesday.",
+          "ageHours": 0.78,
+          "freshnessBasis": "Jason Eck finalized his move from New Mexico to become TCU’s coach on Dec. 1.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/college-football/story/_/id/50657243/sources-jason-eck-leaving-new-mexico-tcu-job"
@@ -825,59 +822,26 @@
             }
           ],
           "id": "a3-35555a416a77535b",
-          "feedRank": 5,
+          "feedRank": 6,
           "compactHeadline": "Jason Eck finalizes move from New Mexico to coach TCU"
         },
         {
           "rank": 2,
           "candidateIds": [
-            "cand-cb63f11b46dbe142"
-          ],
-          "type": "COACHING",
-          "priority": 81,
-          "headline": "Colorado State placed head coach Jim Mora, athletic director John Weber and two other senior administrators on administrative leave.",
-          "text": "Colorado State placed head coach Jim Mora, athletic director John Weber and two other senior administrators on administrative leave.",
-          "entities": [
-            "Colorado State Rams",
-            "Jim Mora",
-            "John Weber"
-          ],
-          "occurredAt": "2026-12-01T12:37:31Z",
-          "timePrecision": "exact",
-          "ageHours": 10.4,
-          "freshnessBasis": "Colorado State placed Jim Mora and three senior administrators on administrative leave Tuesday.",
-          "status": "active",
-          "sourceUrls": [
-            "https://www.espn.com/college-football/story/_/id/50649195/sources-csu-places-mora-ad-weber-administrative-leave"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-ncaaf",
-              "url": "https://www.espn.com/college-football/story/_/id/50649195/sources-csu-places-mora-ad-weber-administrative-leave"
-            }
-          ],
-          "id": "a3-a786f155ec3ec277",
-          "feedRank": 8,
-          "compactHeadline": "Colorado State puts Jim Mora and top administrators on leave"
-        },
-        {
-          "rank": 3,
-          "candidateIds": [
             "cand-975303e42c39d881"
           ],
           "type": "COACHING",
           "priority": 78,
-          "headline": "California named general manager Ron Rivera its football coach for 2027 while beginning a search for a new general manager.",
-          "text": "California named general manager Ron Rivera its football coach for 2027 while beginning a search for a new general manager.",
+          "headline": "California moved general manager Ron Rivera into the head-coaching role for 2027 and will begin a search for a new GM.",
+          "text": "California moved general manager Ron Rivera into the head-coaching role for 2027 and will begin a search for a new GM.",
           "entities": [
-            "Ron Rivera",
-            "California Golden Bears"
+            "California Golden Bears",
+            "Ron Rivera"
           ],
           "occurredAt": "2026-12-01T20:54:34Z",
           "timePrecision": "exact",
-          "ageHours": 2.12,
-          "freshnessBasis": "California named Ron Rivera its 2027 football coach Tuesday.",
+          "ageHours": 2.62,
+          "freshnessBasis": "California named Ron Rivera its football coach for the 2027 season.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/college-football/story/_/id/50656497/cal-moves-gm-ron-rivera-head-coach-27-starts-search"
@@ -889,9 +853,41 @@
               "url": "https://www.espn.com/college-football/story/_/id/50656497/cal-moves-gm-ron-rivera-head-coach-27-starts-search"
             }
           ],
-          "id": "a3-392847cf79471cb8",
-          "feedRank": 12,
-          "compactHeadline": "Cal names Ron Rivera its head coach for 2027"
+          "id": "a3-6242560278c672ee",
+          "feedRank": 7,
+          "compactHeadline": "Cal names Ron Rivera its head coach for the 2027 season"
+        },
+        {
+          "rank": 3,
+          "candidateIds": [
+            "cand-cb63f11b46dbe142"
+          ],
+          "type": "COACHING",
+          "priority": 79,
+          "headline": "Colorado State placed football coach Jim Mora, athletic director John Weber and two other senior administrators on administrative leave.",
+          "text": "Colorado State placed football coach Jim Mora, athletic director John Weber and two other senior administrators on administrative leave.",
+          "entities": [
+            "Jim Mora",
+            "Colorado State Rams"
+          ],
+          "occurredAt": "2026-12-01T12:37:31Z",
+          "timePrecision": "exact",
+          "ageHours": 10.9,
+          "freshnessBasis": "Colorado State placed Jim Mora and three administrators on leave on Dec. 1.",
+          "status": "active",
+          "sourceUrls": [
+            "https://www.espn.com/college-football/story/_/id/50649195/sources-csu-places-mora-ad-weber-administrative-leave"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-ncaaf",
+              "url": "https://www.espn.com/college-football/story/_/id/50649195/sources-csu-places-mora-ad-weber-administrative-leave"
+            }
+          ],
+          "id": "a3-a7b0a8a5c4ded0aa",
+          "feedRank": 8,
+          "compactHeadline": "Colorado State places Jim Mora and administrators on leave"
         },
         {
           "rank": 4,
@@ -900,17 +896,17 @@
           ],
           "type": "COACHING",
           "priority": 78,
-          "headline": "Cal named general manager Ron Rivera as its head football coach for 2027, replacing Tosh Lupoi.",
-          "text": "Cal named general manager Ron Rivera as its head football coach for 2027, replacing Tosh Lupoi.",
+          "headline": "Cal named general manager Ron Rivera as its new head coach, replacing Tosh Lupoi.",
+          "text": "Cal named general manager Ron Rivera as its new head coach, replacing Tosh Lupoi.",
           "entities": [
-            "California Golden Bears",
             "Ron Rivera",
+            "California Golden Bears",
             "Tosh Lupoi"
           ],
           "occurredAt": "2026-12-01T20:35:01Z",
           "timePrecision": "exact",
-          "ageHours": 2.44,
-          "freshnessBasis": "Cal named Ron Rivera its new head coach for 2027 Tuesday.",
+          "ageHours": 2.94,
+          "freshnessBasis": "Cal announced Ron Rivera as its new football coach on Dec. 1.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/college-football/story/_/id/50654132/cal-expected-name-gm-ron-rivera-new-head-coach"
@@ -922,9 +918,9 @@
               "url": "https://www.espn.com/college-football/story/_/id/50654132/cal-expected-name-gm-ron-rivera-new-head-coach"
             }
           ],
-          "id": "a3-a63260c94434f496",
-          "feedRank": 13,
-          "compactHeadline": "Cal names Ron Rivera its 2027 head football coach"
+          "id": "a3-d0df32e0e82ac123",
+          "feedRank": 9,
+          "compactHeadline": "Cal names Ron Rivera its new football coach"
         },
         {
           "rank": 5,
@@ -932,17 +928,17 @@
             "cand-17fd704bc05ac93f"
           ],
           "type": "CONTRACT",
-          "priority": 76,
-          "headline": "UCLA signed coach Bob Chesney to a new six-year contract after its first 10-win regular season since 1998.",
-          "text": "UCLA signed coach Bob Chesney to a new six-year contract after its first 10-win regular season since 1998.",
+          "priority": 75,
+          "headline": "UCLA gave coach Bob Chesney a new six-year deal after the Bruins’ first 10-win regular season since 1998.",
+          "text": "UCLA gave coach Bob Chesney a new six-year deal after the Bruins’ first 10-win regular season since 1998.",
           "entities": [
-            "UCLA Bruins",
-            "Bob Chesney"
+            "Bob Chesney",
+            "UCLA Bruins"
           ],
           "occurredAt": "2026-12-01T20:26:35Z",
           "timePrecision": "exact",
-          "ageHours": 2.58,
-          "freshnessBasis": "UCLA extended Bob Chesney on a six-year deal Tuesday after a 10-win regular season.",
+          "ageHours": 3.08,
+          "freshnessBasis": "UCLA announced a six-year extension for Bob Chesney on Dec. 1.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/college-football/story/_/id/50656196/ucla-extends-chesney-deal-close-11m-annually-sources-say"
@@ -954,65 +950,27 @@
               "url": "https://www.espn.com/college-football/story/_/id/50656196/ucla-extends-chesney-deal-close-11m-annually-sources-say"
             }
           ],
-          "id": "a3-9defcdf3084978b8",
-          "feedRank": 18,
-          "compactHeadline": "UCLA extends Bob Chesney after 10-win regular season"
+          "id": "a3-aee9487b808e59a1",
+          "feedRank": 16,
+          "compactHeadline": "UCLA extends Bob Chesney after 10-win debut season"
         },
         {
           "rank": 6,
           "candidateIds": [
-            "cand-6b63cb8d060c18c6"
-          ],
-          "type": "DISCIPLINE",
-          "priority": 75,
-          "headline": "Brendan Sorsby, ruled permanently ineligible after placing more than 9,000 sports wagers, accepted an invitation to play in the Senior Bowl.",
-          "text": "Brendan Sorsby, ruled permanently ineligible after placing more than 9,000 sports wagers, accepted an invitation to play in the Senior Bowl.",
-          "entities": [
-            "Brendan Sorsby",
-            "Senior Bowl"
-          ],
-          "occurredAt": "2026-12-01T17:45:31Z",
-          "timePrecision": "exact",
-          "ageHours": 5.27,
-          "freshnessBasis": "Brendan Sorsby accepted a Senior Bowl invitation Tuesday after his permanent NCAA ineligibility ruling.",
-          "status": "active",
-          "sourceUrls": [
-            "https://www.espn.com/college-football/story/_/id/50655136/quarterback-brendan-sorsby-accepts-invitation-senior-bowl",
-            "https://www.espn.com/college-football/story/_/id/50655136/quarterback-brendan-sorsby-accepts-invitation-senior-bowl"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-nfl",
-              "url": "https://www.espn.com/college-football/story/_/id/50655136/quarterback-brendan-sorsby-accepts-invitation-senior-bowl"
-            },
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-ncaaf",
-              "url": "https://www.espn.com/college-football/story/_/id/50655136/quarterback-brendan-sorsby-accepts-invitation-senior-bowl"
-            }
-          ],
-          "id": "a3-d0a849cce0f17d48",
-          "feedRank": 23,
-          "compactHeadline": "Ineligible QB Brendan Sorsby accepts Senior Bowl invite"
-        },
-        {
-          "rank": 7,
-          "candidateIds": [
             "cand-821db2a8a9beba1c"
           ],
           "type": "CONTRACT",
-          "priority": 74,
-          "headline": "Kentucky rewarded coach Will Stein with a contract through the 2032 season after his debut campaign ended 8-4.",
-          "text": "Kentucky rewarded coach Will Stein with a contract through the 2032 season after his debut campaign ended 8-4.",
+          "priority": 73,
+          "headline": "Kentucky rewarded coach Will Stein’s 8-4 debut season with a contract extension through 2032.",
+          "text": "Kentucky rewarded coach Will Stein’s 8-4 debut season with a contract extension through 2032.",
           "entities": [
             "Kentucky Wildcats",
             "Will Stein"
           ],
           "occurredAt": "2026-12-01T15:40:11Z",
           "timePrecision": "exact",
-          "ageHours": 7.36,
-          "freshnessBasis": "Kentucky extended Will Stein through 2032 Tuesday after an 8-4 season.",
+          "ageHours": 7.86,
+          "freshnessBasis": "Kentucky agreed to extend Will Stein through the 2032 season after his 8-4 debut.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/college-football/story/_/id/50654201/kentucky-rewards-coach-stein-new-deal-2032"
@@ -1024,16 +982,48 @@
               "url": "https://www.espn.com/college-football/story/_/id/50654201/kentucky-rewards-coach-stein-new-deal-2032"
             }
           ],
-          "id": "a3-32cfe2960ac90c57",
-          "feedRank": 26,
-          "compactHeadline": "Kentucky extends Will Stein through 2032"
+          "id": "a3-009ef2978fc7ed4f",
+          "feedRank": 23,
+          "compactHeadline": "Kentucky extends Will Stein through 2032 after 8-4 debut"
+        },
+        {
+          "rank": 7,
+          "candidateIds": [
+            "cand-2b363123afff8d46"
+          ],
+          "type": "COACHING",
+          "priority": 74,
+          "headline": "Oklahoma promoted former Dallas Cowboys All-Pro Jason Witten to offensive coordinator while retaining him as tight ends coach.",
+          "text": "Oklahoma promoted former Dallas Cowboys All-Pro Jason Witten to offensive coordinator while retaining him as tight ends coach.",
+          "entities": [
+            "Jason Witten",
+            "Oklahoma Sooners"
+          ],
+          "occurredAt": "2026-12-01T05:21:32Z",
+          "timePrecision": "exact",
+          "ageHours": 18.17,
+          "freshnessBasis": "Oklahoma announced Jason Witten’s promotion to offensive coordinator on Nov. 30.",
+          "status": "active",
+          "sourceUrls": [
+            "https://www.espn.com/college-football/story/_/id/50648187/oklahoma-sooners-promote-witten-offensive-coordinator"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-ncaaf",
+              "url": "https://www.espn.com/college-football/story/_/id/50648187/oklahoma-sooners-promote-witten-offensive-coordinator"
+            }
+          ],
+          "id": "a3-06fccd59b2702b52",
+          "feedRank": 25,
+          "compactHeadline": "Oklahoma promotes Jason Witten to offensive coordinator"
         }
       ]
     }
   ],
   "specialEvents": [
     {
-      "name": "Cro Cop comeback fight",
+      "name": "Cro Cop Comeback Fight",
       "sport": "MMA",
       "items": [
         {
@@ -1041,19 +1031,18 @@
           "candidateIds": [
             "cand-3c8fcf3d9a86f89c"
           ],
-          "type": "SIGNING",
-          "priority": 74,
+          "type": "RETURN",
+          "priority": 77,
           "headline": "Mirko “Cro Cop” Filipovic, who retired after a 2019 stroke, booked a February comeback fight in Munich at age 52.",
           "text": "Mirko “Cro Cop” Filipovic, who retired after a 2019 stroke, booked a February comeback fight in Munich at age 52.",
           "entities": [
-            "Mirko Filipovic",
-            "Hatef Moeil"
+            "Mirko Filipovic"
           ],
           "occurredAt": "2026-12-01T16:08:44Z",
           "timePrecision": "exact",
-          "ageHours": 6.88,
-          "freshnessBasis": "Mirko Filipovic booked a February 6 comeback fight in Munich Tuesday.",
-          "status": "next",
+          "ageHours": 7.38,
+          "freshnessBasis": "Mirko Filipovic booked a Feb. 6 comeback fight in Munich on Dec. 1.",
+          "status": "active",
           "sourceUrls": [
             "https://www.espn.com/mma/story/_/id/50654134/mma-legend-mirko-cro-cop-filipovic-unretiring-52"
           ],
@@ -1065,7 +1054,7 @@
             }
           ],
           "id": "a3-special-488beadfc6143dde",
-          "feedRank": 17,
+          "feedRank": 20,
           "compactHeadline": "MMA legend Cro Cop books February comeback at age 52"
         }
       ]
@@ -1080,17 +1069,17 @@
             "cand-2deb342d70a82b22"
           ],
           "type": "EVENT_UPDATE",
-          "priority": 73,
-          "headline": "Tiger Woods said he is ready to compete at this week's Hero World Challenge and described himself as being on the good side of his recovery.",
-          "text": "Tiger Woods said he is ready to compete at this week's Hero World Challenge and described himself as being on the good side of his recovery.",
+          "priority": 74,
+          "headline": "Tiger Woods said he is ready to compete at this week’s Hero World Challenge and feels he is on the good side of his recovery.",
+          "text": "Tiger Woods said he is ready to compete at this week’s Hero World Challenge and feels he is on the good side of his recovery.",
           "entities": [
             "Tiger Woods",
             "Hero World Challenge"
           ],
           "occurredAt": "2026-12-01T16:19:52Z",
           "timePrecision": "exact",
-          "ageHours": 6.7,
-          "freshnessBasis": "Tiger Woods said Tuesday he is ready for this week's Hero World Challenge.",
+          "ageHours": 7.19,
+          "freshnessBasis": "Tiger Woods said he is ready for the Hero World Challenge during a Dec. 1 news conference.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/golf/story/_/id/50654462/tiger-woods-good-side-recovery-ready-return"
@@ -1103,7 +1092,7 @@
             }
           ],
           "id": "a3-special-88f192e835ac07c4",
-          "feedRank": 32,
+          "feedRank": 22,
           "compactHeadline": "Tiger Woods says he is ready to return at Hero World Challenge"
         }
       ]
