@@ -1,81 +1,105 @@
 SPORTS BIG BOARD — SPORTS TICKER A4
-Updated: 2026-12-01T20:01:22Z
+Updated: 2026-12-01T20:31:07Z
 Global headline budget: 32/30-35 total
 Compact headline length: target <= 80 chars; hard max 96
 Primary display copy: item.text (standalone polished update); headline is compact metadata
 Freshness window: last 24.0 hours
 Discovery: Highlightly + decisive parsing + result-story promotion + final relevance gate + game-event fusion + validated special events + hardened FBS identity + bounded ESPN football summary fallback + ESPN JSON news + ESPN FBS scoreboard context + official league pages; no OpenAI web search
 Editor model: gpt-5.6-luna
-Candidate hash: 2c84161f65dbb20653d241afaed2cb576954b4299c9bebc735c4d3d9dd6e024a
+Candidate hash: 997a9f496b0a5121a0b069ab2b4d43aa69eae3bcfefb77f08145f8473d91da9f
 
 ============================================================================
 MLB  [OFFSEASON]
 ============================================================================
 
- 1. [LEAGUE_NEWS] MLB's 2026 lockout arrived as owners and players remained locked in a labor battle over a new CBA and salary-cap proposals. (priority 82, age 4.29h)
-    Compact headline: MLB lockout arrives as labor talks hit deadline
+ 1. [LEAGUE_NEWS] MLB's 2026 lockout has arrived as owners and players remain embroiled in a labor battle over a new CBA. (priority 82, age 4.79h)
+    Compact headline: MLB lockout arrives as labor negotiations hit deadline
     Occurred: 2026-12-01T15:43:40Z | Precision: exact | Status: active
-    Freshness basis: MLB entered a lockout amid unresolved CBA negotiations on Dec. 1.
-    Entities: MLB
+    Freshness basis: MLB entered a lockout amid stalled CBA negotiations Monday night.
+    Entities: MLB, MLBPA
     Candidate IDs: cand-10adf69a90b83d93
     Source [ESPN/espn-mlb]: https://www.espn.com/mlb/story/_/id/50654055/negotiations-ugly-battle-mlb-lockout-2026
 
- 2. [SIGNING] The Dodgers agreed to a two-year, $34 million contract with free-agent right-hander Clay Holmes. (priority 78, age 21.53h)
+ 2. [SIGNING] The Dodgers agreed to a two-year, $34 million contract with free-agent starter Clay Holmes. (priority 77, age 22.02h)
     Compact headline: Dodgers agree to two-year, $34M deal with Clay Holmes
     Occurred: 2026-11-30T22:29:47Z | Precision: exact | Status: active
-    Freshness basis: Los Angeles agreed to a two-year, $34 million deal with Clay Holmes.
+    Freshness basis: Los Angeles agreed to a two-year, $34 million contract with Clay Holmes Monday.
     Entities: Los Angeles Dodgers, Clay Holmes
     Candidate IDs: cand-bd7a63624e25798d
     Source [ESPN/espn-mlb]: https://www.espn.com/mlb/story/_/id/50647808/sources-dodgers-rhp-clay-holmes-agree-2-year-34m-deal
 
- 3. [TRADE] The Yankees traded José Caballero to the Mariners for Michael Rucker and Nate Taylor, creating a clearer path for Anthony Volpe. (priority 71, age 7.56h)
-    Compact headline: Yankees trade José Caballero to clear path for Volpe
-    Occurred: 2026-12-01T12:27:50Z | Precision: exact | Status: active
-    Freshness basis: New York traded José Caballero to Seattle for Michael Rucker and Nate Taylor.
-    Entities: New York Yankees, Seattle Mariners, José Caballero, Anthony Volpe
-    Candidate IDs: cand-2ea63fe1c31f0fa7
-    Source [ESPN/espn-mlb]: https://www.espn.com/mlb/story/_/id/50650127/yankees-trade-caballero-mariners-clear-path-volpe
-
- 4. [CONTRACT] The Padres and closer Mason Miller reached a six-year, $83 million extension after Miller tied for the NL lead with 38 saves. (priority 79, age 2.90h)
-    Compact headline: Padres lock up Mason Miller with six-year extension
+ 3. [CONTRACT] The Padres and closer Mason Miller agreed to a six-year, $83 million extension after he tied for the NL lead with 38 saves. (priority 80, age 3.39h)
+    Compact headline: Padres lock up Mason Miller with six-year, $83M extension
     Occurred: 2026-12-01T17:07:27Z | Precision: exact | Status: active
-    Freshness basis: San Diego and Mason Miller reached a six-year, $83 million extension.
+    Freshness basis: San Diego and Mason Miller agreed to a six-year, $83 million extension Tuesday.
     Entities: San Diego Padres, Mason Miller
     Candidate IDs: cand-186cb65bd204d4e3
     Source [ESPN/espn-mlb]: https://www.espn.com/mlb/story/_/id/50654232/sources-mason-miller-padres-reach-long-term-extension
 
- 5. [CONTRACT] The Twins agreed to a five-year, $72 million deal with Taj Bradley as Minnesota continued its offseason spending. (priority 76, age 2.94h)
-    Compact headline: Twins agree to five-year, $72M deal with Taj Bradley
+ 4. [TRADE] The Yankees traded utilityman José Caballero to Seattle for reliever Michael Rucker and minor league pitcher Nate Taylor. (priority 71, age 8.05h)
+    Compact headline: Yankees trade José Caballero to Mariners for two pitchers
+    Occurred: 2026-12-01T12:27:50Z | Precision: exact | Status: active
+    Freshness basis: New York traded José Caballero to Seattle for Michael Rucker and Nate Taylor Monday.
+    Entities: New York Yankees, Seattle Mariners, José Caballero, Michael Rucker, Nate Taylor
+    Candidate IDs: cand-2ea63fe1c31f0fa7
+    Source [ESPN/espn-mlb]: https://www.espn.com/mlb/story/_/id/50650127/yankees-trade-caballero-mariners-clear-path-volpe
+
+ 5. [LEAGUE_NEWS] Tarik Skubal was restored to the MLBPA executive subcommittee after his removal was attributed to a miscommunication. (priority 76, age 0.43h)
+    Compact headline: Skubal restored to MLBPA executive subcommittee
+    Occurred: 2026-12-01T20:05:22Z | Precision: exact | Status: active
+    Freshness basis: Tarik Skubal was restored to the MLBPA executive subcommittee Tuesday.
+    Entities: Tarik Skubal, MLBPA
+    Candidate IDs: cand-a0cb171d7ca8d134
+    Source [ESPN/espn-mlb]: https://www.espn.com/mlb/story/_/id/50654786/tarik-skubal-voted-back-mlbpa-executive-subcommittee
+
+ 6. [CONTRACT] The Twins agreed to a five-year, $72 million deal with right-hander Taj Bradley as Minnesota continued an aggressive offseason. (priority 76, age 3.43h)
+    Compact headline: Twins sign Taj Bradley to five-year, $72M deal
     Occurred: 2026-12-01T17:05:10Z | Precision: exact | Status: active
-    Freshness basis: Minnesota agreed to a five-year, $72 million deal with Taj Bradley.
+    Freshness basis: Minnesota and Taj Bradley agreed to a five-year, $72 million deal Monday.
     Entities: Minnesota Twins, Taj Bradley
     Candidate IDs: cand-d2d69e36e0fdd207
     Source [ESPN/espn-mlb]: https://www.espn.com/mlb/story/_/id/50648715/twins-taj-bradley-agree-5-year-72-million-deal
+
+ 7. [CONTRACT] The Rays agreed to a three-year, $60 million extension with ace right-hander Drew Rasmussen before the lockout deadline. (priority 78, age 22.58h)
+    Compact headline: Rays give Drew Rasmussen a three-year, $60M extension
+    Occurred: 2026-11-30T21:56:33Z | Precision: exact | Status: active
+    Freshness basis: Tampa Bay agreed to a three-year, $60 million extension with Drew Rasmussen Monday.
+    Entities: Tampa Bay Rays, Drew Rasmussen
+    Candidate IDs: cand-3d9624047e36ab00
+    Source [ESPN/espn-mlb]: https://www.espn.com/mlb/story/_/id/50646804/rays-give-drew-rasmussen-3-year-60m-extension-sources-say
 
 ============================================================================
 NFL  [ACTIVE]
 ============================================================================
 
- 1. [INJURY] Saints quarterback Tyler Shough is out indefinitely with a separated shoulder suffered in Sunday's loss to Cincinnati. (priority 78, age 0.12h)
-    Compact headline: Saints QB Tyler Shough out indefinitely with shoulder injury
+ 1. [BREAKING] Former Ravens Pro Bowl defensive tackle Haloti Ngata has died at 42, according to his agent. (priority 90, age 6.34h)
+    Compact headline: Former Pro Bowl defender Haloti Ngata dies at 42
+    Occurred: 2026-12-01T14:10:26Z | Precision: exact | Status: active
+    Freshness basis: Haloti Ngata's agent announced the former Pro Bowl defensive tackle's death Tuesday.
+    Entities: Haloti Ngata, Baltimore Ravens
+    Candidate IDs: cand-b1fc6f33edf21c79
+    Source [ESPN/espn-ncaaf]: https://www.espn.com/nfl/story/_/id/50649571/former-baltimore-ravens-pro-bowl-haloti-ngata-dies-42
+
+ 2. [INJURY] Saints quarterback Tyler Shough is out indefinitely with a separated shoulder suffered in Sunday's loss to Cincinnati. (priority 80, age 0.61h)
+    Compact headline: Saints quarterback Tyler Shough out indefinitely with shoulder injury
     Occurred: 2026-12-01T19:54:17Z | Precision: exact | Status: active
-    Freshness basis: New Orleans ruled Tyler Shough out indefinitely with a separated shoulder.
+    Freshness basis: New Orleans announced Tyler Shough is out indefinitely with a separated shoulder Tuesday.
     Entities: New Orleans Saints, Tyler Shough
     Candidate IDs: cand-1c3550a853836c97
     Source [ESPN/espn-nfl]: https://www.espn.com/nfl/story/_/id/50656167/saints-shough-expected-miss-weeks-least
 
- 2. [LEAGUE_NEWS] Haloti Ngata, a dominant Pro Bowl defensive tackle for the Ravens, has died at 42, according to his agent. (priority 82, age 5.85h)
-    Compact headline: Former Ravens Pro Bowl tackle Haloti Ngata dies at 42
-    Occurred: 2026-12-01T14:10:26Z | Precision: exact | Status: active
-    Freshness basis: Haloti Ngata died at age 42, his agent announced.
-    Entities: Baltimore Ravens, Haloti Ngata
-    Candidate IDs: cand-b1fc6f33edf21c79
-    Source [ESPN/espn-ncaaf]: https://www.espn.com/nfl/story/_/id/50649571/former-baltimore-ravens-pro-bowl-haloti-ngata-dies-42
+ 3. [INJURY] The Panthers plan to activate running back Jonathon Brooks from injured reserve before his 21-day practice window closes Wednesday. (priority 74, age 0.95h)
+    Compact headline: Panthers plan Jonathon Brooks activation from injured reserve
+    Occurred: 2026-12-01T19:33:50Z | Precision: exact | Status: watch
+    Freshness basis: Carolina plans to activate Jonathon Brooks from injured reserve before his practice window closes Wednesday.
+    Entities: Carolina Panthers, Jonathon Brooks
+    Candidate IDs: cand-b5dad8f2e80d6a01
+    Source [ESPN/espn-nfl]: https://www.espn.com/nfl/story/_/id/50656072/panthers-plan-activate-rb-jonathon-brooks-groin-ir
 
- 3. [INJURY] Steelers defensive lineman Derrick Harmon is headed back to injured reserve with a lingering foot injury. (priority 65, age 2.04h)
+ 4. [INJURY] Steelers defensive lineman Derrick Harmon is headed back to injured reserve with a nagging foot injury. (priority 65, age 2.53h)
     Compact headline: Steelers send Derrick Harmon back to injured reserve
     Occurred: 2026-12-01T17:59:07Z | Precision: exact | Status: active
-    Freshness basis: Pittsburgh placed Derrick Harmon back on injured reserve with a foot injury.
+    Freshness basis: Pittsburgh placed Derrick Harmon back on injured reserve with a foot injury Tuesday.
     Entities: Pittsburgh Steelers, Derrick Harmon
     Candidate IDs: cand-6b95a4c030b8c809
     Source [ESPN/espn-nfl]: https://www.espn.com/nfl/story/_/id/50654889/steelers-dt-derrick-harmon-headed-back-ir
@@ -84,139 +108,107 @@ NFL  [ACTIVE]
 NBA  [ACTIVE]
 ============================================================================
 
- 1. [INJURY] Bucks center Myles Turner will miss at least six weeks with a sprained MCL in his right knee. (priority 79, age 22.62h)
+ 1. [INJURY] Bucks center Myles Turner will miss at least six weeks with a sprained MCL in his right knee. (priority 79, age 23.12h)
     Compact headline: Bucks center Myles Turner out at least six weeks
     Occurred: 2026-11-30T21:24:07Z | Precision: exact | Status: active
-    Freshness basis: Milwaukee announced Myles Turner will miss at least six weeks with a sprained right-knee MCL.
+    Freshness basis: Milwaukee announced Myles Turner will miss at least six weeks with a right-knee MCL sprain Monday.
     Entities: Milwaukee Bucks, Myles Turner
     Candidate IDs: cand-4e2d1ba698b0c8f8
     Source [ESPN/espn-nba]: https://www.espn.com/nba/story/_/id/50647144/bucks-myles-turner-6-weeks-sprained-mcl-right-knee
 
- 2. [INJURY] LaMelo Ball was ruled out for a third consecutive game because of a left ankle sprain. (priority 75, age 20.09h)
-    Compact headline: LaMelo Ball misses third straight game with ankle sprain
+ 2. [INJURY] LaMelo Ball will miss a third consecutive game because of a left ankle sprain, the Timberwolves announced ahead of Tuesday's matchup. (priority 74, age 20.59h)
+    Compact headline: LaMelo Ball ruled out for third straight game
     Occurred: 2026-11-30T23:55:49Z | Precision: exact | Status: active
-    Freshness basis: LaMelo Ball was ruled out for his third straight game with a left ankle sprain Tuesday.
+    Freshness basis: Minnesota ruled LaMelo Ball out for a third straight game because of a left ankle sprain.
     Entities: LaMelo Ball, Minnesota Timberwolves
     Candidate IDs: cand-b13277914ee26b59
     Source [ESPN/espn-nba]: https://www.espn.com/nba/story/_/id/50648379/timberwolves-rule-ball-ankle-3rd-straight-game
 
- 3. [RETURN] Pacers star Tyrese Haliburton is set to return Tuesday against Cleveland after missing 16 games with a left hamstring injury. (priority 77, age 23.90h)
-    Compact headline: Tyrese Haliburton set to return after missing 16 games
-    Occurred: 2026-11-30T20:07:18Z | Precision: exact | Status: next
-    Freshness basis: Indiana announced Tyrese Haliburton will return after a 16-game absence.
-    Entities: Indiana Pacers, Tyrese Haliburton
-    Candidate IDs: cand-3338c2fb4db62a5c
-    Source [ESPN/espn-nba]: https://www.espn.com/nba/story/_/id/50646923/pacers-haliburton-hamstring-set-return-16-game-absence
+ 3. [INJURY] Evan Mobley has been cleared for full basketball activities and is expected to progress toward a return within one to two weeks. (priority 73, age 23.87h)
+    Compact headline: Evan Mobley cleared for full basketball activities
+    Occurred: 2026-11-30T20:38:40Z | Precision: exact | Status: watch
+    Freshness basis: Cleveland cleared Evan Mobley for full basketball activities Monday.
+    Entities: Cleveland Cavaliers, Evan Mobley
+    Candidate IDs: cand-59703d9999ea2ff5
+    Source [ESPN/espn-nba]: https://www.espn.com/nba/story/_/id/50647075/cavs-evan-mobley-cleared-expected-return-1-2-weeks
 
- 4. [STREAK] Alperen Sengun scored 27 points and Houston beat the Lakers 110-105 for its fourth straight win. (priority 75, age 16.45h)
-    Compact headline: Rockets extend winning streak to four with win over Lakers
+ 4. [STREAK] Alperen Sengun scored 27 points as Houston beat the Lakers 110-105 to extend its winning streak to four games. (priority 75, age 16.94h)
+    Compact headline: Sengun leads Rockets past Lakers for fourth straight win
     Occurred: 2026-12-01T03:34:33Z | Precision: exact | Status: active
-    Freshness basis: Houston beat Los Angeles 110-105 to extend its winning streak to four games.
+    Freshness basis: Houston beat Los Angeles 110-105 Monday to win its fourth straight game.
     Entities: Houston Rockets, Los Angeles Lakers, Alperen Sengun
     Candidate IDs: cand-123027a64a88adf5
     Source [ESPN/espn-nba]: http://www.espn.com/nba/recap?gameId=401910064
 
- 5. [STREAK] Oklahoma City beat Brooklyn 109-101 to snap a four-game losing streak. (priority 74, age 17.00h)
-    Compact headline: Shai Gilgeous-Alexander ends Thunder's four-game skid
+ 5. [STREAK] Oklahoma City beat Brooklyn 109-101 Monday to end a four-game skid. (priority 74, age 17.49h)
+    Compact headline: Shai scores 31 as Thunder snap four-game losing streak
     Occurred: 2026-12-01T03:01:33Z | Precision: exact | Status: active
-    Freshness basis: Oklahoma City beat Brooklyn 109-101 to snap a four-game losing streak.
+    Freshness basis: Oklahoma City beat Brooklyn 109-101 Monday to end a four-game skid.
     Entities: Oklahoma City Thunder, Brooklyn Nets, Shai Gilgeous-Alexander
     Candidate IDs: cand-564795abd8f16f69
     Source [ESPN/espn-nba]: http://www.espn.com/nba/recap?gameId=401910063
 
- 6. [RESULT] Williamson scores 34 as the Pelicans down the Kings 113-105. (priority 72, age 13.90h)
-    Compact headline: Zion Williamson scores 34 as Pelicans beat Kings
-    Occurred: 2026-12-01T06:07:32Z | Precision: exact | Status: active
-    Freshness basis: New Orleans beat Sacramento 113-105 behind Zion Williamson's 34 points.
-    Entities: New Orleans Pelicans, Sacramento Kings, Zion Williamson
-    Candidate IDs: cand-9fdeb31c21ca4d81
-    Source [ESPN/espn-nba]: http://www.espn.com/nba/recap?gameId=401910067
-
- 7. [RESULT] Coby White makes 7 3s and Hornets spoil debut of Wizards interim coach Adam Caporn with 115-103 win. (priority 72, age 16.76h)
-    Compact headline: Coby White's seven threes lead Hornets past Wizards
-    Occurred: 2026-12-01T03:15:33Z | Precision: exact | Status: active
-    Freshness basis: Charlotte beat Washington 115-103 behind Coby White's season-high seven 3-pointers.
-    Entities: Charlotte Hornets, Washington Wizards, Coby White
-    Candidate IDs: cand-e5ef89576fe180fd
-    Source [ESPN/espn-nba]: http://www.espn.com/nba/recap?gameId=401910061
+ 6. [RESULT] Milwaukee beat San Antonio 132-125 as Ryan Rollins scored 21 points and Kel’el Ware added 20 with Victor Wembanyama sidelined. (priority 72, age 16.74h)
+    Compact headline: Rollins and Ware lead Bucks past Spurs, 132-125
+    Occurred: 2026-12-01T03:46:32Z | Precision: exact | Status: active
+    Freshness basis: Milwaukee defeated San Antonio 132-125 Monday night behind 21 points from Ryan Rollins and 20 from Kel’el Ware.
+    Entities: Milwaukee Bucks, San Antonio Spurs, Ryan Rollins, Kel’el Ware, Victor Wembanyama
+    Candidate IDs: cand-b5876371302271cc
+    Source [ESPN/espn-nba]: http://www.espn.com/nba/recap?gameId=401910066
 
 ============================================================================
 NHL  [ACTIVE]
 ============================================================================
 
- 1. [SIGNING] The Kraken signed restricted free-agent defenseman Simon Edvinsson to an offer sheet, giving Detroit a deadline to decide whether to match. (priority 82, age 0.02h)
+ 1. [SIGNING] Seattle signed restricted free-agent defenseman Simon Edvinsson to an offer sheet, giving Detroit a deadline to match. (priority 80, age 0.14h)
     Compact headline: Kraken sign Simon Edvinsson to offer sheet
-    Occurred: 2026-12-01T20:00:19Z | Precision: exact | Status: active
-    Freshness basis: Seattle signed Simon Edvinsson to an offer sheet that Detroit can match.
+    Occurred: 2026-12-01T20:22:33Z | Precision: exact | Status: active
+    Freshness basis: Seattle signed Simon Edvinsson to an offer sheet Tuesday, which Detroit can match.
     Entities: Seattle Kraken, Detroit Red Wings, Simon Edvinsson
-    Candidate IDs: cand-26cbae056b38e3cb
+    Candidate IDs: cand-8cd8bcb7ffb59767
     Source [ESPN/espn-nhl]: https://www.espn.com/nhl/story/_/id/50656194/kraken-sign-edvinsson-red-wings-match
 
- 2. [LEGAL] The driver charged in the deaths of Johnny and Matthew Gaudreau pleaded guilty to two counts of vehicular homicide. (priority 80, age 18.08h)
-    Compact headline: Driver pleads guilty in deaths of Johnny and Matthew Gaudreau
-    Occurred: 2026-12-01T01:56:26Z | Precision: exact | Status: active
-    Freshness basis: The driver charged in the Gaudreau brothers' deaths pleaded guilty to two vehicular-homicide counts.
-    Entities: Johnny Gaudreau, Matthew Gaudreau
-    Candidate IDs: cand-66213968a91f57e8
-    Source [ESPN/espn-nhl]: https://www.espn.com/nhl/story/_/id/50648806/man-charged-death-gaudreau-brothers-pleads-guilty
-
- 3. [MILESTONE] T.J. Oshie, Amanda Kessel, Phil Kessel, Ryan Suter and Stan Wong were inducted into the U.S. Hockey Hall of Fame. (priority 72, age 18.40h)
-    Compact headline: Oshie, Kessels and Suter inducted into U.S. Hockey Hall
-    Occurred: 2026-12-01T01:37:16Z | Precision: exact | Status: active
-    Freshness basis: Five inductees, including T.J. Oshie, Amanda Kessel, Phil Kessel and Ryan Suter, entered the U.S. Hockey Hall of Fame.
-    Entities: T.J. Oshie, Amanda Kessel, Phil Kessel, Ryan Suter, U.S. Hockey Hall of Fame
-    Candidate IDs: cand-b0e8f0cdf1e8e400
-    Source [ESPN/espn-nhl]: https://www.espn.com/nhl/story/_/id/50649306/oshie-kessels-suter-wong-inducted-us-hockey-hall-fame
-
- 4. [STREAK] Gavin McKenna scored the third-period power-play winner as Toronto beat Philadelphia 3-2 to end an eight-game home slide. (priority 76, age 16.36h)
-    Compact headline: Maple Leafs snap eight-game home slide against Flyers
-    Occurred: 2026-12-01T03:39:32Z | Precision: exact | Status: active
-    Freshness basis: Toronto beat Philadelphia 3-2 to snap an eight-game home losing streak.
-    Entities: Toronto Maple Leafs, Philadelphia Flyers, Gavin McKenna
-    Candidate IDs: cand-434ac668d1d7f8f0
-    Source [ESPN/espn-nhl]: http://www.espn.com/nhl/recap?gameId=401892828
-
- 5. [STREAK] Anton Frondell had a goal and an assist as Chicago beat Winnipeg 3-2 for its sixth consecutive victory. (priority 75, age 16.20h)
+ 2. [STREAK] Anton Frondell had a goal and an assist as Chicago beat Winnipeg 3-2 for its sixth consecutive victory. (priority 77, age 16.69h)
     Compact headline: Blackhawks win sixth straight by edging Jets 3-2
     Occurred: 2026-12-01T03:49:33Z | Precision: exact | Status: active
-    Freshness basis: Chicago beat Winnipeg 3-2 for its sixth straight win.
+    Freshness basis: Chicago beat Winnipeg 3-2 Monday to extend its winning streak to six games.
     Entities: Chicago Blackhawks, Winnipeg Jets, Anton Frondell
     Candidate IDs: cand-bb69933a997bb3fd
     Source [ESPN/espn-nhl]: http://www.espn.com/nhl/recap?gameId=401892829
 
- 6. [RESULT] Utah beat Montreal 1-0 on Vincent Trocheck's overtime goal. (priority 72, age 13.96h)
-    Compact headline: Trocheck's overtime goal lifts Utah past Montreal 1-0
+ 3. [STREAK] Gavin McKenna scored the deciding third-period power-play goal as Toronto beat Philadelphia 3-2. (priority 74, age 16.86h)
+    Compact headline: Maple Leafs snap eight-game home slide against Flyers
+    Occurred: 2026-12-01T03:39:32Z | Precision: exact | Status: active
+    Freshness basis: Toronto beat Philadelphia 3-2 Monday to end an eight-game home losing streak.
+    Entities: Toronto Maple Leafs, Philadelphia Flyers, Gavin McKenna
+    Candidate IDs: cand-434ac668d1d7f8f0
+    Source [ESPN/espn-nhl]: http://www.espn.com/nhl/recap?gameId=401892828
+
+ 4. [RESULT] Utah beat Montreal 1-0 in overtime Monday on Vincent Trocheck's late goal. (priority 72, age 14.46h)
+    Compact headline: Trocheck's overtime goal lifts Mammoth past Canadiens
     Occurred: 2026-12-01T06:03:35Z | Precision: exact | Status: active
-    Freshness basis: Utah beat Montreal 1-0 on Vincent Trocheck's overtime goal.
+    Freshness basis: Utah beat Montreal 1-0 in overtime Monday on Vincent Trocheck's late goal.
     Entities: Utah Mammoth, Montreal Canadiens, Vincent Trocheck
     Candidate IDs: cand-b78f7287f6cf8e0f
     Source [ESPN/espn-nhl]: http://www.espn.com/nhl/recap?gameId=401892830
-
- 7. [RESULT] Luca Del Bel Belluz scored twice and Zach Werenski added a goal and two assists as Columbus ended a three-game skid with a 5-3 win over Pittsburgh. (priority 72, age 16.41h)
-    Compact headline: Blue Jackets end skid as Del Bel Belluz scores twice
-    Occurred: 2026-12-01T03:36:32Z | Precision: exact | Status: active
-    Freshness basis: Columbus beat Pittsburgh 5-3 Monday, ending a three-game losing streak behind Luca Del Bel Belluz's two goals.
-    Entities: Columbus Blue Jackets, Pittsburgh Penguins, Luca Del Bel Belluz, Zach Werenski
-    Candidate IDs: cand-d22487651a54580e
-    Source [ESPN/espn-nhl]: http://www.espn.com/nhl/recap?gameId=401892827
 
 ============================================================================
 EPL  [ACTIVE]
 ============================================================================
 
- 1. [COACHING] Jason Wilcox has left his role as Manchester United's director of football, the club confirmed. (priority 76, age 3.26h)
-    Compact headline: Jason Wilcox leaves Manchester United director role
+ 1. [LEAGUE_NEWS] Jason Wilcox has left his role as Manchester United's director of football, the club confirmed. (priority 74, age 3.76h)
+    Compact headline: Jason Wilcox leaves Manchester United executive role
     Occurred: 2026-12-01T16:45:37Z | Precision: exact | Status: active
-    Freshness basis: Manchester United confirmed Jason Wilcox's departure as director of football.
+    Freshness basis: Manchester United confirmed Jason Wilcox's departure as director of football Tuesday.
     Entities: Manchester United, Jason Wilcox
     Candidate IDs: cand-627dbaa4e5aa99dc
     Source [ESPN/espn-epl]: https://www.espn.com/soccer/story/_/id/50653029/jason-wilcox-man-united-director-football
 
- 2. [AWARD] Former Arsenal and England defender Sol Campbell was inducted into the Premier League Hall of Fame. (priority 72, age 11.20h)
-    Compact headline: Former Arsenal defender Sol Campbell joins Premier League Hall
+ 2. [AWARD] Former Arsenal and England defender Sol Campbell was inducted into the Premier League Hall of Fame. (priority 72, age 11.70h)
+    Compact headline: Sol Campbell inducted into Premier League Hall of Fame
     Occurred: 2026-12-01T08:49:08Z | Precision: exact | Status: active
-    Freshness basis: Sol Campbell was inducted into the Premier League Hall of Fame.
-    Entities: Arsenal, Sol Campbell, Premier League Hall of Fame
+    Freshness basis: The Premier League announced Sol Campbell's Hall of Fame induction Tuesday.
+    Entities: Sol Campbell, Arsenal
     Candidate IDs: cand-7a68422d554ed892
     Source [ESPN/espn-epl]: https://www.espn.com/soccer/story/_/id/50651553/sol-campbell-premier-league-hall-fame
 
@@ -230,71 +222,81 @@ MLS  [POSTSEASON]
 NCAAF  [ACTIVE]
 ============================================================================
 
- 1. [CONTRACT] UCLA coach Bob Chesney signed a new six-year deal after leading the Bruins to their first 10-win regular season since 1998. (priority 79, age 0.03h)
-    Compact headline: UCLA extends Bob Chesney through six more seasons
-    Occurred: 2026-12-01T19:59:52Z | Precision: exact | Status: active
-    Freshness basis: UCLA signed Bob Chesney to a new six-year contract after a 10-win regular season.
-    Entities: UCLA Bruins, Bob Chesney
-    Candidate IDs: cand-17fd704bc05ac93f
-    Source [ESPN/espn-ncaaf]: https://www.espn.com/college-football/story/_/id/50656196/ucla-extends-chesney-deal-close-11m-annually-sources-say
-
- 2. [COACHING] Cal promoted general manager Ron Rivera to head coach, replacing Tosh Lupoi. (priority 78, age 2.02h)
-    Compact headline: Cal names Ron Rivera its new head coach
+ 1. [COACHING] Cal promoted general manager Ron Rivera to head coach, replacing Tosh Lupoi, the school announced Tuesday. (priority 80, age 2.51h)
+    Compact headline: Cal names GM Ron Rivera as its next head coach
     Occurred: 2026-12-01T18:00:23Z | Precision: exact | Status: active
-    Freshness basis: Cal announced Ron Rivera as its new head coach.
+    Freshness basis: Cal announced Ron Rivera as its new head coach Tuesday.
     Entities: California Golden Bears, Ron Rivera, Tosh Lupoi
     Candidate IDs: cand-9f5023104809ab14
     Source [ESPN/espn-ncaaf]: https://www.espn.com/college-football/story/_/id/50654132/cal-expected-name-gm-ron-rivera-new-head-coach
 
- 3. [COACHING] Colorado State placed head coach Jim Mora, athletic director John Weber and two other administrators on administrative leave. (priority 78, age 7.40h)
+ 2. [COACHING] Cal named general manager Ron Rivera its head coach for 2027 while saying it will conduct a coaching search over the next year. (priority 78, age 0.08h)
+    Compact headline: Cal moves GM Ron Rivera into head-coaching role for 2027
+    Occurred: 2026-12-01T20:26:35Z | Precision: exact | Status: active
+    Freshness basis: Cal named Ron Rivera its 2027 head coach Tuesday.
+    Entities: California Golden Bears, Ron Rivera
+    Candidate IDs: cand-975303e42c39d881
+    Source [ESPN/espn-ncaaf]: https://www.espn.com/college-football/story/_/id/50656497/cal-moves-gm-ron-rivera-head-coach-27-starts-search
+
+ 3. [DISCIPLINE] Colorado State placed head coach Jim Mora, athletic director John Weber and two other administrators on administrative leave. (priority 77, age 7.89h)
     Compact headline: Colorado State places Jim Mora and administrators on leave
     Occurred: 2026-12-01T12:37:31Z | Precision: exact | Status: active
-    Freshness basis: Colorado State placed Jim Mora and three administrators on administrative leave.
+    Freshness basis: Colorado State placed Jim Mora and three administrators on leave Tuesday.
     Entities: Colorado State Rams, Jim Mora, John Weber
     Candidate IDs: cand-cb63f11b46dbe142
     Source [ESPN/espn-ncaaf]: https://www.espn.com/college-football/story/_/id/50649195/sources-csu-places-mora-ad-weber-administrative-leave
 
- 4. [COACHING] Oklahoma promoted former Dallas Cowboys All-Pro Jason Witten to offensive coordinator while keeping him in charge of tight ends. (priority 75, age 14.66h)
-    Compact headline: Oklahoma promotes Jason Witten to offensive coordinator
-    Occurred: 2026-12-01T05:21:32Z | Precision: exact | Status: active
-    Freshness basis: Oklahoma promoted Jason Witten to offensive coordinator.
-    Entities: Oklahoma Sooners, Jason Witten
-    Candidate IDs: cand-2b363123afff8d46
-    Source [ESPN/espn-ncaaf]: https://www.espn.com/college-football/story/_/id/50648187/oklahoma-sooners-promote-witten-offensive-coordinator
+ 4. [CONTRACT] UCLA gave coach Bob Chesney a new six-year deal after the Bruins' first 10-win regular season since 1998. (priority 76, age 0.08h)
+    Compact headline: UCLA extends Bob Chesney after 10-win debut season
+    Occurred: 2026-12-01T20:26:35Z | Precision: exact | Status: active
+    Freshness basis: UCLA announced a six-year extension for Bob Chesney Tuesday after a 10-win regular season.
+    Entities: UCLA Bruins, Bob Chesney
+    Candidate IDs: cand-17fd704bc05ac93f
+    Source [ESPN/espn-ncaaf]: https://www.espn.com/college-football/story/_/id/50656196/ucla-extends-chesney-deal-close-11m-annually-sources-say
 
- 5. [CONTRACT] Kentucky rewarded coach Will Stein with a contract through 2032 after his debut season finished 8-4. (priority 73, age 4.35h)
-    Compact headline: Kentucky extends Will Stein through 2032
-    Occurred: 2026-12-01T15:40:11Z | Precision: exact | Status: active
-    Freshness basis: Kentucky extended Will Stein through the 2032 season after an 8-4 debut year.
-    Entities: Kentucky Wildcats, Will Stein
-    Candidate IDs: cand-821db2a8a9beba1c
-    Source [ESPN/espn-ncaaf]: https://www.espn.com/college-football/story/_/id/50654201/kentucky-rewards-coach-stein-new-deal-2032
-
- 6. [COACHING] Texas A&M hired former Florida State coach Mike Norvell as its new offensive coordinator. (priority 74, age 17.44h)
+ 5. [COACHING] Texas A&M hired former Florida State head coach Mike Norvell as its new offensive coordinator. (priority 74, age 17.94h)
     Compact headline: Texas A&M hires Mike Norvell as offensive coordinator
     Occurred: 2026-12-01T02:34:52Z | Precision: exact | Status: active
-    Freshness basis: Texas A&M hired Mike Norvell as offensive coordinator.
+    Freshness basis: Texas A&M hired Mike Norvell as offensive coordinator Monday.
     Entities: Texas A&M Aggies, Mike Norvell
     Candidate IDs: cand-55642aa9af2d2442
     Source [ESPN/espn-ncaaf]: https://www.espn.com/college-football/story/_/id/50648134/sources-texas-targeting-mike-norvell-new-oc
 
- 7. [COACHING] Maryland is targeting Western Michigan coach Lance Taylor to become its next head coach, with a deal expected to come together soon. (priority 70, age 1.01h)
-    Compact headline: Maryland targets Western Michigan's Lance Taylor as coach
-    Occurred: 2026-12-01T19:00:43Z | Precision: exact | Status: watch
-    Freshness basis: Maryland began targeting Western Michigan's Lance Taylor as its next coach Tuesday.
-    Entities: Maryland Terrapins, Lance Taylor, Western Michigan Broncos
-    Candidate IDs: cand-0515172592c32e26
-    Source [ESPN/espn-ncaaf]: https://www.espn.com/college-football/story/_/id/50655789/sources-maryland-targeting-western-michigan-taylor-coach
+ 6. [COACHING] Oklahoma promoted former Dallas Cowboys All-Pro Jason Witten to offensive coordinator while retaining him as tight ends coach. (priority 72, age 15.16h)
+    Compact headline: Oklahoma promotes Jason Witten to offensive coordinator
+    Occurred: 2026-12-01T05:21:32Z | Precision: exact | Status: active
+    Freshness basis: Oklahoma announced Jason Witten's promotion to offensive coordinator Monday.
+    Entities: Oklahoma Sooners, Jason Witten
+    Candidate IDs: cand-2b363123afff8d46
+    Source [ESPN/espn-ncaaf]: https://www.espn.com/college-football/story/_/id/50648187/oklahoma-sooners-promote-witten-offensive-coordinator
 
 ############################################################################
 SPECIAL EVENTS
 ############################################################################
 
+Gaudreau Brothers Case (Hockey)
+----------------------------------------------------------------------------
+
+ 1. [LEGAL] The driver charged in the deaths of Johnny and Matthew Gaudreau pleaded guilty to two counts of vehicular homicide in New Jersey. (priority 82, age 18.58h)
+    Compact headline: Driver pleads guilty in deaths of Johnny and Matthew Gaudreau
+    Freshness basis: The driver charged in the Gaudreau brothers' deaths pleaded guilty to two vehicular-homicide counts Monday.
+    Candidate IDs: cand-66213968a91f57e8
+    Source [ESPN/espn-nhl]: https://www.espn.com/nhl/story/_/id/50648806/man-charged-death-gaudreau-brothers-pleads-guilty
+
+MMA (MMA)
+----------------------------------------------------------------------------
+
+ 1. [RETURN] MMA legend Mirko Filipovic, known as Cro Cop, is set to return Feb. 6 after retiring following a stroke in 2019. (priority 76, age 4.37h)
+    Compact headline: Mirko Cro Cop books comeback fight at age 52
+    Freshness basis: Mirko Filipovic booked a Feb. 6 comeback fight Tuesday.
+    Candidate IDs: cand-3c8fcf3d9a86f89c
+    Source [ESPN/espn-ufc]: https://www.espn.com/mma/story/_/id/50654134/mma-legend-mirko-cro-cop-filipovic-unretiring-52
+
 Hero World Challenge (Golf)
 ----------------------------------------------------------------------------
 
- 1. [NEXT] Tiger Woods said he is ready to return at this week's Hero World Challenge and feels he is on the good side of his recovery. (priority 72, age 3.69h)
+ 1. [EVENT_UPDATE] Tiger Woods said he is ready to compete at this week's Hero World Challenge and feels he is on the good side of his recovery. (priority 73, age 4.19h)
     Compact headline: Tiger Woods says he is ready to return at Hero World Challenge
-    Freshness basis: Tiger Woods said Tuesday that he was ready to return at this week's Hero World Challenge.
+    Freshness basis: Tiger Woods said Tuesday he is ready to compete in this week's Hero World Challenge.
     Candidate IDs: cand-2deb342d70a82b22
     Source [ESPN/espn-pga]: https://www.espn.com/golf/story/_/id/50654462/tiger-woods-good-side-recovery-ready-return
