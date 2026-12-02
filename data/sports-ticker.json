@@ -1,11 +1,11 @@
 {
   "schemaVersion": 11,
   "pipelineVersion": "A4.14-legacy-browser-display-compat",
-  "generatedAt": "2026-12-02T13:01:19Z",
+  "generatedAt": "2026-12-02T13:31:18Z",
   "freshnessHours": 24.0,
   "discoveryMode": "Highlightly + decisive parsing + result-story promotion + final relevance gate + game-event fusion + validated special events + hardened FBS identity + bounded ESPN football summary fallback + ESPN JSON news + ESPN FBS scoreboard context + official league pages; no OpenAI web search; A4 global 30-35 headline budget + conditional editor refill + compact-headline diversity selection",
   "model": "gpt-5.6-luna",
-  "sourceCandidateHash": "dc519e4539140dfeb4a57bdb123049f651cdb6eb8ac8835c51cb0461556f13eb",
+  "sourceCandidateHash": "2661414aefb2b9f498909a1bdeb5a3886301de8726c79719d7736749c0ba8053",
   "leagues": [
     {
       "league": "MLB",
@@ -17,18 +17,18 @@
             "cand-19c600d24c83d84f"
           ],
           "type": "TRADE",
-          "priority": 79,
+          "priority": 81,
           "headline": "The Padres acquired outfielder Jarren Duran from Boston for prospects Ryan Lynch, Kannon Kemp and Alex Conover.",
           "text": "The Padres acquired outfielder Jarren Duran from Boston for prospects Ryan Lynch, Kannon Kemp and Alex Conover.",
           "entities": [
-            "Boston Red Sox",
             "San Diego Padres",
+            "Boston Red Sox",
             "Jarren Duran"
           ],
           "occurredAt": "2026-12-02T05:08:23Z",
           "timePrecision": "exact",
-          "ageHours": 7.88,
-          "freshnessBasis": "Boston traded Jarren Duran to San Diego for three prospects Tuesday.",
+          "ageHours": 8.38,
+          "freshnessBasis": "San Diego acquired Jarren Duran from Boston for three prospects Tuesday.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/mlb/story/_/id/50658424/sources-red-sox-trade-jarren-duran-padres"
@@ -40,60 +40,28 @@
               "url": "https://www.espn.com/mlb/story/_/id/50658424/sources-red-sox-trade-jarren-duran-padres"
             }
           ],
-          "id": "a3-7123db762579d2c1",
-          "feedRank": 8,
-          "compactHeadline": "Red Sox trade Jarren Duran to Padres"
+          "id": "a3-48cc2b45082c5867",
+          "feedRank": 3,
+          "compactHeadline": "Padres acquire Jarren Duran from Red Sox"
         },
         {
           "rank": 2,
-          "candidateIds": [
-            "cand-021a17b7da62488b"
-          ],
-          "type": "SIGNING",
-          "priority": 78,
-          "headline": "Tarik Skubal said he is ready for New York's pressure after signing with the Mets, calling the opportunity a privilege.",
-          "text": "Tarik Skubal said he is ready for New York's pressure after signing with the Mets, calling the opportunity a privilege.",
-          "entities": [
-            "Tarik Skubal",
-            "New York Mets"
-          ],
-          "occurredAt": "2026-12-02T00:05:30Z",
-          "timePrecision": "exact",
-          "ageHours": 12.93,
-          "freshnessBasis": "Tarik Skubal discussed his readiness for New York after signing with the Mets.",
-          "status": "active",
-          "sourceUrls": [
-            "https://www.espn.com/mlb/story/_/id/50657784/tarik-skubal-set-new-york-stage-not-afraid-boos"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-mlb",
-              "url": "https://www.espn.com/mlb/story/_/id/50657784/tarik-skubal-set-new-york-stage-not-afraid-boos"
-            }
-          ],
-          "id": "a3-e2c406b50741c497",
-          "feedRank": 15,
-          "compactHeadline": "Tarik Skubal embraces pressure after signing with Mets"
-        },
-        {
-          "rank": 3,
           "candidateIds": [
             "cand-dd0ddf22bc7a38da"
           ],
           "type": "LEAGUE_NEWS",
           "priority": 82,
-          "headline": "MLB owners locked out the players after the sides failed to reach agreement on a salary-cap proposal before the CBA expired.",
-          "text": "MLB owners locked out the players after the sides failed to reach agreement on a salary-cap proposal before the CBA expired.",
+          "headline": "MLB locked out its players after owners and the union reached an impasse over implementing a salary cap before the current CBA expired.",
+          "text": "MLB locked out its players after owners and the union reached an impasse over implementing a salary cap before the current CBA expired.",
           "entities": [
             "MLB",
-            "MLB Players Association",
-            "Rob Manfred"
+            "Rob Manfred",
+            "MLB Players Association"
           ],
           "occurredAt": "2026-12-02T05:11:50Z",
           "timePrecision": "exact",
-          "ageHours": 7.82,
-          "freshnessBasis": "MLB locked out players after the collective bargaining agreement expired amid a salary-cap dispute.",
+          "ageHours": 8.32,
+          "freshnessBasis": "MLB locked out its players after the current CBA expired at midnight.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/mlb/story/_/id/50657752/mlb-lock-players-reaching-impasse-salary-cap"
@@ -105,41 +73,73 @@
               "url": "https://www.espn.com/mlb/story/_/id/50657752/mlb-lock-players-reaching-impasse-salary-cap"
             }
           ],
-          "id": "a3-13bac69b031e314a",
-          "feedRank": 19,
-          "compactHeadline": "MLB players locked out after salary-cap deadlock"
+          "id": "a3-7ff5f73959b5c683",
+          "feedRank": 16,
+          "compactHeadline": "MLB locks out players after CBA talks hit deadlock"
         },
         {
-          "rank": 4,
+          "rank": 3,
           "candidateIds": [
-            "cand-10adf69a90b83d93"
+            "cand-08fc734e16f68111"
           ],
           "type": "LEAGUE_NEWS",
           "priority": 82,
-          "headline": "MLB's 2026 lockout has arrived as owners and players remain divided over a proposed salary cap, putting the 2027 season at risk.",
-          "text": "MLB's 2026 lockout has arrived as owners and players remain divided over a proposed salary cap, putting the 2027 season at risk.",
+          "headline": "MLB's 2026 lockout is underway as owners and players remain divided in negotiations over a new collective bargaining agreement.",
+          "text": "MLB's 2026 lockout is underway as owners and players remain divided in negotiations over a new collective bargaining agreement.",
           "entities": [
             "MLB",
-            "MLB Players Association"
+            "MLBPA"
           ],
-          "occurredAt": "2026-12-02T05:01:08Z",
+          "occurredAt": "2026-12-02T05:01:48Z",
           "timePrecision": "exact",
-          "ageHours": 8.0,
-          "freshnessBasis": "MLB's lockout arrived amid an unresolved salary-cap dispute.",
+          "ageHours": 8.49,
+          "freshnessBasis": "MLB entered a lockout as negotiations over a new CBA remained unresolved.",
           "status": "active",
           "sourceUrls": [
-            "https://www.espn.com/mlb/story/_/id/50654055/negotiations-ugly-battle-mlb-lockout-2026"
+            "https://www.espn.com/mlb/story/_/id/50647854/2026-mlb-lockout-deadline-faq-salary-cap"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-mlb",
-              "url": "https://www.espn.com/mlb/story/_/id/50654055/negotiations-ugly-battle-mlb-lockout-2026"
+              "url": "https://www.espn.com/mlb/story/_/id/50647854/2026-mlb-lockout-deadline-faq-salary-cap"
             }
           ],
-          "id": "a3-18e347e141e94e4a",
+          "id": "a3-7e316314bad12f8d",
+          "feedRank": 17,
+          "compactHeadline": "MLB lockout begins amid stalled labor talks"
+        },
+        {
+          "rank": 4,
+          "candidateIds": [
+            "cand-02743ba3a16f440c"
+          ],
+          "type": "SIGNING",
+          "priority": 76,
+          "headline": "The Milwaukee Brewers and right-hander Michael Soroka agreed to a one-year, $16.5 million contract.",
+          "text": "The Milwaukee Brewers and right-hander Michael Soroka agreed to a one-year, $16.5 million contract.",
+          "entities": [
+            "Milwaukee Brewers",
+            "Michael Soroka"
+          ],
+          "occurredAt": "2026-12-02T01:48:49Z",
+          "timePrecision": "exact",
+          "ageHours": 11.71,
+          "freshnessBasis": "The Brewers agreed to a one-year, $16.5 million contract with Michael Soroka.",
+          "status": "active",
+          "sourceUrls": [
+            "https://www.espn.com/mlb/story/_/id/50658353/sources-brewers-agree-1-year-165m-deal-soroka"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-mlb",
+              "url": "https://www.espn.com/mlb/story/_/id/50658353/sources-brewers-agree-1-year-165m-deal-soroka"
+            }
+          ],
+          "id": "a3-f32a45e311a212dd",
           "feedRank": 20,
-          "compactHeadline": "MLB lockout arrives amid salary-cap deadlock"
+          "compactHeadline": "Brewers agree to one-year, $16.5M deal with Michael Soroka"
         },
         {
           "rank": 5,
@@ -148,16 +148,16 @@
           ],
           "type": "SIGNING",
           "priority": 75,
-          "headline": "The Washington Nationals agreed to a one-year, $5 million deal with A.J. Puk after shoulder issues kept him out for the 2026 season.",
-          "text": "The Washington Nationals agreed to a one-year, $5 million deal with A.J. Puk after shoulder issues kept him out for the 2026 season.",
+          "headline": "The Washington Nationals signed A.J. Puk to a one-year, $5 million contract after he missed the 2026 season with shoulder issues.",
+          "text": "The Washington Nationals signed A.J. Puk to a one-year, $5 million contract after he missed the 2026 season with shoulder issues.",
           "entities": [
             "Washington Nationals",
             "A.J. Puk"
           ],
           "occurredAt": "2026-12-01T23:23:53Z",
           "timePrecision": "exact",
-          "ageHours": 13.62,
-          "freshnessBasis": "A.J. Puk agreed to a one-year, $5 million deal with Washington after missing 2026 with shoulder issues.",
+          "ageHours": 14.12,
+          "freshnessBasis": "Washington agreed to a one-year, $5 million deal with A.J. Puk after his shoulder-related absence.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/mlb/story/_/id/50657723/aj-puk-agrees-1-year-5-million-deal-nationals"
@@ -169,9 +169,41 @@
               "url": "https://www.espn.com/mlb/story/_/id/50657723/aj-puk-agrees-1-year-5-million-deal-nationals"
             }
           ],
-          "id": "a3-95d217b3f18c0adc",
-          "feedRank": 25,
-          "compactHeadline": "Nationals sign A.J. Puk after lost 2026 season"
+          "id": "a3-b04e74a34950c3f4",
+          "feedRank": 22,
+          "compactHeadline": "Nationals sign A.J. Puk to one-year, $5M deal"
+        },
+        {
+          "rank": 6,
+          "candidateIds": [
+            "cand-4aa8fc0432e029e2"
+          ],
+          "type": "CONTRACT",
+          "priority": 80,
+          "headline": "San Diego and closer Mason Miller agreed to a six-year, $83 million extension after his 38-save season.",
+          "text": "San Diego and closer Mason Miller agreed to a six-year, $83 million extension after his 38-save season.",
+          "entities": [
+            "San Diego Padres",
+            "Mason Miller"
+          ],
+          "occurredAt": "2026-12-01T20:52:59Z",
+          "timePrecision": "exact",
+          "ageHours": 16.64,
+          "freshnessBasis": "The Padres and Mason Miller reached an $83 million, six-year extension.",
+          "status": "active",
+          "sourceUrls": [
+            "https://www.espn.com/mlb/story/_/id/50654232/sources-mason-miller-padres-reach-long-term-extension"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-mlb",
+              "url": "https://www.espn.com/mlb/story/_/id/50654232/sources-mason-miller-padres-reach-long-term-extension"
+            }
+          ],
+          "id": "a3-1d6ef1b5ba74eeb3",
+          "feedRank": 27,
+          "compactHeadline": "Padres give closer Mason Miller six-year extension"
         }
       ]
     },
@@ -186,16 +218,16 @@
           ],
           "type": "INJURY",
           "priority": 78,
-          "headline": "New Orleans quarterback Tyler Shough is out indefinitely with a separated shoulder suffered in Sunday's loss to Cincinnati.",
-          "text": "New Orleans quarterback Tyler Shough is out indefinitely with a separated shoulder suffered in Sunday's loss to Cincinnati.",
+          "headline": "Saints quarterback Tyler Shough is out indefinitely with a separated shoulder suffered in Sunday's loss to Cincinnati.",
+          "text": "Saints quarterback Tyler Shough is out indefinitely with a separated shoulder suffered in Sunday's loss to Cincinnati.",
           "entities": [
             "New Orleans Saints",
             "Tyler Shough"
           ],
           "occurredAt": "2026-12-01T23:54:03Z",
           "timePrecision": "exact",
-          "ageHours": 13.12,
-          "freshnessBasis": "The Saints ruled Tyler Shough out indefinitely with a separated shoulder Tuesday.",
+          "ageHours": 13.62,
+          "freshnessBasis": "New Orleans quarterback Tyler Shough was ruled out indefinitely with a separated shoulder.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/nfl/story/_/id/50656167/saints-shough-expected-miss-weeks-least"
@@ -214,51 +246,19 @@
         {
           "rank": 2,
           "candidateIds": [
-            "cand-18a15acd9903ae50"
-          ],
-          "type": "LEAGUE_NEWS",
-          "priority": 82,
-          "headline": "Former Ravens Pro Bowl defensive tackle Haloti Ngata died at 42 after suffering a medical emergency at his Utah home.",
-          "text": "Former Ravens Pro Bowl defensive tackle Haloti Ngata died at 42 after suffering a medical emergency at his Utah home.",
-          "entities": [
-            "Haloti Ngata",
-            "Baltimore Ravens"
-          ],
-          "occurredAt": "2026-12-01T22:57:27Z",
-          "timePrecision": "exact",
-          "ageHours": 14.06,
-          "freshnessBasis": "Haloti Ngata died at 42 after a medical emergency at his Utah home.",
-          "status": "active",
-          "sourceUrls": [
-            "https://www.espn.com/nfl/story/_/id/50656993/ngata-suffered-medical-emergency-home-prior-death"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-nfl",
-              "url": "https://www.espn.com/nfl/story/_/id/50656993/ngata-suffered-medical-emergency-home-prior-death"
-            }
-          ],
-          "id": "a3-9891959dc1275c67",
-          "feedRank": 9,
-          "compactHeadline": "Former Ravens star Haloti Ngata dies at 42"
-        },
-        {
-          "rank": 3,
-          "candidateIds": [
             "cand-1a3c5ff418b917d5"
           ],
           "type": "LEGAL",
           "priority": 80,
-          "headline": "Former NFL star Warren Sapp was arrested in Florida and accused of battery on a law enforcement officer, resisting with violence and trespass.",
-          "text": "Former NFL star Warren Sapp was arrested in Florida and accused of battery on a law enforcement officer, resisting with violence and trespass.",
+          "headline": "Former NFL star Warren Sapp was arrested in Florida and accused of battery on a law enforcement officer, resisting with violence and trespassing.",
+          "text": "Former NFL star Warren Sapp was arrested in Florida and accused of battery on a law enforcement officer, resisting with violence and trespassing.",
           "entities": [
             "Warren Sapp"
           ],
           "occurredAt": "2026-12-02T02:00:49Z",
           "timePrecision": "exact",
-          "ageHours": 11.01,
-          "freshnessBasis": "Warren Sapp was arrested Tuesday in Florida on battery, resisting and trespass allegations.",
+          "ageHours": 11.51,
+          "freshnessBasis": "Warren Sapp was arrested Tuesday in Florida on multiple allegations.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/nfl/story/_/id/50658525/warren-sapp-arrested-accused-shoving-officer-records-request"
@@ -270,59 +270,66 @@
               "url": "https://www.espn.com/nfl/story/_/id/50658525/warren-sapp-arrested-accused-shoving-officer-records-request"
             }
           ],
-          "id": "a3-0ffba4c8e879393a",
-          "feedRank": 12,
-          "compactHeadline": "Warren Sapp arrested on battery, resisting allegations"
+          "id": "a3-f2d7d70e67183414",
+          "feedRank": 11,
+          "compactHeadline": "Warren Sapp arrested in Florida on battery allegations"
         },
         {
-          "rank": 4,
+          "rank": 3,
           "candidateIds": [
+            "cand-18a15acd9903ae50",
             "cand-b1fc6f33edf21c79"
           ],
           "type": "OTHER",
           "priority": 82,
-          "headline": "Former Ravens Pro Bowl defensive tackle Haloti Ngata, one of his era's dominant interior defenders, has died at age 42, according to his agent.",
-          "text": "Former Ravens Pro Bowl defensive tackle Haloti Ngata, one of his era's dominant interior defenders, has died at age 42, according to his agent.",
+          "headline": "Haloti Ngata, a dominant former Ravens defensive tackle and five-time Pro Bowler, died at 42 after a medical emergency at his Utah home.",
+          "text": "Haloti Ngata, a dominant former Ravens defensive tackle and five-time Pro Bowler, died at 42 after a medical emergency at his Utah home.",
           "entities": [
             "Haloti Ngata",
             "Baltimore Ravens"
           ],
-          "occurredAt": "2026-12-01T14:10:26Z",
+          "occurredAt": "2026-12-01T22:57:27Z",
           "timePrecision": "exact",
-          "ageHours": 22.85,
-          "freshnessBasis": "Haloti Ngata died at age 42, according to his agent.",
+          "ageHours": 14.56,
+          "freshnessBasis": "Haloti Ngata died at 42 after suffering a medical emergency at home.",
           "status": "active",
           "sourceUrls": [
+            "https://www.espn.com/nfl/story/_/id/50656993/ngata-suffered-medical-emergency-home-prior-death",
             "https://www.espn.com/nfl/story/_/id/50649571/former-baltimore-ravens-pro-bowl-haloti-ngata-dies-42"
           ],
           "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-nfl",
+              "url": "https://www.espn.com/nfl/story/_/id/50656993/ngata-suffered-medical-emergency-home-prior-death"
+            },
             {
               "provider": "ESPN",
               "sourceId": "espn-ncaaf",
               "url": "https://www.espn.com/nfl/story/_/id/50649571/former-baltimore-ravens-pro-bowl-haloti-ngata-dies-42"
             }
           ],
-          "id": "a3-8a719b64bc8d96c6",
-          "feedRank": 23,
-          "compactHeadline": "Former Pro Bowl DT Haloti Ngata dies at 42"
+          "id": "a3-9e724e62be315dad",
+          "feedRank": 15,
+          "compactHeadline": "Former Ravens Pro Bowl tackle Haloti Ngata dies at 42"
         },
         {
-          "rank": 5,
+          "rank": 4,
           "candidateIds": [
             "cand-8af97f1ee08121cd"
           ],
           "type": "ROSTER",
-          "priority": 75,
-          "headline": "Dallas waived eight-time Pro Bowl pass rusher Von Miller, who had signed a one-year deal with the Cowboys in the offseason.",
-          "text": "Dallas waived eight-time Pro Bowl pass rusher Von Miller, who had signed a one-year deal with the Cowboys in the offseason.",
+          "priority": 76,
+          "headline": "Dallas waived eight-time Pro Bowler Von Miller, who had signed a one-year deal with the Cowboys in the offseason.",
+          "text": "Dallas waived eight-time Pro Bowler Von Miller, who had signed a one-year deal with the Cowboys in the offseason.",
           "entities": [
             "Dallas Cowboys",
             "Von Miller"
           ],
           "occurredAt": "2026-12-01T23:37:56Z",
           "timePrecision": "exact",
-          "ageHours": 13.39,
-          "freshnessBasis": "The Cowboys waived Von Miller Tuesday after signing him to a one-year offseason contract.",
+          "ageHours": 13.89,
+          "freshnessBasis": "The Cowboys waived Von Miller Tuesday after signing him in the offseason.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/nfl/story/_/id/50656723/cowboys-waive-pass-rusher-miller-nfl-active-sacks-leader"
@@ -335,40 +342,73 @@
             }
           ],
           "id": "a3-5391fd9c730dd616",
-          "feedRank": 26,
+          "feedRank": 21,
           "compactHeadline": "Cowboys waive active sacks leader Von Miller"
         },
         {
-          "rank": 6,
+          "rank": 5,
           "candidateIds": [
-            "cand-6b95a4c030b8c809"
+            "cand-59bb28b9cdaea548"
           ],
           "type": "INJURY",
           "priority": 68,
-          "headline": "The Pittsburgh Steelers placed defensive lineman Derrick Harmon back on injured reserve because of a nagging foot injury.",
-          "text": "The Pittsburgh Steelers placed defensive lineman Derrick Harmon back on injured reserve because of a nagging foot injury.",
+          "headline": "The Seattle Seahawks placed quarterback Drew Lock on injured reserve because of a lingering elbow injury that has kept him on the injury list since Week 6.",
+          "text": "The Seattle Seahawks placed quarterback Drew Lock on injured reserve because of a lingering elbow injury that has kept him on the injury list since Week 6.",
           "entities": [
-            "Pittsburgh Steelers",
-            "Derrick Harmon"
+            "Seattle Seahawks",
+            "Drew Lock"
           ],
-          "occurredAt": "2026-12-01T17:59:07Z",
+          "occurredAt": "2026-12-01T23:51:53Z",
           "timePrecision": "exact",
-          "ageHours": 19.04,
-          "freshnessBasis": "Pittsburgh sent Derrick Harmon back to injured reserve with a foot injury.",
+          "ageHours": 13.66,
+          "freshnessBasis": "Seattle placed Drew Lock on injured reserve for a lingering elbow injury.",
           "status": "active",
           "sourceUrls": [
-            "https://www.espn.com/nfl/story/_/id/50654889/steelers-dt-derrick-harmon-headed-back-ir"
+            "https://www.espn.com/nfl/story/_/id/50657236/seahawks-put-qb-drew-lock-ir-due-lingering-elbow-injury"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-nfl",
-              "url": "https://www.espn.com/nfl/story/_/id/50654889/steelers-dt-derrick-harmon-headed-back-ir"
+              "url": "https://www.espn.com/nfl/story/_/id/50657236/seahawks-put-qb-drew-lock-ir-due-lingering-elbow-injury"
             }
           ],
-          "id": "a3-76426bf356bfacad",
-          "feedRank": 29,
-          "compactHeadline": "Steelers send Derrick Harmon back to injured reserve"
+          "id": "a3-92c338fea5590102",
+          "feedRank": 24,
+          "compactHeadline": "Seahawks place Drew Lock on IR with elbow injury"
+        },
+        {
+          "rank": 6,
+          "candidateIds": [
+            "cand-2461ca801fc4baff"
+          ],
+          "type": "RESULT",
+          "priority": 72,
+          "headline": "Carolina beat Tampa Bay 38-20 behind Chuba Hubbard's three-touchdown game.",
+          "text": "Carolina beat Tampa Bay 38-20 behind Chuba Hubbard's three-touchdown game.",
+          "entities": [
+            "Carolina Panthers",
+            "Tampa Bay Buccaneers",
+            "Chuba Hubbard"
+          ],
+          "occurredAt": "2026-12-02T06:59:33Z",
+          "timePrecision": "exact",
+          "ageHours": 6.53,
+          "freshnessBasis": "Carolina beat Tampa Bay 38-20 behind Chuba Hubbard's three-touchdown game.",
+          "status": "active",
+          "sourceUrls": [
+            "https://www.espn.com/espn/story/_/id/50660974/chuba-hubbard-steals-show-mnf-continues-phenomenal-run-carolina-panthers"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-nfl",
+              "url": "https://www.espn.com/espn/story/_/id/50660974/chuba-hubbard-steals-show-mnf-continues-phenomenal-run-carolina-panthers"
+            }
+          ],
+          "id": "a3-1147b36b52d845ca",
+          "feedRank": 31,
+          "compactHeadline": "Chuba Hubbard scores three TDs in Panthers win"
         }
       ]
     },
@@ -379,45 +419,13 @@
         {
           "rank": 1,
           "candidateIds": [
-            "cand-f6652404b267c56b"
-          ],
-          "type": "INJURY",
-          "priority": 74,
-          "headline": "Cleveland ruled James Harden out of Tuesday's game against Indiana because of an illness.",
-          "text": "Cleveland ruled James Harden out of Tuesday's game against Indiana because of an illness.",
-          "entities": [
-            "Cleveland Cavaliers",
-            "James Harden"
-          ],
-          "occurredAt": "2026-12-02T00:07:00Z",
-          "timePrecision": "exact",
-          "ageHours": 12.91,
-          "freshnessBasis": "Cleveland ruled James Harden out of Tuesday's game against Indiana with an illness.",
-          "status": "active",
-          "sourceUrls": [
-            "https://www.espn.com/nba/story/_/id/50657850/cavaliers-james-harden-vs-pacers-illness"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-nba",
-              "url": "https://www.espn.com/nba/story/_/id/50657850/cavaliers-james-harden-vs-pacers-illness"
-            }
-          ],
-          "id": "a3-a6286fc5fb404301",
-          "feedRank": 10,
-          "compactHeadline": "Cavaliers rule James Harden out with illness"
-        },
-        {
-          "rank": 2,
-          "candidateIds": [
             "cand-c49205cb1eec7c08",
             "cand-d5850eb6679cfdf2"
           ],
           "type": "RETURN",
-          "priority": 79,
-          "headline": "Tyrese Haliburton returned from a strained hamstring and played 15 first-half minutes as Pascal Siakam scored 38 in Indiana's 124-107 win.",
-          "text": "Tyrese Haliburton returned from a strained hamstring and played 15 first-half minutes as Pascal Siakam scored 38 in Indiana's 124-107 win.",
+          "priority": 80,
+          "headline": "Tyrese Haliburton returned from a strained hamstring and played the first half as Indiana beat Cleveland 124-107; Pascal Siakam scored 38 points.",
+          "text": "Tyrese Haliburton returned from a strained hamstring and played the first half as Indiana beat Cleveland 124-107; Pascal Siakam scored 38 points.",
           "entities": [
             "Indiana Pacers",
             "Cleveland Cavaliers",
@@ -426,8 +434,8 @@
           ],
           "occurredAt": "2026-12-02T04:17:47Z",
           "timePrecision": "exact",
-          "ageHours": 8.73,
-          "freshnessBasis": "Tyrese Haliburton returned from a hamstring strain in Indiana's 124-107 win over Cleveland Tuesday.",
+          "ageHours": 9.23,
+          "freshnessBasis": "Tyrese Haliburton returned from a hamstring strain in Indiana's 124-107 win over Cleveland.",
           "status": "active",
           "sourceUrls": [
             "http://www.espn.com/nba/recap?gameId=401910068",
@@ -445,76 +453,107 @@
               "url": "https://www.espn.com/nba/story/_/id/50659339/tyrese-haliburton-returns-pacers-win-vs-cavs"
             }
           ],
-          "id": "a3-9374991e72f09c00",
-          "feedRank": 14,
-          "compactHeadline": "Haliburton returns as Pacers rout Cavaliers, 124-107"
+          "id": "a3-dbcb4907188fa3ec",
+          "feedRank": 9,
+          "compactHeadline": "Tyrese Haliburton returns as Pacers rout Cavaliers"
+        },
+        {
+          "rank": 2,
+          "candidateIds": [
+            "cand-fd864455c854c4c5"
+          ],
+          "type": "STREAK",
+          "priority": 79,
+          "headline": "Philadelphia improved to 13-0 in clutch games after rallying from a double-digit deficit to beat Memphis, with LeBron James praising the late-game performance.",
+          "text": "Philadelphia improved to 13-0 in clutch games after rallying from a double-digit deficit to beat Memphis, with LeBron James praising the late-game performance.",
+          "entities": [
+            "Philadelphia 76ers",
+            "Memphis Grizzlies",
+            "LeBron James"
+          ],
+          "occurredAt": "2026-12-02T07:31:03Z",
+          "timePrecision": "exact",
+          "ageHours": 6.0,
+          "freshnessBasis": "Philadelphia moved to 13-0 in clutch games after its comeback win over Memphis.",
+          "status": "active",
+          "sourceUrls": [
+            "https://www.espn.com/nba/story/_/id/50660787/76ers-improve-13-0-clutch-latest-double-digit-comeback-vs-grizzlies"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-nba",
+              "url": "https://www.espn.com/nba/story/_/id/50660787/76ers-improve-13-0-clutch-latest-double-digit-comeback-vs-grizzlies"
+            }
+          ],
+          "id": "a3-cc630416ea8d2358",
+          "feedRank": 12,
+          "compactHeadline": "76ers improve to 13-0 in clutch games"
         },
         {
           "rank": 3,
           "candidateIds": [
-            "cand-f7317d394b40b327"
+            "cand-984014940dc4b0bd"
           ],
-          "type": "MILESTONE",
+          "type": "RESULT",
           "priority": 72,
-          "headline": "Darius Garland scored 28 points and hit two late 3-pointers as the Clippers won on the road for the first time this season.",
-          "text": "Darius Garland scored 28 points and hit two late 3-pointers as the Clippers won on the road for the first time this season.",
+          "headline": "Chicago beat New York 123-117 after a 17-point comeback for its fourth consecutive win.",
+          "text": "Chicago beat New York 123-117 after a 17-point comeback for its fourth consecutive win.",
           "entities": [
-            "LA Clippers",
-            "Phoenix Suns",
-            "Darius Garland"
+            "Chicago Bulls",
+            "New York Knicks"
           ],
-          "occurredAt": "2026-12-02T04:55:32Z",
+          "occurredAt": "2026-12-02T07:26:51Z",
           "timePrecision": "exact",
-          "ageHours": 8.1,
-          "freshnessBasis": "The Clippers earned their first road win of the season by beating Phoenix 104-94 Tuesday.",
+          "ageHours": 6.07,
+          "freshnessBasis": "Chicago beat New York 123-117 after a 17-point comeback for its fourth consecutive win.",
           "status": "active",
           "sourceUrls": [
-            "http://www.espn.com/nba/recap?gameId=401910073"
+            "https://www.espn.com/nba/story/_/id/50661102/bulls-continue-turnaround-double-digit-comeback-win-vs-knicks"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-nba",
-              "url": "http://www.espn.com/nba/recap?gameId=401910073"
+              "url": "https://www.espn.com/nba/story/_/id/50661102/bulls-continue-turnaround-double-digit-comeback-win-vs-knicks"
             }
           ],
-          "id": "a3-ac0fcc3925baa87a",
-          "feedRank": 16,
-          "compactHeadline": "Clippers earn first road win by beating Suns, 104-94"
+          "id": "a3-9a12607973241ab1",
+          "feedRank": 29,
+          "compactHeadline": "Bulls rally from 17 down for fourth straight win"
         },
         {
           "rank": 4,
           "candidateIds": [
-            "cand-6210ce3249d0acd6"
+            "cand-37b583aa10bdb632"
           ],
-          "type": "STREAK",
-          "priority": 74,
-          "headline": "Houston beat Toronto 119-114 despite Scottie Barnes' 39 points, extending the Rockets' winning streak to five games.",
-          "text": "Houston beat Toronto 119-114 despite Scottie Barnes' 39 points, extending the Rockets' winning streak to five games.",
+          "type": "RESULT",
+          "priority": 72,
+          "headline": "Ace Bailey scored a season-high 26 points and Utah rallied from 21 down to beat Golden State 114-110.",
+          "text": "Ace Bailey scored a season-high 26 points and Utah rallied from 21 down to beat Golden State 114-110.",
           "entities": [
-            "Houston Rockets",
-            "Toronto Raptors",
-            "Kevin Durant",
-            "Scottie Barnes"
+            "Utah Jazz",
+            "Golden State Warriors",
+            "Ace Bailey"
           ],
-          "occurredAt": "2026-12-02T04:16:34Z",
+          "occurredAt": "2026-12-02T07:04:36Z",
           "timePrecision": "exact",
-          "ageHours": 8.75,
-          "freshnessBasis": "Houston defeated Toronto 119-114 to extend its winning streak to five games Tuesday.",
+          "ageHours": 6.45,
+          "freshnessBasis": "Utah beat Golden State 114-110 after rallying from a 21-point deficit.",
           "status": "active",
           "sourceUrls": [
-            "http://www.espn.com/nba/recap?gameId=401910072"
+            "http://www.espn.com/nba/recap?gameId=401910075"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-nba",
-              "url": "http://www.espn.com/nba/recap?gameId=401910072"
+              "url": "http://www.espn.com/nba/recap?gameId=401910075"
             }
           ],
-          "id": "a3-e1a5f90d95e8fc82",
-          "feedRank": 27,
-          "compactHeadline": "Rockets survive Barnes, extend streak to five wins"
+          "id": "a3-54f75d19dbc32c05",
+          "feedRank": 30,
+          "compactHeadline": "Ace Bailey leads Jazz back from 21-point deficit"
         }
       ]
     },
@@ -525,77 +564,10 @@
         {
           "rank": 1,
           "candidateIds": [
-            "cand-38b37c2f22ed7eb3"
-          ],
-          "type": "RECORD",
-          "priority": 77,
-          "headline": "Wyatt Johnston scored three goals and Jake Oettinger made 14 saves as Dallas defeated Seattle 4-2.",
-          "text": "Wyatt Johnston scored three goals and Jake Oettinger made 14 saves as Dallas defeated Seattle 4-2.",
-          "entities": [
-            "Dallas Stars",
-            "Seattle Kraken",
-            "Wyatt Johnston",
-            "Jake Oettinger"
-          ],
-          "occurredAt": "2026-12-02T05:42:34Z",
-          "timePrecision": "exact",
-          "ageHours": 7.31,
-          "freshnessBasis": "Dallas beat Seattle 4-2 behind Wyatt Johnston's hat trick Tuesday night.",
-          "status": "active",
-          "sourceUrls": [
-            "http://www.espn.com/nhl/recap?gameId=401892837"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-nhl",
-              "url": "http://www.espn.com/nhl/recap?gameId=401892837"
-            }
-          ],
-          "id": "a3-9e4c74ee10426224",
-          "feedRank": 2,
-          "compactHeadline": "Wyatt Johnston's hat trick lifts Stars past Kraken, 4-2"
-        },
-        {
-          "rank": 2,
-          "candidateIds": [
-            "cand-dbc8b3ebba11318c"
-          ],
-          "type": "SIGNING",
-          "priority": 79,
-          "headline": "Seattle signed restricted free agent defenseman Simon Edvinsson to a two-year, $19 million offer sheet, giving Detroit the chance to match.",
-          "text": "Seattle signed restricted free agent defenseman Simon Edvinsson to a two-year, $19 million offer sheet, giving Detroit the chance to match.",
-          "entities": [
-            "Seattle Kraken",
-            "Detroit Red Wings",
-            "Simon Edvinsson"
-          ],
-          "occurredAt": "2026-12-01T21:48:34Z",
-          "timePrecision": "exact",
-          "ageHours": 15.21,
-          "freshnessBasis": "The Kraken submitted a two-year, $19 million offer sheet for Simon Edvinsson Tuesday.",
-          "status": "active",
-          "sourceUrls": [
-            "https://www.espn.com/nhl/story/_/id/50656194/kraken-sign-edvinsson-red-wings-match"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-nhl",
-              "url": "https://www.espn.com/nhl/story/_/id/50656194/kraken-sign-edvinsson-red-wings-match"
-            }
-          ],
-          "id": "a3-2e775338b4f96ba9",
-          "feedRank": 5,
-          "compactHeadline": "Kraken submit $19 million offer sheet for Edvinsson"
-        },
-        {
-          "rank": 3,
-          "candidateIds": [
             "cand-89fdd2987252898a"
           ],
           "type": "INJURY",
-          "priority": 78,
+          "priority": 80,
           "headline": "Boston forward Elias Lindholm underwent wrist surgery and will be reevaluated in four months to determine his return timeline.",
           "text": "Boston forward Elias Lindholm underwent wrist surgery and will be reevaluated in four months to determine his return timeline.",
           "entities": [
@@ -604,8 +576,8 @@
           ],
           "occurredAt": "2026-12-01T20:55:45Z",
           "timePrecision": "exact",
-          "ageHours": 16.09,
-          "freshnessBasis": "Elias Lindholm underwent wrist surgery Tuesday and will be reevaluated in four months.",
+          "ageHours": 16.59,
+          "freshnessBasis": "Elias Lindholm underwent wrist surgery and will be reevaluated in four months.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/nhl/story/_/id/50656535/bruins-elias-lindholm-wrist-surgery-reevaluated-4-months"
@@ -617,19 +589,53 @@
               "url": "https://www.espn.com/nhl/story/_/id/50656535/bruins-elias-lindholm-wrist-surgery-reevaluated-4-months"
             }
           ],
-          "id": "a3-312f8183eb809309",
-          "feedRank": 6,
-          "compactHeadline": "Bruins' Elias Lindholm has wrist surgery"
+          "id": "a3-a89badcc81af6d1f",
+          "feedRank": 2,
+          "compactHeadline": "Elias Lindholm has wrist surgery, faces four-month reevaluation"
         },
         {
-          "rank": 4,
+          "rank": 2,
+          "candidateIds": [
+            "cand-31383cdf8f34083a"
+          ],
+          "type": "RESULT",
+          "priority": 82,
+          "headline": "Connor McDavid scored in regulation and added the shootout winner as Edmonton rallied past Buffalo 3-2.",
+          "text": "Connor McDavid scored in regulation and added the shootout winner as Edmonton rallied past Buffalo 3-2.",
+          "entities": [
+            "Edmonton Oilers",
+            "Buffalo Sabres",
+            "Connor McDavid",
+            "Leon Draisaitl"
+          ],
+          "occurredAt": "2026-12-02T04:29:34Z",
+          "timePrecision": "exact",
+          "ageHours": 9.03,
+          "freshnessBasis": "Edmonton beat Buffalo 3-2 after coming from behind, with Connor McDavid scoring the shootout winner.",
+          "status": "active",
+          "sourceUrls": [
+            "http://www.espn.com/nhl/recap?gameId=401892836"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-nhl",
+              "url": "http://www.espn.com/nhl/recap?gameId=401892836"
+            }
+          ],
+          "id": "a3-d2950fde4dac665c",
+          "feedRank": 5,
+          "compactHeadline": "McDavid's shootout winner caps Oilers comeback"
+        },
+        {
+          "rank": 3,
           "candidateIds": [
             "cand-2f9bbde7b24b14d1"
           ],
           "type": "MILESTONE",
-          "priority": 78,
-          "headline": "The Boston Bruins retired Patrice Bergeron's No. 37 during a pregame ceremony attended by franchise legends Bobby Orr and Ray Bourque.",
-          "text": "The Boston Bruins retired Patrice Bergeron's No. 37 during a pregame ceremony attended by franchise legends Bobby Orr and Ray Bourque.",
+          "priority": 75,
+          "headline": "Boston raised Patrice Bergeron's No. 37 to the TD Garden rafters in a pregame ceremony attended by Bruins legends Bobby Orr and Ray Bourque.",
+          "text": "Boston raised Patrice Bergeron's No. 37 to the TD Garden rafters in a pregame ceremony attended by Bruins legends Bobby Orr and Ray Bourque.",
           "entities": [
             "Boston Bruins",
             "Patrice Bergeron",
@@ -638,8 +644,8 @@
           ],
           "occurredAt": "2026-12-02T04:11:18Z",
           "timePrecision": "exact",
-          "ageHours": 8.83,
-          "freshnessBasis": "Boston raised Patrice Bergeron's No. 37 to the TD Garden rafters Tuesday.",
+          "ageHours": 9.33,
+          "freshnessBasis": "Boston retired Patrice Bergeron's No. 37 in a ceremony Tuesday night.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/nhl/story/_/id/50659864/patrice-bergeron-no-37-lifted-rafters-bruins-greats-join-pregame-tribute"
@@ -656,23 +662,93 @@
           "compactHeadline": "Bruins raise Patrice Bergeron's No. 37 to rafters"
         },
         {
+          "rank": 4,
+          "candidateIds": [
+            "cand-dbc8b3ebba11318c"
+          ],
+          "type": "CONTRACT",
+          "priority": 81,
+          "headline": "Seattle signed Red Wings restricted free agent Simon Edvinsson to a two-year, $19 million offer sheet, which Detroit can match.",
+          "text": "Seattle signed Red Wings restricted free agent Simon Edvinsson to a two-year, $19 million offer sheet, which Detroit can match.",
+          "entities": [
+            "Seattle Kraken",
+            "Detroit Red Wings",
+            "Simon Edvinsson"
+          ],
+          "occurredAt": "2026-12-01T21:48:34Z",
+          "timePrecision": "exact",
+          "ageHours": 15.71,
+          "freshnessBasis": "Seattle submitted a two-year, $19 million offer sheet for Simon Edvinsson.",
+          "status": "active",
+          "sourceUrls": [
+            "https://www.espn.com/nhl/story/_/id/50656194/kraken-sign-edvinsson-red-wings-match"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-nhl",
+              "url": "https://www.espn.com/nhl/story/_/id/50656194/kraken-sign-edvinsson-red-wings-match"
+            }
+          ],
+          "id": "a3-4d3a02df1c854ffc",
+          "feedRank": 8,
+          "compactHeadline": "Kraken submit $19M offer sheet for Simon Edvinsson"
+        },
+        {
           "rank": 5,
+          "candidateIds": [
+            "cand-21c2df7c8c71240e"
+          ],
+          "type": "STREAK",
+          "priority": 78,
+          "headline": "Cale Makar scored twice and Gabriel Landeskog had a goal and two assists as Colorado beat Boston 6-3 for a season-best fifth consecutive win.",
+          "text": "Cale Makar scored twice and Gabriel Landeskog had a goal and two assists as Colorado beat Boston 6-3 for a season-best fifth consecutive win.",
+          "entities": [
+            "Colorado Avalanche",
+            "Boston Bruins",
+            "Cale Makar",
+            "Gabriel Landeskog"
+          ],
+          "occurredAt": "2026-12-02T04:02:34Z",
+          "timePrecision": "exact",
+          "ageHours": 9.48,
+          "freshnessBasis": "Colorado defeated Boston 6-3 to extend its season-best winning streak to five games.",
+          "status": "active",
+          "sourceUrls": [
+            "http://www.espn.com/nhl/recap?gameId=401892835"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-nhl",
+              "url": "http://www.espn.com/nhl/recap?gameId=401892835"
+            }
+          ],
+          "id": "a3-e7275c3720a97c2a",
+          "feedRank": 14,
+          "compactHeadline": "Avalanche roll past Bruins 6-3 for fifth straight win"
+        },
+        {
+          "rank": 6,
           "candidateIds": [
             "cand-1a3b57057335c4fb"
           ],
           "type": "STREAK",
-          "priority": 78,
-          "headline": "New Jersey beat San Jose 5-2 for its fifth straight win, with Connor Hellebuyck making 20 saves and three Devils scoring in the first period.",
-          "text": "New Jersey beat San Jose 5-2 for its fifth straight win, with Connor Hellebuyck making 20 saves and three Devils scoring in the first period.",
+          "priority": 77,
+          "headline": "New Jersey beat San Jose 5-2 for its fifth straight win, with Cody Glass, Connor Brown and Timo Meier scoring in the first period and Connor Hellebuyck making 20 saves.",
+          "text": "New Jersey beat San Jose 5-2 for its fifth straight win, with Cody Glass, Connor Brown and Timo Meier scoring in the first period and Connor Hellebuyck making 20 saves.",
           "entities": [
             "New Jersey Devils",
             "San Jose Sharks",
-            "Connor Hellebuyck"
+            "Connor Hellebuyck",
+            "Cody Glass",
+            "Connor Brown",
+            "Timo Meier"
           ],
           "occurredAt": "2026-12-02T03:19:34Z",
           "timePrecision": "exact",
-          "ageHours": 9.7,
-          "freshnessBasis": "New Jersey beat San Jose 5-2 for its fifth consecutive victory.",
+          "ageHours": 10.2,
+          "freshnessBasis": "New Jersey defeated San Jose 5-2 to extend its winning streak to five games.",
           "status": "active",
           "sourceUrls": [
             "http://www.espn.com/nhl/recap?gameId=401892832"
@@ -685,42 +761,8 @@
             }
           ],
           "id": "a3-a60a948456ee23c1",
-          "feedRank": 17,
+          "feedRank": 19,
           "compactHeadline": "Devils win fifth straight behind Hellebuyck's 20 saves"
-        },
-        {
-          "rank": 6,
-          "candidateIds": [
-            "cand-21c2df7c8c71240e"
-          ],
-          "type": "STREAK",
-          "priority": 74,
-          "headline": "Cale Makar scored twice and Gabriel Landeskog added a goal and two assists in Colorado's 6-3 win over Boston.",
-          "text": "Cale Makar scored twice and Gabriel Landeskog added a goal and two assists in Colorado's 6-3 win over Boston.",
-          "entities": [
-            "Colorado Avalanche",
-            "Boston Bruins",
-            "Cale Makar",
-            "Gabriel Landeskog"
-          ],
-          "occurredAt": "2026-12-02T04:02:34Z",
-          "timePrecision": "exact",
-          "ageHours": 8.98,
-          "freshnessBasis": "Colorado beat Boston 6-3 to extend its season-best winning streak to five games Tuesday.",
-          "status": "active",
-          "sourceUrls": [
-            "http://www.espn.com/nhl/recap?gameId=401892835"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-nhl",
-              "url": "http://www.espn.com/nhl/recap?gameId=401892835"
-            }
-          ],
-          "id": "a3-fcb7f7be754d2871",
-          "feedRank": 28,
-          "compactHeadline": "Avalanche roll past Bruins to extend streak to five"
         }
       ]
     },
@@ -734,7 +776,7 @@
             "cand-627dbaa4e5aa99dc"
           ],
           "type": "COACHING",
-          "priority": 73,
+          "priority": 75,
           "headline": "Manchester United confirmed that Jason Wilcox has left his role as the club's director of football.",
           "text": "Manchester United confirmed that Jason Wilcox has left his role as the club's director of football.",
           "entities": [
@@ -743,8 +785,8 @@
           ],
           "occurredAt": "2026-12-01T16:45:37Z",
           "timePrecision": "exact",
-          "ageHours": 20.26,
-          "freshnessBasis": "Manchester United confirmed Jason Wilcox's departure as director of football Tuesday.",
+          "ageHours": 20.76,
+          "freshnessBasis": "Manchester United confirmed Jason Wilcox's departure as director of football.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/soccer/story/_/id/50653029/jason-wilcox-man-united-director-football"
@@ -756,9 +798,9 @@
               "url": "https://www.espn.com/soccer/story/_/id/50653029/jason-wilcox-man-united-director-football"
             }
           ],
-          "id": "a3-f53f71297c8c95fc",
-          "feedRank": 30,
-          "compactHeadline": "Jason Wilcox leaves Manchester United role"
+          "id": "a3-89a865c866b8f06d",
+          "feedRank": 28,
+          "compactHeadline": "Jason Wilcox leaves Manchester United football role"
         }
       ]
     },
@@ -772,9 +814,9 @@
             "cand-e54ab1d18cfad606"
           ],
           "type": "AWARD",
-          "priority": 73,
-          "headline": "Inter Miami captain Lionel Messi was named to the MLS Best XI for the third consecutive year.",
-          "text": "Inter Miami captain Lionel Messi was named to the MLS Best XI for the third consecutive year.",
+          "priority": 74,
+          "headline": "Inter Miami captain Lionel Messi was named to the 2026 MLS Best XI for the third consecutive year.",
+          "text": "Inter Miami captain Lionel Messi was named to the 2026 MLS Best XI for the third consecutive year.",
           "entities": [
             "Inter Miami",
             "Lionel Messi",
@@ -782,8 +824,8 @@
           ],
           "occurredAt": "2026-12-02T12:13:04Z",
           "timePrecision": "exact",
-          "ageHours": 0.8,
-          "freshnessBasis": "Lionel Messi was named to the 2026 MLS Best XI for the third consecutive year.",
+          "ageHours": 1.3,
+          "freshnessBasis": "Lionel Messi was named to the 2026 MLS Best XI for a third consecutive year.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/soccer/story/_/id/50662265/lionel-messi-mls-best-xi-2026"
@@ -796,7 +838,7 @@
             }
           ],
           "id": "a3-e640bb4862d1e00e",
-          "feedRank": 24,
+          "feedRank": 18,
           "compactHeadline": "Messi named to MLS Best XI for third straight year"
         }
       ]
@@ -811,18 +853,18 @@
             "cand-df76e4cdde9f96fa"
           ],
           "type": "RANKING",
-          "priority": 83,
-          "headline": "Alabama dropped out of the College Football Playoff's top 12 after losing to Auburn, while Indiana moved back into the field at No. 11.",
-          "text": "Alabama dropped out of the College Football Playoff's top 12 after losing to Auburn, while Indiana moved back into the field at No. 11.",
+          "priority": 84,
+          "headline": "Alabama dropped out of the CFP's top 12 after losing to Auburn, while Indiana moved back into the field at No. 11.",
+          "text": "Alabama dropped out of the CFP's top 12 after losing to Auburn, while Indiana moved back into the field at No. 11.",
           "entities": [
             "Alabama Crimson Tide",
             "Indiana Hoosiers",
             "College Football Playoff"
           ],
-          "occurredAt": "2026-12-02T02:07:04Z",
+          "occurredAt": "2026-12-02T13:09:27Z",
           "timePrecision": "exact",
-          "ageHours": 10.9,
-          "freshnessBasis": "The CFP rankings moved Alabama out of the top 12 and Indiana back into the field at No. 11 Tuesday.",
+          "ageHours": 0.36,
+          "freshnessBasis": "The latest CFP rankings removed Alabama from the top 12 and placed Indiana at No. 11.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/college-football/story/_/id/50657985/alabama-12-team-cfp-field-indiana-no-11-latest-rankings"
@@ -834,9 +876,9 @@
               "url": "https://www.espn.com/college-football/story/_/id/50657985/alabama-12-team-cfp-field-indiana-no-11-latest-rankings"
             }
           ],
-          "id": "a3-2b3fed18d2e41381",
+          "id": "a3-f061e3bf76a7827f",
           "feedRank": 1,
-          "compactHeadline": "Alabama falls out of CFP field; Indiana returns at No. 11"
+          "compactHeadline": "Alabama falls out of CFP field as Indiana returns"
         },
         {
           "rank": 2,
@@ -844,17 +886,17 @@
             "cand-811dd74507ac27d9"
           ],
           "type": "COACHING",
-          "priority": 85,
-          "headline": "Colorado State fired football coach Jim Mora for cause over concerns about his treatment of staff and interference with players' medical care.",
-          "text": "Colorado State fired football coach Jim Mora for cause over concerns about his treatment of staff and interference with players' medical care.",
+          "priority": 82,
+          "headline": "Colorado State fired coach Jim Mora for cause over allegations involving his treatment of staff and interference with players' medical care, which Mora denies.",
+          "text": "Colorado State fired coach Jim Mora for cause over allegations involving his treatment of staff and interference with players' medical care, which Mora denies.",
           "entities": [
             "Colorado State Rams",
             "Jim Mora"
           ],
           "occurredAt": "2026-12-02T03:30:54Z",
           "timePrecision": "exact",
-          "ageHours": 9.51,
-          "freshnessBasis": "Colorado State fired Jim Mora for cause Tuesday over alleged staff-treatment and medical-care concerns.",
+          "ageHours": 10.01,
+          "freshnessBasis": "Colorado State fired Jim Mora for cause Tuesday over allegations he denies.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/college-football/story/_/id/50657883/colorado-state-notifies-jim-mora-fired-cause"
@@ -867,116 +909,18 @@
             }
           ],
           "id": "a3-3ef8dd21f1c7d365",
-          "feedRank": 3,
+          "feedRank": 6,
           "compactHeadline": "Colorado State fires Jim Mora for cause"
         },
         {
           "rank": 3,
           "candidateIds": [
-            "cand-f2137f08082223e3"
+            "cand-515bab0f4b943eb5"
           ],
           "type": "SIGNING",
           "priority": 74,
-          "headline": "Louisville quarterback Lincoln Kienholz re-signed with the Cardinals for the 2027 season, his agents told ESPN.",
-          "text": "Louisville quarterback Lincoln Kienholz re-signed with the Cardinals for the 2027 season, his agents told ESPN.",
-          "entities": [
-            "Louisville Cardinals",
-            "Lincoln Kienholz"
-          ],
-          "occurredAt": "2026-12-02T02:29:34Z",
-          "timePrecision": "exact",
-          "ageHours": 10.53,
-          "freshnessBasis": "Lincoln Kienholz re-signed with Louisville for the 2027 season.",
-          "status": "active",
-          "sourceUrls": [
-            "https://www.espn.com/college-football/story/_/id/50659031/qb-lincoln-kienholz-re-signs-louisville-2027"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-ncaaf",
-              "url": "https://www.espn.com/college-football/story/_/id/50659031/qb-lincoln-kienholz-re-signs-louisville-2027"
-            }
-          ],
-          "id": "a3-26c4e13a1257b713",
-          "feedRank": 11,
-          "compactHeadline": "Louisville QB Lincoln Kienholz re-signs for 2027"
-        },
-        {
-          "rank": 4,
-          "candidateIds": [
-            "cand-975303e42c39d881"
-          ],
-          "type": "COACHING",
-          "priority": 80,
-          "headline": "California named GM Ron Rivera its football coach for 2027 while announcing that a broader coaching search will continue over the next year.",
-          "text": "California named GM Ron Rivera its football coach for 2027 while announcing that a broader coaching search will continue over the next year.",
-          "entities": [
-            "California Golden Bears",
-            "Ron Rivera"
-          ],
-          "occurredAt": "2026-12-01T20:54:34Z",
-          "timePrecision": "exact",
-          "ageHours": 16.11,
-          "freshnessBasis": "California named Ron Rivera its 2027 football coach while beginning a broader search.",
-          "status": "active",
-          "sourceUrls": [
-            "https://www.espn.com/college-football/story/_/id/50656497/cal-moves-gm-ron-rivera-head-coach-27-starts-search"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-ncaaf",
-              "url": "https://www.espn.com/college-football/story/_/id/50656497/cal-moves-gm-ron-rivera-head-coach-27-starts-search"
-            }
-          ],
-          "id": "a3-9e8cbd7ea4cfd56b",
-          "feedRank": 13,
-          "compactHeadline": "Cal moves Ron Rivera into head-coaching role for 2027"
-        },
-        {
-          "rank": 5,
-          "candidateIds": [
-            "cand-c5827cf712c7afc6"
-          ],
-          "type": "COACHING",
-          "priority": 78,
-          "headline": "TCU hired New Mexico coach Jason Eck to replace Sonny Dykes as the Horned Frogs' football coach.",
-          "text": "TCU hired New Mexico coach Jason Eck to replace Sonny Dykes as the Horned Frogs' football coach.",
-          "entities": [
-            "TCU Horned Frogs",
-            "New Mexico Lobos",
-            "Jason Eck",
-            "Sonny Dykes"
-          ],
-          "occurredAt": "2026-12-02T01:36:26Z",
-          "timePrecision": "exact",
-          "ageHours": 11.41,
-          "freshnessBasis": "TCU hired Jason Eck as its new football coach Tuesday, replacing Sonny Dykes.",
-          "status": "active",
-          "sourceUrls": [
-            "https://www.espn.com/college-football/story/_/id/50657243/sources-jason-eck-leaving-new-mexico-tcu-job"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-ncaaf",
-              "url": "https://www.espn.com/college-football/story/_/id/50657243/sources-jason-eck-leaving-new-mexico-tcu-job"
-            }
-          ],
-          "id": "a3-235d328223e753e5",
-          "feedRank": 18,
-          "compactHeadline": "TCU hires New Mexico's Jason Eck as coach"
-        },
-        {
-          "rank": 6,
-          "candidateIds": [
-            "cand-515bab0f4b943eb5"
-          ],
-          "type": "ROSTER",
-          "priority": 77,
-          "headline": "Notre Dame landed ESPN's No. 1 outside linebacker in the 2027 class by flipping four-star recruit Kaden Henderson from Texas A&M.",
-          "text": "Notre Dame landed ESPN's No. 1 outside linebacker in the 2027 class by flipping four-star recruit Kaden Henderson from Texas A&M.",
+          "headline": "Notre Dame flipped four-star outside linebacker Kaden Henderson, ESPN's No. 1 player at the position in the 2027 cycle, from Texas A&M.",
+          "text": "Notre Dame flipped four-star outside linebacker Kaden Henderson, ESPN's No. 1 player at the position in the 2027 cycle, from Texas A&M.",
           "entities": [
             "Notre Dame Fighting Irish",
             "Texas A&M Aggies",
@@ -984,8 +928,8 @@
           ],
           "occurredAt": "2026-12-02T03:04:31Z",
           "timePrecision": "exact",
-          "ageHours": 9.95,
-          "freshnessBasis": "Kaden Henderson flipped his 2027 commitment from Texas A&M to Notre Dame.",
+          "ageHours": 10.45,
+          "freshnessBasis": "Notre Dame flipped Kaden Henderson's commitment from Texas A&M.",
           "status": "active",
           "sourceUrls": [
             "https://www.espn.com/college-football/story/_/id/50659150/notre-dame-flips-no-1-olb-kaden-henderson-texas-am"
@@ -997,55 +941,149 @@
               "url": "https://www.espn.com/college-football/story/_/id/50659150/notre-dame-flips-no-1-olb-kaden-henderson-texas-am"
             }
           ],
-          "id": "a3-1455ef422e21c74f",
-          "feedRank": 21,
-          "compactHeadline": "Notre Dame flips No. 1 OLB Kaden Henderson"
+          "id": "a3-63e71e35f10637ea",
+          "feedRank": 10,
+          "compactHeadline": "Notre Dame flips No. 1 outside linebacker Kaden Henderson"
         },
         {
-          "rank": 7,
+          "rank": 4,
           "candidateIds": [
-            "cand-6b63cb8d060c18c6"
+            "cand-c5827cf712c7afc6"
           ],
-          "type": "ADVANCEMENT",
-          "priority": 72,
-          "headline": "Quarterback Brendan Sorsby accepted a Senior Bowl invitation after the NCAA ruled him permanently ineligible for placing more than 9,000 sports wagers.",
-          "text": "Quarterback Brendan Sorsby accepted a Senior Bowl invitation after the NCAA ruled him permanently ineligible for placing more than 9,000 sports wagers.",
+          "type": "COACHING",
+          "priority": 79,
+          "headline": "TCU hired New Mexico coach Jason Eck to replace Sonny Dykes as the Horned Frogs' football coach.",
+          "text": "TCU hired New Mexico coach Jason Eck to replace Sonny Dykes as the Horned Frogs' football coach.",
           "entities": [
-            "Brendan Sorsby",
-            "Senior Bowl",
-            "NCAA"
+            "TCU Horned Frogs",
+            "New Mexico Lobos",
+            "Jason Eck",
+            "Sonny Dykes"
           ],
-          "occurredAt": "2026-12-01T17:45:31Z",
+          "occurredAt": "2026-12-02T01:36:26Z",
           "timePrecision": "exact",
-          "ageHours": 19.26,
-          "freshnessBasis": "Brendan Sorsby accepted a Senior Bowl invitation after receiving a permanent NCAA ineligibility ruling.",
+          "ageHours": 11.91,
+          "freshnessBasis": "TCU hired Jason Eck to replace fired coach Sonny Dykes.",
           "status": "active",
           "sourceUrls": [
-            "https://www.espn.com/college-football/story/_/id/50655136/quarterback-brendan-sorsby-accepts-invitation-senior-bowl",
-            "https://www.espn.com/college-football/story/_/id/50655136/quarterback-brendan-sorsby-accepts-invitation-senior-bowl"
+            "https://www.espn.com/college-football/story/_/id/50657243/sources-jason-eck-leaving-new-mexico-tcu-job"
           ],
           "sources": [
             {
               "provider": "ESPN",
-              "sourceId": "espn-nfl",
-              "url": "https://www.espn.com/college-football/story/_/id/50655136/quarterback-brendan-sorsby-accepts-invitation-senior-bowl"
-            },
+              "sourceId": "espn-ncaaf",
+              "url": "https://www.espn.com/college-football/story/_/id/50657243/sources-jason-eck-leaving-new-mexico-tcu-job"
+            }
+          ],
+          "id": "a3-906b717952b7650b",
+          "feedRank": 13,
+          "compactHeadline": "TCU hires New Mexico's Jason Eck as head coach"
+        },
+        {
+          "rank": 5,
+          "candidateIds": [
+            "cand-9f5023104809ab14"
+          ],
+          "type": "COACHING",
+          "priority": 76,
+          "headline": "Cal named general manager Ron Rivera its new football coach for 2027, replacing Tosh Lupoi.",
+          "text": "Cal named general manager Ron Rivera its new football coach for 2027, replacing Tosh Lupoi.",
+          "entities": [
+            "California Golden Bears",
+            "Ron Rivera",
+            "Tosh Lupoi"
+          ],
+          "occurredAt": "2026-12-01T20:35:01Z",
+          "timePrecision": "exact",
+          "ageHours": 16.94,
+          "freshnessBasis": "Cal named Ron Rivera its new head coach for the 2027 season.",
+          "status": "active",
+          "sourceUrls": [
+            "https://www.espn.com/college-football/story/_/id/50654132/cal-expected-name-gm-ron-rivera-new-head-coach"
+          ],
+          "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-ncaaf",
-              "url": "https://www.espn.com/college-football/story/_/id/50655136/quarterback-brendan-sorsby-accepts-invitation-senior-bowl"
+              "url": "https://www.espn.com/college-football/story/_/id/50654132/cal-expected-name-gm-ron-rivera-new-head-coach"
             }
           ],
-          "id": "a3-78e45fcc46d5d13a",
-          "feedRank": 22,
-          "compactHeadline": "Brendan Sorsby accepts Senior Bowl invitation"
+          "id": "a3-af119419149999f6",
+          "feedRank": 23,
+          "compactHeadline": "Cal promotes Ron Rivera to head coach for 2027"
+        },
+        {
+          "rank": 6,
+          "candidateIds": [
+            "cand-cf137de0568aa50a"
+          ],
+          "type": "SIGNING",
+          "priority": 68,
+          "headline": "Paisios Polamalu flipped his commitment from Stanford to USC, choosing his father Troy Polamalu's alma mater.",
+          "text": "Paisios Polamalu flipped his commitment from Stanford to USC, choosing his father Troy Polamalu's alma mater.",
+          "entities": [
+            "USC Trojans",
+            "Stanford Cardinal",
+            "Paisios Polamalu",
+            "Troy Polamalu"
+          ],
+          "occurredAt": "2026-12-02T06:16:50Z",
+          "timePrecision": "exact",
+          "ageHours": 7.24,
+          "freshnessBasis": "Paisios Polamalu changed his commitment from Stanford to USC.",
+          "status": "active",
+          "sourceUrls": [
+            "https://www.espn.com/college-football/story/_/id/50660860/paisios-polamalu-son-troy-flips-stanford-usc"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-ncaaf",
+              "url": "https://www.espn.com/college-football/story/_/id/50660860/paisios-polamalu-son-troy-flips-stanford-usc"
+            }
+          ],
+          "id": "a3-d46f6a7ae6967da3",
+          "feedRank": 25,
+          "compactHeadline": "Troy Polamalu's son flips commitment from Stanford to USC"
+        },
+        {
+          "rank": 7,
+          "candidateIds": [
+            "cand-975303e42c39d881"
+          ],
+          "type": "COACHING",
+          "priority": 75,
+          "headline": "California moved GM Ron Rivera into the head-coaching role for the 2027 season while beginning a broader search process for the program.",
+          "text": "California moved GM Ron Rivera into the head-coaching role for the 2027 season while beginning a broader search process for the program.",
+          "entities": [
+            "California Golden Bears",
+            "Ron Rivera"
+          ],
+          "occurredAt": "2026-12-01T20:54:34Z",
+          "timePrecision": "exact",
+          "ageHours": 16.61,
+          "freshnessBasis": "California named Ron Rivera its football coach for the 2027 season.",
+          "status": "active",
+          "sourceUrls": [
+            "https://www.espn.com/college-football/story/_/id/50656497/cal-moves-gm-ron-rivera-head-coach-27-starts-search"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-ncaaf",
+              "url": "https://www.espn.com/college-football/story/_/id/50656497/cal-moves-gm-ron-rivera-head-coach-27-starts-search"
+            }
+          ],
+          "id": "a3-392847cf79471cb8",
+          "feedRank": 26,
+          "compactHeadline": "Cal names Ron Rivera its head coach for 2027"
         }
       ]
     }
   ],
   "specialEvents": [
     {
-      "name": "MMA",
+      "name": "Mirko Cro Cop comeback fight",
       "sport": "MMA",
       "items": [
         {
@@ -1054,18 +1092,18 @@
             "cand-3c8fcf3d9a86f89c"
           ],
           "type": "RETURN",
-          "priority": 74,
-          "headline": "MMA legend Mirko Cro Cop Filipovic is set to return for a Feb. 6 fight in Munich after retiring following a 2019 stroke.",
-          "text": "MMA legend Mirko Cro Cop Filipovic is set to return for a Feb. 6 fight in Munich after retiring following a 2019 stroke.",
+          "priority": 76,
+          "headline": "MMA legend Mirko “Cro Cop” Filipovic is set to return for a February fight in Munich after retiring following a 2019 stroke.",
+          "text": "MMA legend Mirko “Cro Cop” Filipovic is set to return for a February fight in Munich after retiring following a 2019 stroke.",
           "entities": [
             "Mirko Filipovic",
-            "MMA"
+            "Hatef Moeil"
           ],
           "occurredAt": "2026-12-01T16:08:44Z",
           "timePrecision": "exact",
-          "ageHours": 20.88,
-          "freshnessBasis": "Mirko Filipovic booked a Feb. 6 comeback fight in Munich after retiring in 2019.",
-          "status": "next",
+          "ageHours": 21.38,
+          "freshnessBasis": "Mirko Filipovic booked a February comeback fight in Munich after retiring in 2019.",
+          "status": "active",
           "sourceUrls": [
             "https://www.espn.com/mma/story/_/id/50654134/mma-legend-mirko-cro-cop-filipovic-unretiring-52"
           ],
@@ -1076,47 +1114,9 @@
               "url": "https://www.espn.com/mma/story/_/id/50654134/mma-legend-mirko-cro-cop-filipovic-unretiring-52"
             }
           ],
-          "id": "a3-special-7c04cdf03f463b68",
+          "id": "a3-special-45817532d5882ff2",
           "feedRank": 32,
-          "compactHeadline": "Mirko Cro Cop books comeback fight at age 52"
-        }
-      ]
-    },
-    {
-      "name": "Hero World Challenge",
-      "sport": "Golf",
-      "items": [
-        {
-          "rank": 1,
-          "candidateIds": [
-            "cand-2deb342d70a82b22"
-          ],
-          "type": "EVENT_UPDATE",
-          "priority": 72,
-          "headline": "Tiger Woods said he is ready to return at this week's Hero World Challenge and is on the good side of his recovery.",
-          "text": "Tiger Woods said he is ready to return at this week's Hero World Challenge and is on the good side of his recovery.",
-          "entities": [
-            "Tiger Woods",
-            "Hero World Challenge"
-          ],
-          "occurredAt": "2026-12-01T23:33:56Z",
-          "timePrecision": "exact",
-          "ageHours": 13.46,
-          "freshnessBasis": "Tiger Woods said he is ready for the Hero World Challenge during his first news conference since his March DUI arrest.",
-          "status": "next",
-          "sourceUrls": [
-            "https://www.espn.com/golf/story/_/id/50654462/tiger-woods-good-side-recovery-ready-return"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-pga",
-              "url": "https://www.espn.com/golf/story/_/id/50654462/tiger-woods-good-side-recovery-ready-return"
-            }
-          ],
-          "id": "a3-special-bf2fe31782dcf030",
-          "feedRank": 31,
-          "compactHeadline": "Tiger Woods says he is ready for Hero World Challenge"
+          "compactHeadline": "Mirko Cro Cop books February comeback fight at age 52"
         }
       ]
     }
