@@ -1,11 +1,11 @@
 {
   "schemaVersion": 11,
   "pipelineVersion": "A4.15-resilient-editor-fallback",
-  "generatedAt": "2026-12-03T16:01:42Z",
+  "generatedAt": "2026-12-03T16:31:48Z",
   "freshnessHours": 24.0,
   "discoveryMode": "Highlightly + decisive parsing + result-story promotion + final relevance gate + game-event fusion + validated special events + hardened FBS identity + bounded ESPN football summary fallback + ESPN JSON news + ESPN FBS scoreboard context + official league pages; no OpenAI web search; A4 global 30-35 headline budget + conditional editor refill + compact-headline diversity selection",
   "model": "deterministic-source-fallback",
-  "sourceCandidateHash": "0fa07ba590785bd22cde42ff5dab0035a2ceb2b4a3a9be9114c4a0d2dbb21428",
+  "sourceCandidateHash": "535fc5a1f65f3319da5377b96e3dd00d29a945d4b99eb1ee40bb16508bcdd25f",
   "leagues": [
     {
       "league": "MLB",
@@ -23,7 +23,7 @@
           "entities": [],
           "occurredAt": "2026-12-03T12:35:35Z",
           "timePrecision": "exact",
-          "ageHours": 3.44,
+          "ageHours": 3.94,
           "freshnessBasis": "MLB commissioner Rob Manfred and the players union traded barbs over the implementation of a salary cap shortly before the current CBA expired at midnight.",
           "status": "active",
           "sourceUrls": [
@@ -43,6 +43,35 @@
         {
           "rank": 2,
           "candidateIds": [
+            "cand-2d058f818046c805"
+          ],
+          "type": "LEAGUE_NEWS",
+          "priority": 64,
+          "headline": "We tackle the toughest questions and burning issues as the owners and players negotiate on a new CBA.",
+          "text": "We tackle the toughest questions and burning issues as the owners and players negotiate on a new CBA.",
+          "entities": [],
+          "occurredAt": "2026-12-03T16:29:18Z",
+          "timePrecision": "exact",
+          "ageHours": 0.04,
+          "freshnessBasis": "We tackle the toughest questions and burning issues as the owners and players negotiate on a new CBA.",
+          "status": "active",
+          "sourceUrls": [
+            "https://www.espn.com/mlb/story/_/id/49425027/mlb-labor-cba-owners-players-union-salary-cap-draft-proposals-mlbpa-negotiations-latest-updates"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-mlb",
+              "url": "https://www.espn.com/mlb/story/_/id/49425027/mlb-labor-cba-owners-players-union-salary-cap-draft-proposals-mlbpa-negotiations-latest-updates"
+            }
+          ],
+          "id": "a415-d8a155d009be22f9",
+          "feedRank": 2,
+          "compactHeadline": "MLB labor battle: Latest updates, full coverage on CBA, salary cap, more"
+        },
+        {
+          "rank": 3,
+          "candidateIds": [
             "cand-1368547de7cede14"
           ],
           "type": "NEWS",
@@ -52,7 +81,7 @@
           "entities": [],
           "occurredAt": "2026-12-03T12:32:19Z",
           "timePrecision": "exact",
-          "ageHours": 3.49,
+          "ageHours": 3.99,
           "freshnessBasis": "Didn't sign by Dec. 1? Here's what could be in store whenever baseball returns.",
           "status": "active",
           "sourceUrls": [
@@ -66,37 +95,8 @@
             }
           ],
           "id": "a415-dff5ccdf293f7ea5",
-          "feedRank": 2,
-          "compactHeadline": "What the MLB lockout means for the free agents left on the market"
-        },
-        {
-          "rank": 3,
-          "candidateIds": [
-            "cand-db3ded0498838b90"
-          ],
-          "type": "CONTRACT",
-          "priority": 76,
-          "headline": "The hot stove is on fire! Here who is still available as the signings come off the board.",
-          "text": "The hot stove is on fire! Here who is still available as the signings come off the board.",
-          "entities": [],
-          "occurredAt": "2026-12-02T16:15:41Z",
-          "timePrecision": "exact",
-          "ageHours": 23.77,
-          "freshnessBasis": "The hot stove is on fire! Here who is still available as the signings come off the board.",
-          "status": "active",
-          "sourceUrls": [
-            "https://www.espn.com/mlb/story/_/id/50644599/rankings-contract-projections-remaining-mlb-free-agents"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-mlb",
-              "url": "https://www.espn.com/mlb/story/_/id/50644599/rankings-contract-projections-remaining-mlb-free-agents"
-            }
-          ],
-          "id": "a415-a6b42ea6c174ea64",
           "feedRank": 3,
-          "compactHeadline": "Ranking, contract projections for top remaining 2026-27 MLB free agents"
+          "compactHeadline": "What the MLB lockout means for the free agents left on the market"
         },
         {
           "rank": 4,
@@ -110,7 +110,7 @@
           "entities": [],
           "occurredAt": "2026-12-02T21:00:48Z",
           "timePrecision": "exact",
-          "ageHours": 19.02,
+          "ageHours": 19.52,
           "freshnessBasis": "Bobby Bonilla, Cecil Fielder and Tom Glavine talked to a group of 40 current MLB players, recounting their experiences from the strike-shortened 1994 season.",
           "status": "active",
           "sourceUrls": [
@@ -145,7 +145,7 @@
           "entities": [],
           "occurredAt": "2026-12-03T11:47:17Z",
           "timePrecision": "exact",
-          "ageHours": 4.24,
+          "ageHours": 4.74,
           "freshnessBasis": "Chiefs running back Kenneth Walker doesn't have an injury status for Thursday night's game against the Rams and is set to return after missing the past 3 games.",
           "status": "active",
           "sourceUrls": [
@@ -174,7 +174,7 @@
           "entities": [],
           "occurredAt": "2026-12-03T12:41:05Z",
           "timePrecision": "exact",
-          "ageHours": 3.34,
+          "ageHours": 3.85,
           "freshnessBasis": "How does Fernando Mendoza stack up among rookies after his third start? Does Arvell Reese have the edge over David Bailey on defense? Here's our top-10 rookie list.",
           "status": "active",
           "sourceUrls": [
@@ -203,7 +203,7 @@
           "entities": [],
           "occurredAt": "2026-12-03T11:20:03Z",
           "timePrecision": "exact",
-          "ageHours": 4.69,
+          "ageHours": 5.2,
           "freshnessBasis": "Now that we're through 12 weeks of play, who were the best free agent signings from the 2026 NFL offseason? What about the worst? We stacked 165 deals.",
           "status": "active",
           "sourceUrls": [
@@ -232,7 +232,7 @@
           "entities": [],
           "occurredAt": "2026-12-03T00:04:49Z",
           "timePrecision": "exact",
-          "ageHours": 15.95,
+          "ageHours": 16.45,
           "freshnessBasis": "Kellen Moore said the Saints won't put QB Tyler Shough on injured reserve as he recovers from a shoulder injury.",
           "status": "active",
           "sourceUrls": [
@@ -261,7 +261,7 @@
           "entities": [],
           "occurredAt": "2026-12-02T21:57:57Z",
           "timePrecision": "exact",
-          "ageHours": 18.06,
+          "ageHours": 18.56,
           "freshnessBasis": "Houston's Will Anderson will play on Sunday night against Pittsburgh after recovering from an eye injury that caused double vision.",
           "status": "active",
           "sourceUrls": [
@@ -290,7 +290,7 @@
           "entities": [],
           "occurredAt": "2026-12-02T21:48:30Z",
           "timePrecision": "exact",
-          "ageHours": 18.22,
+          "ageHours": 18.72,
           "freshnessBasis": "The Panthers placed WR Xavier Legette on injured reserve Wednesday and activated RB Jonathon Brooks ahead of Sunday's matchup against the Vikings.",
           "status": "active",
           "sourceUrls": [
@@ -325,7 +325,7 @@
           "entities": [],
           "occurredAt": "2026-12-03T13:19:23Z",
           "timePrecision": "exact",
-          "ageHours": 2.71,
+          "ageHours": 3.21,
           "freshnessBasis": "ESPN Analytics is unveiling the NBA Trade Lab, an interactive web application for fans to build, save and vote on mock trades.",
           "status": "active",
           "sourceUrls": [
@@ -354,7 +354,7 @@
           "entities": [],
           "occurredAt": "2026-12-03T06:06:49Z",
           "timePrecision": "exact",
-          "ageHours": 9.91,
+          "ageHours": 10.42,
           "freshnessBasis": "Here's every trade of the 2026-27 season ahead of the Feb. 11 trade deadline.",
           "status": "active",
           "sourceUrls": [
@@ -383,7 +383,7 @@
           "entities": [],
           "occurredAt": "2026-12-03T06:38:35Z",
           "timePrecision": "exact",
-          "ageHours": 9.39,
+          "ageHours": 9.89,
           "freshnessBasis": "— Bones Hyland hit a fallaway jumper with 0.6 seconds remaining and finished with 32 points as the Minnesota Timberwolves rallied from a 23-point halftime deficit to beat the Los Angeles Clippers 124-122 on Wednesday night.",
           "status": "active",
           "sourceUrls": [
@@ -412,7 +412,7 @@
           "entities": [],
           "occurredAt": "2026-12-03T04:30:32Z",
           "timePrecision": "exact",
-          "ageHours": 11.52,
+          "ageHours": 12.02,
           "freshnessBasis": "— Devin Booker scored 31 points, Collin Gillespie added 17 in his first starf of the season and the Phoenix Suns snapped a four-game losing streak by beating the Sacramento Kings 116-101 on Wednesday night.",
           "status": "active",
           "sourceUrls": [
@@ -441,7 +441,7 @@
           "entities": [],
           "occurredAt": "2026-12-03T04:08:32Z",
           "timePrecision": "exact",
-          "ageHours": 11.89,
+          "ageHours": 12.39,
           "freshnessBasis": "— Luka Doncic scored 45 points in his first triple-double of the season, and the Los Angeles Lakers beat the New Orleans Pelicans 129-123 on Wednesday night.",
           "status": "active",
           "sourceUrls": [
@@ -470,7 +470,7 @@
           "entities": [],
           "occurredAt": "2026-12-03T04:07:33Z",
           "timePrecision": "exact",
-          "ageHours": 11.9,
+          "ageHours": 12.4,
           "freshnessBasis": "— Michael Porter Jr. scored 35 points and Mikel Brown Jr. added 24 as the Brooklyn Nets rallied to beat the Oklahoma City Thunder 119-111 on Wednesday night and split a home-and-home series.",
           "status": "active",
           "sourceUrls": [
@@ -505,7 +505,7 @@
           "entities": [],
           "occurredAt": "2026-12-03T04:42:36Z",
           "timePrecision": "exact",
-          "ageHours": 11.32,
+          "ageHours": 11.82,
           "freshnessBasis": "Sidney Crosby, Evgeni Malkin and Kris Letang played in their 1,040th game together Wednesday night, equaling an NHL record.",
           "status": "active",
           "sourceUrls": [
@@ -534,7 +534,7 @@
           "entities": [],
           "occurredAt": "2026-12-03T05:39:33Z",
           "timePrecision": "exact",
-          "ageHours": 10.37,
+          "ageHours": 10.87,
           "freshnessBasis": "— Dylan Guenther beat Stuart Skinner between the legs for the lone shootout goal and the Utah Mammoth outlasted the Winnipeg Jets 6-5 on Wednesday night.",
           "status": "active",
           "sourceUrls": [
@@ -563,7 +563,7 @@
           "entities": [],
           "occurredAt": "2026-12-03T04:02:33Z",
           "timePrecision": "exact",
-          "ageHours": 11.99,
+          "ageHours": 12.49,
           "freshnessBasis": "— Sam O’Reilly scored the go-ahead goal midway through the third period, Andrei Vasilevskiy stopped 21 shots and the injury-depleted Tampa Bay Lightning beat the slumping Montreal Canadiens 2-1 on Wednesday night.",
           "status": "active",
           "sourceUrls": [
@@ -592,7 +592,7 @@
           "entities": [],
           "occurredAt": "2026-12-03T03:51:32Z",
           "timePrecision": "exact",
-          "ageHours": 12.17,
+          "ageHours": 12.67,
           "freshnessBasis": "— Ben Kindel broke a tie with 2:54 left and the Pittsburgh Penguins beat the St. Louis Blues 3-2 on Wednesday night to escape the Eastern Conference cellar.",
           "status": "active",
           "sourceUrls": [
@@ -621,7 +621,7 @@
           "entities": [],
           "occurredAt": "2026-12-03T15:57:31Z",
           "timePrecision": "exact",
-          "ageHours": 0.07,
+          "ageHours": 0.57,
           "freshnessBasis": "Michkov is a Rorschach test on skates. Here's how situations like this have been navigated, and what comes next.",
           "status": "active",
           "sourceUrls": [
@@ -656,7 +656,7 @@
           "entities": [],
           "occurredAt": "2026-12-03T08:03:16Z",
           "timePrecision": "exact",
-          "ageHours": 7.97,
+          "ageHours": 8.48,
           "freshnessBasis": "Aston Villa boss Unai Emery believes Brian Madjo has taken a step forward after becoming the club's youngest ever Premier League goalscorer to earn a 2-1 win over Everton.",
           "status": "active",
           "sourceUrls": [
@@ -685,7 +685,7 @@
           "entities": [],
           "occurredAt": "2026-12-03T04:44:37Z",
           "timePrecision": "exact",
-          "ageHours": 11.28,
+          "ageHours": 11.79,
           "freshnessBasis": "Mauricio Pochettino said he will tell the Manchester United hierarchy they must be \"clinical\" in the January transfer market after a third straight league loss.",
           "status": "active",
           "sourceUrls": [
@@ -705,6 +705,35 @@
         {
           "rank": 3,
           "candidateIds": [
+            "cand-48a65fe7c15055ba"
+          ],
+          "type": "NEWS",
+          "priority": 64,
+          "headline": "Bradley Barcola has been challenged to find the consistency required from Liverpool forwards after finally scoring his first Premier League goal.",
+          "text": "Bradley Barcola has been challenged to find the consistency required from Liverpool forwards after finally scoring his first Premier League goal.",
+          "entities": [],
+          "occurredAt": "2026-12-03T16:10:38Z",
+          "timePrecision": "exact",
+          "ageHours": 0.35,
+          "freshnessBasis": "Bradley Barcola has been challenged to find the consistency required from Liverpool forwards after finally scoring his first Premier League goal.",
+          "status": "active",
+          "sourceUrls": [
+            "https://www.espn.com/soccer/story/_/id/50675960/bradley-barcola-liverpool-virgil-van-dijk"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-epl",
+              "url": "https://www.espn.com/soccer/story/_/id/50675960/bradley-barcola-liverpool-virgil-van-dijk"
+            }
+          ],
+          "id": "a415-769c441839a3f4a0",
+          "feedRank": 24,
+          "compactHeadline": "Virgil van Dijk urges Bradley Barcola to find consistency after hero moment"
+        },
+        {
+          "rank": 4,
+          "candidateIds": [
             "cand-369354755f324e1f"
           ],
           "type": "NEWS",
@@ -714,7 +743,7 @@
           "entities": [],
           "occurredAt": "2026-12-03T13:44:00Z",
           "timePrecision": "exact",
-          "ageHours": 2.3,
+          "ageHours": 2.8,
           "freshnessBasis": "Mauricio Pochettino is giving Manchester United players a crash course of \"micro-doses\" of preseason training to halt their slide towards relegation.",
           "status": "active",
           "sourceUrls": [
@@ -728,37 +757,8 @@
             }
           ],
           "id": "a415-2009d330f5916d95",
-          "feedRank": 24,
-          "compactHeadline": "Mauricio Pochettino: Man United players getting 'microdoses' of preseason training"
-        },
-        {
-          "rank": 4,
-          "candidateIds": [
-            "cand-b73a568a3ca41fa4"
-          ],
-          "type": "NEWS",
-          "priority": 64,
-          "headline": "He's among the Premier League's oldest players, had re-joined Brighton in an under-the-radar transfer, but is now one of the league's best performers. ESPN speaks to Gross himself to find out why.",
-          "text": "He's among the Premier League's oldest players, had re-joined Brighton in an under-the-radar transfer, but is now one of the league's best performers. ESPN speaks to Gross himself to find out why.",
-          "entities": [],
-          "occurredAt": "2026-12-03T13:27:13Z",
-          "timePrecision": "exact",
-          "ageHours": 2.57,
-          "freshnessBasis": "He's among the Premier League's oldest players, had re-joined Brighton in an under-the-radar transfer, but is now one of the league's best performers. ESPN speaks to Gross himself to find out why.",
-          "status": "active",
-          "sourceUrls": [
-            "https://www.espn.com/soccer/story/_/id/50664059/pascal-gross-brighton-premier-league-dortmund-fpl"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-epl",
-              "url": "https://www.espn.com/soccer/story/_/id/50664059/pascal-gross-brighton-premier-league-dortmund-fpl"
-            }
-          ],
-          "id": "a415-284c2ebe07eeed8a",
           "feedRank": 25,
-          "compactHeadline": "How Brighton's Pascal Gross rose to become Premier League's best player this season"
+          "compactHeadline": "Mauricio Pochettino: Man United players getting 'microdoses' of preseason training"
         }
       ]
     },
@@ -778,7 +778,7 @@
           "entities": [],
           "occurredAt": "2026-12-03T15:33:32Z",
           "timePrecision": "exact",
-          "ageHours": 0.47,
+          "ageHours": 0.97,
           "freshnessBasis": "After every team in MLS is eliminated from postseason contention, ESPN details the best and worst of their seasons, and their priorities for 2027.",
           "status": "active",
           "sourceUrls": [
@@ -807,7 +807,7 @@
           "entities": [],
           "occurredAt": "2026-12-03T07:11:59Z",
           "timePrecision": "exact",
-          "ageHours": 8.83,
+          "ageHours": 9.33,
           "freshnessBasis": "The New England Revolution eliminated the Philadelphia Union from the MLS playoffs with a 2-1 victory on Wednesday night in Game 3 of the best-of-three first-round series.",
           "status": "active",
           "sourceUrls": [
@@ -836,7 +836,7 @@
           "entities": [],
           "occurredAt": "2026-12-03T05:48:40Z",
           "timePrecision": "exact",
-          "ageHours": 10.22,
+          "ageHours": 10.72,
           "freshnessBasis": "Preston Judd scored a brace and Ousseni Bouda had a goal and an assist to spark the San Jose Earthquakes to a 3-1 victory over the Houston Dynamo in the rubber match of the first-round series.",
           "status": "active",
           "sourceUrls": [
@@ -865,7 +865,7 @@
           "entities": [],
           "occurredAt": "2026-12-02T19:29:14Z",
           "timePrecision": "exact",
-          "ageHours": 20.54,
+          "ageHours": 21.04,
           "freshnessBasis": "Austin FC coach Jim Curtin took over the team Wednesday with a promise to turn a \"sleeping giant\" of a club into a playoff regular in Major League Soccer.",
           "status": "active",
           "sourceUrls": [
@@ -900,7 +900,7 @@
           "entities": [],
           "occurredAt": "2026-12-03T14:49:48Z",
           "timePrecision": "exact",
-          "ageHours": 1.2,
+          "ageHours": 1.7,
           "freshnessBasis": "Coach Mario Cristobal called it a \"historic day for us\" after Miami signed 28 high school prospects in the 2027 cycle, including eight of the top 100 recruits.",
           "status": "active",
           "sourceUrls": [
@@ -929,7 +929,7 @@
           "entities": [],
           "occurredAt": "2026-12-03T14:05:32Z",
           "timePrecision": "exact",
-          "ageHours": 1.94,
+          "ageHours": 2.44,
           "freshnessBasis": "No. 1 Georgia (11-1, 8-1 SEC, No. 1 CFP) vs. No. 5 Texas (10-2, 7-2, No. 3 CFP), Saturday, 4 p.m. ET (ABC)",
           "status": "active",
           "sourceUrls": [
@@ -958,7 +958,7 @@
           "entities": [],
           "occurredAt": "2026-12-03T13:04:32Z",
           "timePrecision": "exact",
-          "ageHours": 2.95,
+          "ageHours": 3.45,
           "freshnessBasis": "With the 24-team playoff ending the conference championship system next season, Bill Connelly looks back at the best title games ever played.",
           "status": "active",
           "sourceUrls": [
@@ -987,7 +987,7 @@
           "entities": [],
           "occurredAt": "2026-12-03T15:22:38Z",
           "timePrecision": "exact",
-          "ageHours": 0.65,
+          "ageHours": 1.15,
           "freshnessBasis": "Alabama AD Greg Byrne isn't entertaining the possibility of a coaching change in 2027, telling 95.3 The Bear that Kalen DeBoer will be back as coach of the Tide next season.",
           "status": "active",
           "sourceUrls": [
@@ -1016,7 +1016,7 @@
           "entities": [],
           "occurredAt": "2026-12-03T00:17:56Z",
           "timePrecision": "exact",
-          "ageHours": 15.73,
+          "ageHours": 16.23,
           "freshnessBasis": "The official bowl schedule is here! Over the course of six weeks, 35 bowl games and 11 CFP games will be held.",
           "status": "active",
           "sourceUrls": [
@@ -1045,7 +1045,7 @@
           "entities": [],
           "occurredAt": "2026-12-03T12:23:00Z",
           "timePrecision": "exact",
-          "ageHours": 3.65,
+          "ageHours": 4.15,
           "freshnessBasis": "The surefire QB1 seekers, the ones awaiting NFL decisions and the ones with complications.",
           "status": "active",
           "sourceUrls": [
