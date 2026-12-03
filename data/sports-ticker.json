@@ -1,11 +1,11 @@
 {
   "schemaVersion": 11,
   "pipelineVersion": "A4.15-resilient-editor-fallback",
-  "generatedAt": "2026-12-02T23:31:32Z",
+  "generatedAt": "2026-12-03T00:02:46Z",
   "freshnessHours": 24.0,
   "discoveryMode": "Highlightly + decisive parsing + result-story promotion + final relevance gate + game-event fusion + validated special events + hardened FBS identity + bounded ESPN football summary fallback + ESPN JSON news + ESPN FBS scoreboard context + official league pages; no OpenAI web search; A4 global 30-35 headline budget + conditional editor refill + compact-headline diversity selection",
   "model": "deterministic-source-fallback",
-  "sourceCandidateHash": "0393fcf8b68aba48877a6ac078f8b45e2ee138dfa6c77b3f13a7a1daa6bb7e8c",
+  "sourceCandidateHash": "b3b831eae79702452f8e1e9b4be18fd525b477ce09562dd4885c8b2243e32bd0",
   "leagues": [
     {
       "league": "MLB",
@@ -23,7 +23,7 @@
           "entities": [],
           "occurredAt": "2026-12-02T16:15:41Z",
           "timePrecision": "exact",
-          "ageHours": 7.26,
+          "ageHours": 7.78,
           "freshnessBasis": "The hot stove is on fire! Here who is still available as the signings come off the board.",
           "status": "active",
           "sourceUrls": [
@@ -52,7 +52,7 @@
           "entities": [],
           "occurredAt": "2026-12-02T15:39:04Z",
           "timePrecision": "exact",
-          "ageHours": 7.87,
+          "ageHours": 8.4,
           "freshnessBasis": "We've got you covered on all the major MLB hot stove signings and trades.",
           "status": "active",
           "sourceUrls": [
@@ -81,7 +81,7 @@
           "entities": [],
           "occurredAt": "2026-12-02T03:35:07Z",
           "timePrecision": "exact",
-          "ageHours": 19.94,
+          "ageHours": 20.46,
           "freshnessBasis": "Brent Burns has 1,000+ consecutive games played. Find out who else has played the most games in a row across other major leagues.",
           "status": "active",
           "sourceUrls": [
@@ -110,7 +110,7 @@
           "entities": [],
           "occurredAt": "2026-12-02T05:11:50Z",
           "timePrecision": "exact",
-          "ageHours": 18.33,
+          "ageHours": 18.85,
           "freshnessBasis": "MLB commissioner Rob Manfred and the players union traded barbs over the implementation of a salary cap shortly before the current CBA expired at midnight.",
           "status": "active",
           "sourceUrls": [
@@ -139,7 +139,7 @@
           "entities": [],
           "occurredAt": "2026-12-02T05:08:23Z",
           "timePrecision": "exact",
-          "ageHours": 18.39,
+          "ageHours": 18.91,
           "freshnessBasis": "The Padres acquired Jarren Duran from the Red Sox, who got back prospects Ryan Lynch, Kannon Kemp and Alex Conover.",
           "status": "active",
           "sourceUrls": [
@@ -155,35 +155,6 @@
           "id": "a415-857b28c22f5d3660",
           "feedRank": 5,
           "compactHeadline": "Red Sox trade Jarren Duran to Padres for trio of prospects"
-        },
-        {
-          "rank": 6,
-          "candidateIds": [
-            "cand-aa61d40275c39e3c"
-          ],
-          "type": "SIGNING",
-          "priority": 76,
-          "headline": "Nick Pivetta and the Nationals have agreed to a a one-year, $10 million contract, sources told ESPN's Jeff Passan on Tuesday night.",
-          "text": "Nick Pivetta and the Nationals have agreed to a a one-year, $10 million contract, sources told ESPN's Jeff Passan on Tuesday night.",
-          "entities": [],
-          "occurredAt": "2026-12-02T03:22:09Z",
-          "timePrecision": "exact",
-          "ageHours": 20.16,
-          "freshnessBasis": "Nick Pivetta and the Nationals have agreed to a a one-year, $10 million contract, sources told ESPN's Jeff Passan on Tuesday night.",
-          "status": "active",
-          "sourceUrls": [
-            "https://www.espn.com/mlb/story/_/id/50659382/free-agent-nick-pivetta-signs-nationals"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-mlb",
-              "url": "https://www.espn.com/mlb/story/_/id/50659382/free-agent-nick-pivetta-signs-nationals"
-            }
-          ],
-          "id": "a415-c5550b66d3283f02",
-          "feedRank": 6,
-          "compactHeadline": "Free agent Nick Pivetta signs with Nationals"
         }
       ]
     },
@@ -194,6 +165,35 @@
         {
           "rank": 1,
           "candidateIds": [
+            "cand-383b9ab879db10c7"
+          ],
+          "type": "INJURY",
+          "priority": 78,
+          "headline": "Kellen Moore said the Saints won't put QB Tyler Shough on injured reserve as he recovers from a shoulder injury.",
+          "text": "Kellen Moore said the Saints won't put QB Tyler Shough on injured reserve as he recovers from a shoulder injury.",
+          "entities": [],
+          "occurredAt": "2026-12-02T23:43:15Z",
+          "timePrecision": "exact",
+          "ageHours": 0.33,
+          "freshnessBasis": "Kellen Moore said the Saints won't put QB Tyler Shough on injured reserve as he recovers from a shoulder injury.",
+          "status": "active",
+          "sourceUrls": [
+            "https://www.espn.com/nfl/story/_/id/50668765/saints-plan-put-tyler-shough-shoulder-ir"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-nfl",
+              "url": "https://www.espn.com/nfl/story/_/id/50668765/saints-plan-put-tyler-shough-shoulder-ir"
+            }
+          ],
+          "id": "a415-6a1295267a1f8477",
+          "feedRank": 6,
+          "compactHeadline": "Saints don't plan to put Tyler Shough on IR due to shoulder injury"
+        },
+        {
+          "rank": 2,
+          "candidateIds": [
             "cand-019f43da906e2444"
           ],
           "type": "INJURY",
@@ -203,7 +203,7 @@
           "entities": [],
           "occurredAt": "2026-12-02T21:57:57Z",
           "timePrecision": "exact",
-          "ageHours": 1.56,
+          "ageHours": 2.08,
           "freshnessBasis": "Houston's Will Anderson will play on Sunday night against Pittsburgh after recovering from an eye injury that caused double vision.",
           "status": "active",
           "sourceUrls": [
@@ -221,7 +221,7 @@
           "compactHeadline": "Texans star DE Will Anderson Jr. to play vs. Steelers after serious eye injury"
         },
         {
-          "rank": 2,
+          "rank": 3,
           "candidateIds": [
             "cand-9a42c7715adf4611"
           ],
@@ -232,7 +232,7 @@
           "entities": [],
           "occurredAt": "2026-12-02T21:48:30Z",
           "timePrecision": "exact",
-          "ageHours": 1.72,
+          "ageHours": 2.24,
           "freshnessBasis": "The Panthers placed WR Xavier Legette on injured reserve Wednesday and activated RB Jonathon Brooks ahead of Sunday's matchup against the Vikings.",
           "status": "active",
           "sourceUrls": [
@@ -250,7 +250,7 @@
           "compactHeadline": "Panthers place WR Xavier Legette (knee) on IR, activate RB Jonathon Brooks"
         },
         {
-          "rank": 3,
+          "rank": 4,
           "candidateIds": [
             "cand-08fe3bdb2d9b6d0f"
           ],
@@ -261,7 +261,7 @@
           "entities": [],
           "occurredAt": "2026-12-02T22:32:23Z",
           "timePrecision": "exact",
-          "ageHours": 0.99,
+          "ageHours": 1.51,
           "freshnessBasis": "Kevin Stefanski said Michael Penix Jr. will remain Atlanta's QB1, and for now, newly signed Daniel Jones will not see many practice reps.",
           "status": "active",
           "sourceUrls": [
@@ -279,7 +279,7 @@
           "compactHeadline": "Falcons' Kevin Stefanski maps out QB plan for Michael Penix Jr., Daniel Jones"
         },
         {
-          "rank": 4,
+          "rank": 5,
           "candidateIds": [
             "cand-194740f2c671d044"
           ],
@@ -290,7 +290,7 @@
           "entities": [],
           "occurredAt": "2026-12-02T19:36:03Z",
           "timePrecision": "exact",
-          "ageHours": 3.92,
+          "ageHours": 4.45,
           "freshnessBasis": "Eagles tight end Dallas Goedert will miss Sunday's game against the Cardinals because of a right shoulder injury, sources told NFL Network's Ian Rapoport.",
           "status": "active",
           "sourceUrls": [
@@ -308,7 +308,7 @@
           "compactHeadline": "Sources: Eagles TE Dallas Goedert out vs. Cardinals with shoulder injury"
         },
         {
-          "rank": 5,
+          "rank": 6,
           "candidateIds": [
             "cand-9bc2a0de860cb608"
           ],
@@ -319,7 +319,7 @@
           "entities": [],
           "occurredAt": "2026-12-02T19:21:28Z",
           "timePrecision": "exact",
-          "ageHours": 4.17,
+          "ageHours": 4.69,
           "freshnessBasis": "Chiefs running back Kenneth Walker doesn't have an injury status for Thursday night's game against the Rams and is set to return after missing the past 3 games.",
           "status": "active",
           "sourceUrls": [
@@ -335,35 +335,6 @@
           "id": "a415-4287d891892cf14c",
           "feedRank": 11,
           "compactHeadline": "Chiefs RB Kenneth Walker to return against Rams after missing past three games"
-        },
-        {
-          "rank": 6,
-          "candidateIds": [
-            "cand-a9130bc32e404848"
-          ],
-          "type": "SIGNING",
-          "priority": 76,
-          "headline": "The Lions have signed six-time first-team All-Pro linebacker Bobby Wagner to their practice squad, the team announced Wednesday",
-          "text": "The Lions have signed six-time first-team All-Pro linebacker Bobby Wagner to their practice squad, the team announced Wednesday",
-          "entities": [],
-          "occurredAt": "2026-12-02T18:56:28Z",
-          "timePrecision": "exact",
-          "ageHours": 4.58,
-          "freshnessBasis": "The Lions have signed six-time first-team All-Pro linebacker Bobby Wagner to their practice squad, the team announced Wednesday",
-          "status": "active",
-          "sourceUrls": [
-            "https://www.espn.com/nfl/story/_/id/50663787/sources-6-all-pro-lb-bobby-wagner-signing-lions"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-nfl",
-              "url": "https://www.espn.com/nfl/story/_/id/50663787/sources-6-all-pro-lb-bobby-wagner-signing-lions"
-            }
-          ],
-          "id": "a415-da1f4601aa9098e9",
-          "feedRank": 12,
-          "compactHeadline": "Banged-up Lions sign 6-time All-Pro LB Bobby Wagner to practice squad"
         }
       ]
     },
@@ -374,6 +345,146 @@
         {
           "rank": 1,
           "candidateIds": [
+            "cand-62e1b7c8aa689e04"
+          ],
+          "type": "RESULT",
+          "priority": 72,
+          "headline": "Ace Bailey scored a season-high 26 points, Darryn Peterson's four-point play with 8:43 remaining put Utah ahead by 10 and the Jazz rallied from down 21 early to beat the Golden State Warriors 114-110 on Tuesday night.",
+          "text": "Ace Bailey scored a season-high 26 points, Darryn Peterson's four-point play with 8:43 remaining put Utah ahead by 10 and the Jazz rallied from down 21 early to beat the Golden State Warriors 114-110 on Tuesday night.",
+          "entities": [],
+          "occurredAt": "2026-12-02T03:00:00Z",
+          "timePrecision": "exact",
+          "ageHours": 21.05,
+          "freshnessBasis": "Highlightly final: Utah Jazz 114, Golden State Warriors 110.",
+          "status": "active",
+          "sourceUrls": [
+            "https://highlightly.net",
+            "http://www.espn.com/nba/recap?gameId=401910075"
+          ],
+          "sources": [
+            {
+              "provider": "Highlightly",
+              "sourceId": "highlightly-basketball-2026-12-01",
+              "url": "https://highlightly.net"
+            },
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-nba",
+              "url": "http://www.espn.com/nba/recap?gameId=401910075"
+            }
+          ],
+          "id": "a415-80bd774c8fef5202",
+          "feedRank": 12,
+          "compactHeadline": "Ace Bailey scores season-best 26 points as Jazz rally from 21 down to beat Warriors 114-110"
+        },
+        {
+          "rank": 2,
+          "candidateIds": [
+            "cand-b943435809b88bcb"
+          ],
+          "type": "RESULT",
+          "priority": 70,
+          "headline": "Jonthan Kuminga scored 20 points, Rudy Gobert had 13 points and 12 rebounds and Bones Hyland added 16 points off the bench as the Minnesota Timberwolves beat the Portland Trail Blazers 113-104 on Tuesday night.",
+          "text": "Jonthan Kuminga scored 20 points, Rudy Gobert had 13 points and 12 rebounds and Bones Hyland added 16 points off the bench as the Minnesota Timberwolves beat the Portland Trail Blazers 113-104 on Tuesday night.",
+          "entities": [],
+          "occurredAt": "2026-12-02T04:00:00Z",
+          "timePrecision": "exact",
+          "ageHours": 20.05,
+          "freshnessBasis": "Highlightly final: Minnesota Timberwolves 113, Portland Trail Blazers 104.",
+          "status": "active",
+          "sourceUrls": [
+            "https://highlightly.net",
+            "http://www.espn.com/nba/recap?gameId=401910074"
+          ],
+          "sources": [
+            {
+              "provider": "Highlightly",
+              "sourceId": "highlightly-basketball-2026-12-01",
+              "url": "https://highlightly.net"
+            },
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-nba",
+              "url": "http://www.espn.com/nba/recap?gameId=401910074"
+            }
+          ],
+          "id": "a415-d56e8bb6b00ab235",
+          "feedRank": 13,
+          "compactHeadline": "Kuminga leads shorthanded Timberwolves past Trail Blazers 113-104"
+        },
+        {
+          "rank": 3,
+          "candidateIds": [
+            "cand-9b26ce92d84c337c"
+          ],
+          "type": "RESULT",
+          "priority": 70,
+          "headline": "Darius Garland made a pair of late 3-pointers and the Los Angeles Clippers won on the road for the first time all season, defeating the Phoenix Suns 104-94 on Tuesday night.",
+          "text": "Darius Garland made a pair of late 3-pointers and the Los Angeles Clippers won on the road for the first time all season, defeating the Phoenix Suns 104-94 on Tuesday night.",
+          "entities": [],
+          "occurredAt": "2026-12-02T02:00:00Z",
+          "timePrecision": "exact",
+          "ageHours": 22.05,
+          "freshnessBasis": "Highlightly final: Los Angeles Clippers 104, Phoenix Suns 94.",
+          "status": "active",
+          "sourceUrls": [
+            "https://highlightly.net",
+            "http://www.espn.com/nba/recap?gameId=401910073"
+          ],
+          "sources": [
+            {
+              "provider": "Highlightly",
+              "sourceId": "highlightly-basketball-2026-12-01",
+              "url": "https://highlightly.net"
+            },
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-nba",
+              "url": "http://www.espn.com/nba/recap?gameId=401910073"
+            }
+          ],
+          "id": "a415-c70bd375fcd1aec3",
+          "feedRank": 14,
+          "compactHeadline": "Darius Garland scores 28 and delivers late as Clippers beat Suns 104-94 for 1st road win"
+        },
+        {
+          "rank": 4,
+          "candidateIds": [
+            "cand-bdfe03e0617d5b0b"
+          ],
+          "type": "RESULT",
+          "priority": 70,
+          "headline": "Kevin Durant scored 23 points and the Houston Rockets withstood a 39-point game from Scottie Barnes to beat the Toronto Raptors 119-114 on Tuesday night and extend their winning streak to five games.",
+          "text": "Kevin Durant scored 23 points and the Houston Rockets withstood a 39-point game from Scottie Barnes to beat the Toronto Raptors 119-114 on Tuesday night and extend their winning streak to five games.",
+          "entities": [],
+          "occurredAt": "2026-12-02T01:30:00Z",
+          "timePrecision": "exact",
+          "ageHours": 22.55,
+          "freshnessBasis": "Highlightly final: Toronto Raptors 114, Houston Rockets 119.",
+          "status": "active",
+          "sourceUrls": [
+            "https://highlightly.net",
+            "http://www.espn.com/nba/recap?gameId=401910072"
+          ],
+          "sources": [
+            {
+              "provider": "Highlightly",
+              "sourceId": "highlightly-basketball-2026-12-01",
+              "url": "https://highlightly.net"
+            },
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-nba",
+              "url": "http://www.espn.com/nba/recap?gameId=401910072"
+            }
+          ],
+          "id": "a415-c76ac46a670ddd67",
+          "feedRank": 15,
+          "compactHeadline": "Kevin Durant and Rockets survive Scottie Barnes' 39 points, top Raptors 119-114 for 5th straight win"
+        },
+        {
+          "rank": 5,
+          "candidateIds": [
             "cand-28e885b3bc4694b5"
           ],
           "type": "INJURY",
@@ -383,7 +494,7 @@
           "entities": [],
           "occurredAt": "2026-12-02T23:10:11Z",
           "timePrecision": "exact",
-          "ageHours": 0.36,
+          "ageHours": 0.88,
           "freshnessBasis": "Kings guard Zach LaVine will miss at least two more weeks due to pain around the patellar tendon in his right knee,",
           "status": "active",
           "sourceUrls": [
@@ -397,153 +508,49 @@
             }
           ],
           "id": "a415-90ed70f7f2c6be9f",
-          "feedRank": 13,
-          "compactHeadline": "Kings' Zach LaVine out at least 2 more weeks due to knee pain"
-        },
-        {
-          "rank": 2,
-          "candidateIds": [
-            "cand-4c92849186c8194c"
-          ],
-          "type": "INJURY",
-          "priority": 78,
-          "headline": "The Pistons' Jalen Duren, who was rehabbing his hamstring, sprained his ankle during a workout Monday and is out at least another week.",
-          "text": "The Pistons' Jalen Duren, who was rehabbing his hamstring, sprained his ankle during a workout Monday and is out at least another week.",
-          "entities": [],
-          "occurredAt": "2026-12-02T21:17:15Z",
-          "timePrecision": "exact",
-          "ageHours": 2.24,
-          "freshnessBasis": "The Pistons' Jalen Duren, who was rehabbing his hamstring, sprained his ankle during a workout Monday and is out at least another week.",
-          "status": "active",
-          "sourceUrls": [
-            "https://www.espn.com/nba/story/_/id/50666789/pistons-duren-sprains-ankle-rehabbing-hamstring"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-nba",
-              "url": "https://www.espn.com/nba/story/_/id/50666789/pistons-duren-sprains-ankle-rehabbing-hamstring"
-            }
-          ],
-          "id": "a415-3b72fe5ee9493602",
-          "feedRank": 14,
-          "compactHeadline": "Pistons' Jalen Duren sprains ankle while rehabbing hamstring, out another week"
-        },
-        {
-          "rank": 3,
-          "candidateIds": [
-            "cand-5f8686bc34c0a4f1"
-          ],
-          "type": "CONTRACT",
-          "priority": 76,
-          "headline": "The 2023 NBA champs are off to a slow start after not making any big changes in the offseason, and Nikola Jokic could opt out of his contract this summer.",
-          "text": "The 2023 NBA champs are off to a slow start after not making any big changes in the offseason, and Nikola Jokic could opt out of his contract this summer.",
-          "entities": [],
-          "occurredAt": "2026-12-02T13:29:03Z",
-          "timePrecision": "exact",
-          "ageHours": 10.04,
-          "freshnessBasis": "The 2023 NBA champs are off to a slow start after not making any big changes in the offseason, and Nikola Jokic could opt out of his contract this summer.",
-          "status": "active",
-          "sourceUrls": [
-            "https://www.espn.com/nba/story/_/id/50647330/nikola-jokic-future-denver-nuggets-slow-start"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-nba",
-              "url": "https://www.espn.com/nba/story/_/id/50647330/nikola-jokic-future-denver-nuggets-slow-start"
-            }
-          ],
-          "id": "a415-53e650f4abdd91ec",
-          "feedRank": 15,
-          "compactHeadline": "As Nikola Jokic's extension looms, Nuggets search for answers around their star"
-        },
-        {
-          "rank": 4,
-          "candidateIds": [
-            "cand-5600c7ee283fd7f9"
-          ],
-          "type": "ROSTER",
-          "priority": 64,
-          "headline": "The Sixers will be without Joel Embiid, Jaylen Brown and LeBron James for Wednesday night's game against the Nuggets.",
-          "text": "The Sixers will be without Joel Embiid, Jaylen Brown and LeBron James for Wednesday night's game against the Nuggets.",
-          "entities": [],
-          "occurredAt": "2026-12-02T22:20:05Z",
-          "timePrecision": "exact",
-          "ageHours": 1.19,
-          "freshnessBasis": "The Sixers will be without Joel Embiid, Jaylen Brown and LeBron James for Wednesday night's game against the Nuggets.",
-          "status": "active",
-          "sourceUrls": [
-            "https://www.espn.com/nba/story/_/id/50666420/sixers-joel-embiid-jaylen-brown-lebron-james-doubtful-nuggets"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-nba",
-              "url": "https://www.espn.com/nba/story/_/id/50666420/sixers-joel-embiid-jaylen-brown-lebron-james-doubtful-nuggets"
-            }
-          ],
-          "id": "a415-1eff8910e7675e1d",
           "feedRank": 16,
-          "compactHeadline": "Sixers' Joel Embiid, Jaylen Brown, LeBron James out against Nuggets"
-        },
-        {
-          "rank": 5,
-          "candidateIds": [
-            "cand-82df29e1a0512893"
-          ],
-          "type": "STREAK",
-          "priority": 74,
-          "headline": "Toronto Raptors (8-12, ninth in the Eastern Conference) vs. San Antonio Spurs (17-5, second in the Western Conference)",
-          "text": "Toronto Raptors (8-12, ninth in the Eastern Conference) vs. San Antonio Spurs (17-5, second in the Western Conference)",
-          "entities": [],
-          "occurredAt": "2026-12-02T07:03:40Z",
-          "timePrecision": "exact",
-          "ageHours": 16.46,
-          "freshnessBasis": "Toronto Raptors (8-12, ninth in the Eastern Conference) vs. San Antonio Spurs (17-5, second in the Western Conference)",
-          "status": "active",
-          "sourceUrls": [
-            "http://www.espn.com/nba/preview?gameId=401910088"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-nba",
-              "url": "http://www.espn.com/nba/preview?gameId=401910088"
-            }
-          ],
-          "id": "a415-b0282be0575481f4",
-          "feedRank": 17,
-          "compactHeadline": "San Antonio puts home win streak on the line against Toronto"
+          "compactHeadline": "Kings' Zach LaVine out at least 2 more weeks due to knee pain"
         },
         {
           "rank": 6,
           "candidateIds": [
-            "cand-3c7a13d9ccda5b63"
+            "cand-d08528cd28c255fe"
           ],
-          "type": "SIGNING",
-          "priority": 76,
-          "headline": "The Mavericks reached a deal with the city of Dallas to build an arena and entertainment complex in an area near City Hall, reversing course a plan to move to the north side of the city.",
-          "text": "The Mavericks reached a deal with the city of Dallas to build an arena and entertainment complex in an area near City Hall, reversing course a plan to move to the north side of the city.",
+          "type": "RESULT",
+          "priority": 70,
+          "headline": "The Bulls have bounced back from a 1-9 start and rallied from down 17 points to beat the Knicks on Tuesday night for their fourth consecutive win and seventh in the past 10 games.",
+          "text": "The Bulls have bounced back from a 1-9 start and rallied from down 17 points to beat the Knicks on Tuesday night for their fourth consecutive win and seventh in the past 10 games.",
           "entities": [],
-          "occurredAt": "2026-12-02T02:44:55Z",
+          "occurredAt": "2026-12-02T01:00:00Z",
           "timePrecision": "exact",
-          "ageHours": 20.78,
-          "freshnessBasis": "The Mavericks reached a deal with the city of Dallas to build an arena and entertainment complex in an area near City Hall, reversing course a plan to move to the north side of the city.",
+          "ageHours": 23.05,
+          "freshnessBasis": "Highlightly final: New York Knicks 117, Chicago Bulls 123.",
           "status": "active",
           "sourceUrls": [
-            "https://www.espn.com/nba/story/_/id/50659018/mavericks-reverse-plans-build-new-arena-downtown-dallas"
+            "https://highlightly.net",
+            "https://www.espn.com/nba/story/_/id/50661102/bulls-continue-turnaround-double-digit-comeback-win-vs-knicks",
+            "http://www.espn.com/nba/recap?gameId=401910071"
           ],
           "sources": [
             {
+              "provider": "Highlightly",
+              "sourceId": "highlightly-basketball-2026-12-01",
+              "url": "https://highlightly.net"
+            },
+            {
               "provider": "ESPN",
               "sourceId": "espn-nba",
-              "url": "https://www.espn.com/nba/story/_/id/50659018/mavericks-reverse-plans-build-new-arena-downtown-dallas"
+              "url": "https://www.espn.com/nba/story/_/id/50661102/bulls-continue-turnaround-double-digit-comeback-win-vs-knicks"
+            },
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-nba",
+              "url": "http://www.espn.com/nba/recap?gameId=401910071"
             }
           ],
-          "id": "a415-25accc3e98ac3fd4",
-          "feedRank": 18,
-          "compactHeadline": "Mavericks reverse plans, will build new arena in downtown Dallas"
+          "id": "a415-7dbf56c84ccfc066",
+          "feedRank": 17,
+          "compactHeadline": "Surging Bulls rally to beat Knicks, are 'more connected' after 1-9 start"
         }
       ]
     },
@@ -554,6 +561,41 @@
         {
           "rank": 1,
           "candidateIds": [
+            "cand-3ecab9c2364ef47c"
+          ],
+          "type": "RESULT",
+          "priority": 76,
+          "headline": "Wyatt Johnston had a hat trick and Jake Oettinger made 14 saves as the Dallas Stars beat the Seattle Kraken 4-2 in the first of two consecutive games between the teams on Tuesday night.",
+          "text": "Wyatt Johnston had a hat trick and Jake Oettinger made 14 saves as the Dallas Stars beat the Seattle Kraken 4-2 in the first of two consecutive games between the teams on Tuesday night.",
+          "entities": [],
+          "occurredAt": "2026-12-02T02:40:00Z",
+          "timePrecision": "exact",
+          "ageHours": 21.38,
+          "freshnessBasis": "Highlightly final: Dallas Stars 4, Seattle Kraken 2.",
+          "status": "active",
+          "sourceUrls": [
+            "https://highlightly.net",
+            "http://www.espn.com/nhl/recap?gameId=401892837"
+          ],
+          "sources": [
+            {
+              "provider": "Highlightly",
+              "sourceId": "highlightly-hockey-2026-12-01",
+              "url": "https://highlightly.net"
+            },
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-nhl",
+              "url": "http://www.espn.com/nhl/recap?gameId=401892837"
+            }
+          ],
+          "id": "a415-a4a8979896e3c0b3",
+          "feedRank": 18,
+          "compactHeadline": "Wyatt Johnston has a hat trick to lead the Stars to a 4-2 win over the Kraken"
+        },
+        {
+          "rank": 2,
+          "candidateIds": [
             "cand-e877280ea5e31358"
           ],
           "type": "ROSTER",
@@ -563,7 +605,7 @@
           "entities": [],
           "occurredAt": "2026-12-02T20:26:45Z",
           "timePrecision": "exact",
-          "ageHours": 3.08,
+          "ageHours": 3.6,
           "freshnessBasis": "The Kraken will be without Berkly Catton for at least five months after the Seattle forward suffered a fractured patella Saturday against the Oilers.",
           "status": "active",
           "sourceUrls": [
@@ -581,7 +623,7 @@
           "compactHeadline": "Kraken forward Berkly Catton out at least 5 months with fractured patella"
         },
         {
-          "rank": 2,
+          "rank": 3,
           "candidateIds": [
             "cand-0c7d97644cdf7527"
           ],
@@ -592,7 +634,7 @@
           "entities": [],
           "occurredAt": "2026-12-02T09:11:51Z",
           "timePrecision": "exact",
-          "ageHours": 14.33,
+          "ageHours": 14.85,
           "freshnessBasis": "San Jose Sharks (12-16-2, in the Pacific Division) vs. New York Rangers (14-12-1, in the Metropolitan Division)",
           "status": "active",
           "sourceUrls": [
@@ -610,7 +652,7 @@
           "compactHeadline": "Sharks visit the Rangers, look to stop road losing streak"
         },
         {
-          "rank": 3,
+          "rank": 4,
           "candidateIds": [
             "cand-063425fbbfa01a93"
           ],
@@ -621,7 +663,7 @@
           "entities": [],
           "occurredAt": "2026-12-02T09:11:46Z",
           "timePrecision": "exact",
-          "ageHours": 14.33,
+          "ageHours": 14.85,
           "freshnessBasis": "Minnesota Wild (19-5-6, in the Central Division) vs. Los Angeles Kings (11-12-2, in the Pacific Division)",
           "status": "active",
           "sourceUrls": [
@@ -639,7 +681,7 @@
           "compactHeadline": "Kings take on the Wild on 4-game win streak"
         },
         {
-          "rank": 4,
+          "rank": 5,
           "candidateIds": [
             "cand-259154f8b0e5d718"
           ],
@@ -650,7 +692,7 @@
           "entities": [],
           "occurredAt": "2026-12-02T09:11:44Z",
           "timePrecision": "exact",
-          "ageHours": 14.33,
+          "ageHours": 14.85,
           "freshnessBasis": "Chicago Blackhawks (12-14-2, in the Central Division) vs. Nashville Predators (14-7-6, in the Central Division)",
           "status": "active",
           "sourceUrls": [
@@ -676,176 +718,200 @@
         {
           "rank": 1,
           "candidateIds": [
-            "cand-4070824d33afd49d"
-          ],
-          "type": "SIGNING",
-          "priority": 76,
-          "headline": "Mauricio Pochettino said he will tell the Manchester United hierarchy they must be \"clinical\" in the January transfer market after a third straight league loss.",
-          "text": "Mauricio Pochettino said he will tell the Manchester United hierarchy they must be \"clinical\" in the January transfer market after a third straight league loss.",
-          "entities": [],
-          "occurredAt": "2026-12-02T23:28:26Z",
-          "timePrecision": "exact",
-          "ageHours": 0.05,
-          "freshnessBasis": "Mauricio Pochettino said he will tell the Manchester United hierarchy they must be \"clinical\" in the January transfer market after a third straight league loss.",
-          "status": "active",
-          "sourceUrls": [
-            "https://www.espn.com/soccer/story/_/id/50668339/mauricio-pochettino-man-united-transfers-january-newcastle"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-epl",
-              "url": "https://www.espn.com/soccer/story/_/id/50668339/mauricio-pochettino-man-united-transfers-january-newcastle"
-            }
-          ],
-          "id": "a415-4ca227f199a59457",
-          "feedRank": 23,
-          "compactHeadline": "Pochettino targets signings after making worst Man United start in 105 years"
-        },
-        {
-          "rank": 2,
-          "candidateIds": [
-            "cand-45e201d90dcba515"
+            "cand-943794de77964366"
           ],
           "type": "RESULT",
-          "priority": 70,
-          "headline": "Manchester United crashed to a third successive Premier League defeat under new head coach Mauricio Pochettino as Harvey Barnes' brace secured a 2-1 win for Newcastle.",
-          "text": "Manchester United crashed to a third successive Premier League defeat under new head coach Mauricio Pochettino as Harvey Barnes' brace secured a 2-1 win for Newcastle.",
+          "priority": 72,
+          "headline": "A late goal came in the 88th minute to decide Newcastle United's 2-1 win over Manchester United.",
+          "text": "A late goal came in the 88th minute to decide Newcastle United's 2-1 win over Manchester United.",
           "entities": [],
-          "occurredAt": "2026-12-02T22:49:21Z",
+          "occurredAt": "2026-12-02T20:15:00Z",
           "timePrecision": "exact",
-          "ageHours": 0.7,
-          "freshnessBasis": "Manchester United crashed to a third successive Premier League defeat under new head coach Mauricio Pochettino as Harvey Barnes' brace secured a 2-1 win for Newcastle.",
+          "ageHours": 3.8,
+          "freshnessBasis": "Highlightly final: Manchester United 1, Newcastle United 2.",
           "status": "active",
           "sourceUrls": [
+            "https://highlightly.net",
             "http://www.espn.com/soccer/report/_/gameId/401879217"
           ],
           "sources": [
+            {
+              "provider": "Highlightly",
+              "sourceId": "highlightly-football-2026-12-02",
+              "url": "https://highlightly.net"
+            },
             {
               "provider": "ESPN",
               "sourceId": "espn-epl",
               "url": "http://www.espn.com/soccer/report/_/gameId/401879217"
             }
           ],
-          "id": "a415-f5ecaa767eb03907",
+          "id": "a415-242877895eaafd9a",
+          "feedRank": 23,
+          "compactHeadline": "Late goal lifts Newcastle United beat Manchester United 2-1"
+        },
+        {
+          "rank": 2,
+          "candidateIds": [
+            "cand-fd7323e8912afe03"
+          ],
+          "type": "RESULT",
+          "priority": 76,
+          "headline": "A late goal came in the 90th minute to decide Liverpool's 2-1 win over Sunderland.",
+          "text": "A late goal came in the 90th minute to decide Liverpool's 2-1 win over Sunderland.",
+          "entities": [],
+          "occurredAt": "2026-12-02T19:30:00Z",
+          "timePrecision": "exact",
+          "ageHours": 4.55,
+          "freshnessBasis": "Highlightly final: Sunderland 1, Liverpool 2.",
+          "status": "active",
+          "sourceUrls": [
+            "https://highlightly.net"
+          ],
+          "sources": [
+            {
+              "provider": "Highlightly",
+              "sourceId": "highlightly-football-2026-12-02",
+              "url": "https://highlightly.net"
+            }
+          ],
+          "id": "a415-7d30a66ef759289c",
           "feedRank": 24,
-          "compactHeadline": "Pochettino makes worst Man United start in 105 years after loss at Newcastle"
+          "compactHeadline": "Late goal lifts Liverpool beat Sunderland 2-1"
         },
         {
           "rank": 3,
           "candidateIds": [
-            "cand-c5e4c54a058c90e4"
+            "cand-9872ad9ebcc88e25"
           ],
           "type": "RESULT",
-          "priority": 70,
-          "headline": "Erling Haaland became Manchester City's second-highest goalscorer as his side returned to winning ways with a 2-0 victory over Leeds United at the Etihad Stadium.",
-          "text": "Erling Haaland became Manchester City's second-highest goalscorer as his side returned to winning ways with a 2-0 victory over Leeds United at the Etihad Stadium.",
+          "priority": 76,
+          "headline": "A late goal came in the 90th minute to decide Chelsea's 2-1 win over Crystal Palace.",
+          "text": "A late goal came in the 90th minute to decide Chelsea's 2-1 win over Crystal Palace.",
           "entities": [],
-          "occurredAt": "2026-12-02T22:06:11Z",
+          "occurredAt": "2026-12-02T19:30:00Z",
           "timePrecision": "exact",
-          "ageHours": 1.42,
-          "freshnessBasis": "Erling Haaland became Manchester City's second-highest goalscorer as his side returned to winning ways with a 2-0 victory over Leeds United at the Etihad Stadium.",
+          "ageHours": 4.55,
+          "freshnessBasis": "Highlightly final: Crystal Palace 1, Chelsea 2.",
           "status": "active",
           "sourceUrls": [
-            "http://www.espn.com/soccer/report/_/gameId/401879218"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-epl",
-              "url": "http://www.espn.com/soccer/report/_/gameId/401879218"
-            }
-          ],
-          "id": "a415-5a62c5f25d7c0360",
-          "feedRank": 25,
-          "compactHeadline": "Haaland helps City beat Leeds for first Premier League win since October"
-        },
-        {
-          "rank": 4,
-          "candidateIds": [
-            "cand-10367aa5b7c371a0"
-          ],
-          "type": "RESULT",
-          "priority": 70,
-          "headline": "Chelsea staged a sensational stoppage-time comeback with goals from Levi Colwill and Estêvão earning a 2-1 win over Crystal Palace at Stamford Bridge.",
-          "text": "Chelsea staged a sensational stoppage-time comeback with goals from Levi Colwill and Estêvão earning a 2-1 win over Crystal Palace at Stamford Bridge.",
-          "entities": [],
-          "occurredAt": "2026-12-02T21:34:42Z",
-          "timePrecision": "exact",
-          "ageHours": 1.95,
-          "freshnessBasis": "Chelsea staged a sensational stoppage-time comeback with goals from Levi Colwill and Estêvão earning a 2-1 win over Crystal Palace at Stamford Bridge.",
-          "status": "active",
-          "sourceUrls": [
+            "https://highlightly.net",
+            "https://www.espn.com/soccer/story/_/id/50668758/chelsea-crystal-palace-xabi-alonso",
             "http://www.espn.com/soccer/report/_/gameId/401879222"
           ],
           "sources": [
+            {
+              "provider": "Highlightly",
+              "sourceId": "highlightly-football-2026-12-02",
+              "url": "https://highlightly.net"
+            },
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-epl",
+              "url": "https://www.espn.com/soccer/story/_/id/50668758/chelsea-crystal-palace-xabi-alonso"
+            },
             {
               "provider": "ESPN",
               "sourceId": "espn-epl",
               "url": "http://www.espn.com/soccer/report/_/gameId/401879222"
             }
           ],
-          "id": "a415-6aae61044def6b98",
+          "id": "a415-b798799e80ad8c04",
+          "feedRank": 25,
+          "compactHeadline": "Late goal lifts Chelsea beat Crystal Palace 2-1"
+        },
+        {
+          "rank": 4,
+          "candidateIds": [
+            "cand-34f910d3c0d836c8"
+          ],
+          "type": "RESULT",
+          "priority": 70,
+          "headline": "Erling Haaland became Manchester City's second-highest goalscorer as his side returned to winning ways with a 2-0 victory over Leeds United at the Etihad Stadium.",
+          "text": "Erling Haaland became Manchester City's second-highest goalscorer as his side returned to winning ways with a 2-0 victory over Leeds United at the Etihad Stadium.",
+          "entities": [],
+          "occurredAt": "2026-12-02T19:30:00Z",
+          "timePrecision": "exact",
+          "ageHours": 4.55,
+          "freshnessBasis": "Highlightly final: Leeds 0, Manchester City 2.",
+          "status": "active",
+          "sourceUrls": [
+            "https://highlightly.net",
+            "http://www.espn.com/soccer/report/_/gameId/401879218"
+          ],
+          "sources": [
+            {
+              "provider": "Highlightly",
+              "sourceId": "highlightly-football-2026-12-02",
+              "url": "https://highlightly.net"
+            },
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-epl",
+              "url": "http://www.espn.com/soccer/report/_/gameId/401879218"
+            }
+          ],
+          "id": "a415-df62c452a2f06ebb",
           "feedRank": 26,
-          "compactHeadline": "Estêvão completes dramatic Chelsea rally to stun Crystal Palace"
+          "compactHeadline": "Haaland helps City beat Leeds for first Premier League win since October"
         },
         {
           "rank": 5,
           "candidateIds": [
-            "cand-c4e9b0c940ab9269"
+            "cand-30a798099db4c949"
           ],
-          "type": "NEWS",
-          "priority": 64,
-          "headline": "Andoni Iraola has heaped praise on Bradley Barcola after the Liverpool forward netted a 95th-minute winner in the Reds' 2-1 victory over Sunderland.",
-          "text": "Andoni Iraola has heaped praise on Bradley Barcola after the Liverpool forward netted a 95th-minute winner in the Reds' 2-1 victory over Sunderland.",
+          "type": "RESULT",
+          "priority": 70,
+          "headline": "Highlightly final: Arsenal 1, Brentford 1.",
+          "text": "Highlightly final: Arsenal 1, Brentford 1.",
           "entities": [],
-          "occurredAt": "2026-12-02T23:25:01Z",
+          "occurredAt": "2026-12-02T20:15:00Z",
           "timePrecision": "exact",
-          "ageHours": 0.11,
-          "freshnessBasis": "Andoni Iraola has heaped praise on Bradley Barcola after the Liverpool forward netted a 95th-minute winner in the Reds' 2-1 victory over Sunderland.",
+          "ageHours": 3.8,
+          "freshnessBasis": "Highlightly final: Arsenal 1, Brentford 1.",
           "status": "active",
           "sourceUrls": [
-            "https://www.espn.com/soccer/story/_/id/50668403/bradley-barcola-andoni-iraola-liverpool-sunderland"
+            "https://highlightly.net"
           ],
           "sources": [
             {
-              "provider": "ESPN",
-              "sourceId": "espn-epl",
-              "url": "https://www.espn.com/soccer/story/_/id/50668403/bradley-barcola-andoni-iraola-liverpool-sunderland"
+              "provider": "Highlightly",
+              "sourceId": "highlightly-football-2026-12-02",
+              "url": "https://highlightly.net"
             }
           ],
-          "id": "a415-f97159eb42b265b8",
+          "id": "a415-b8691e246d6db1fb",
           "feedRank": 27,
-          "compactHeadline": "Andoni Iraola hails Bradley Barcola after Liverpool rescue act against Sunderland"
+          "compactHeadline": "Brentford and Arsenal finished tied 1-1"
         },
         {
           "rank": 6,
           "candidateIds": [
-            "cand-82af2225ef892058"
+            "cand-a4cc320124ebecc7"
           ],
-          "type": "NEWS",
-          "priority": 64,
-          "headline": "Arsenal boss Mikel Arteta has said he is \"p----d off\" with his players after Dango Ouattara's 88th-minute equaliser earned Brentford a 1-1 draw on Wednesday.",
-          "text": "Arsenal boss Mikel Arteta has said he is \"p----d off\" with his players after Dango Ouattara's 88th-minute equaliser earned Brentford a 1-1 draw on Wednesday.",
+          "type": "RESULT",
+          "priority": 70,
+          "headline": "Highlightly final: Brighton 0, Bournemouth 0.",
+          "text": "Highlightly final: Brighton 0, Bournemouth 0.",
           "entities": [],
-          "occurredAt": "2026-12-02T23:24:42Z",
+          "occurredAt": "2026-12-02T20:15:00Z",
           "timePrecision": "exact",
-          "ageHours": 0.11,
-          "freshnessBasis": "Arsenal boss Mikel Arteta has said he is \"p----d off\" with his players after Dango Ouattara's 88th-minute equaliser earned Brentford a 1-1 draw on Wednesday.",
+          "ageHours": 3.8,
+          "freshnessBasis": "Highlightly final: Brighton 0, Bournemouth 0.",
           "status": "active",
           "sourceUrls": [
-            "https://www.espn.com/soccer/story/_/id/50668399/mikel-arteta-arsenal-brentford-premier-league"
+            "https://highlightly.net"
           ],
           "sources": [
             {
-              "provider": "ESPN",
-              "sourceId": "espn-epl",
-              "url": "https://www.espn.com/soccer/story/_/id/50668399/mikel-arteta-arsenal-brentford-premier-league"
+              "provider": "Highlightly",
+              "sourceId": "highlightly-football-2026-12-02",
+              "url": "https://highlightly.net"
             }
           ],
-          "id": "a415-ce03724a12c26a10",
+          "id": "a415-0cd158f40eef1c04",
           "feedRank": 28,
-          "compactHeadline": "Arteta 'pissed off' with Arsenal players for conceding late equaliser vs. Brentford"
+          "compactHeadline": "Bournemouth and Brighton finished tied 0-0"
         }
       ]
     },
@@ -865,7 +931,7 @@
           "entities": [],
           "occurredAt": "2026-12-02T19:29:14Z",
           "timePrecision": "exact",
-          "ageHours": 4.04,
+          "ageHours": 4.56,
           "freshnessBasis": "Austin FC coach Jim Curtin took over the team Wednesday with a promise to turn a \"sleeping giant\" of a club into a playoff regular in Major League Soccer.",
           "status": "active",
           "sourceUrls": [
@@ -892,9 +958,9 @@
           "headline": "Sacramento has emerged as the leading candidate for a proposed relocation of the Vancouver Whitecaps franchise in MLS, a source confirmed to ESPN.",
           "text": "Sacramento has emerged as the leading candidate for a proposed relocation of the Vancouver Whitecaps franchise in MLS, a source confirmed to ESPN.",
           "entities": [],
-          "occurredAt": "2026-12-02T23:24:26Z",
+          "occurredAt": "2026-12-02T23:26:25Z",
           "timePrecision": "exact",
-          "ageHours": 0.12,
+          "ageHours": 0.61,
           "freshnessBasis": "Sacramento has emerged as the leading candidate for a proposed relocation of the Vancouver Whitecaps franchise in MLS, a source confirmed to ESPN.",
           "status": "active",
           "sourceUrls": [
@@ -923,7 +989,7 @@
           "entities": [],
           "occurredAt": "2026-12-02T17:35:37Z",
           "timePrecision": "exact",
-          "ageHours": 5.93,
+          "ageHours": 6.45,
           "freshnessBasis": "Inter Miami captain Lionel Messi was named in the 2026 MLS Best XI for the third consecutive year.",
           "status": "active",
           "sourceUrls": [
@@ -958,7 +1024,7 @@
           "entities": [],
           "occurredAt": "2026-12-02T20:35:49Z",
           "timePrecision": "exact",
-          "ageHours": 2.93,
+          "ageHours": 3.45,
           "freshnessBasis": "Sam Ngata followed the path of his late father, Haloti Ngata, by signing with Oregon days after his dad's death. \"I'd like to thank the man that raised me,\" Sam said.",
           "status": "active",
           "sourceUrls": [
@@ -992,7 +1058,7 @@
           "entities": [],
           "occurredAt": "2026-12-02T23:05:08Z",
           "timePrecision": "exact",
-          "ageHours": 0.44,
+          "ageHours": 0.96,
           "freshnessBasis": "Where the top 75 classes stand as the early signing period opens.",
           "status": "active",
           "sourceUrls": [
@@ -1021,7 +1087,7 @@
           "entities": [],
           "occurredAt": "2026-12-02T15:05:17Z",
           "timePrecision": "exact",
-          "ageHours": 8.44,
+          "ageHours": 8.96,
           "freshnessBasis": "Alabama fell out of the CFP's top 12 after its stunning loss to Auburn, while Indiana, which appeared to be on the outside looking in last week, moved back in at No. 11.",
           "status": "active",
           "sourceUrls": [
@@ -1041,74 +1107,36 @@
         {
           "rank": 4,
           "candidateIds": [
-            "cand-f2137f08082223e3"
+            "cand-5e6cb79345306d43"
           ],
-          "type": "SIGNING",
-          "priority": 76,
-          "headline": "Louisville quarterback Lincoln Kienholz has re-signed to return to the school in 2027, his agents told ESPN.",
-          "text": "Louisville quarterback Lincoln Kienholz has re-signed to return to the school in 2027, his agents told ESPN.",
+          "type": "NEWS",
+          "priority": 64,
+          "headline": "The Class of 2027 is coming to a close. We're tracking all the developments.",
+          "text": "The Class of 2027 is coming to a close. We're tracking all the developments.",
           "entities": [],
-          "occurredAt": "2026-12-02T02:29:34Z",
+          "occurredAt": "2026-12-02T23:50:16Z",
           "timePrecision": "exact",
-          "ageHours": 21.03,
-          "freshnessBasis": "Louisville quarterback Lincoln Kienholz has re-signed to return to the school in 2027, his agents told ESPN.",
+          "ageHours": 0.21,
+          "freshnessBasis": "The Class of 2027 is coming to a close. We're tracking all the developments.",
           "status": "active",
           "sourceUrls": [
-            "https://www.espn.com/college-football/story/_/id/50659031/qb-lincoln-kienholz-re-signs-louisville-2027"
+            "https://www.espn.com/college-football/story/_/id/50649149/early-signing-day-live"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-ncaaf",
-              "url": "https://www.espn.com/college-football/story/_/id/50659031/qb-lincoln-kienholz-re-signs-louisville-2027"
+              "url": "https://www.espn.com/college-football/story/_/id/50649149/early-signing-day-live"
             }
           ],
-          "id": "a415-e21f390b8118e536",
+          "id": "a415-52f988fb1cf3c876",
           "feedRank": 35,
-          "compactHeadline": "QB Lincoln Kienholz re-signs with Louisville for 2027 season, agents say"
+          "compactHeadline": "The best moments and top news from college football's early signing day"
         }
       ]
     }
   ],
   "specialEvents": [
-    {
-      "name": "Hero World Challenge",
-      "sport": "Golf",
-      "items": [
-        {
-          "rank": 1,
-          "candidateIds": [
-            "cand-2deb342d70a82b22"
-          ],
-          "type": "RETURN",
-          "priority": 74,
-          "headline": "Tiger Woods said he is ready to compete at this week's Hero World Challenge and described his recovery as being on the “good side.”.",
-          "text": "Tiger Woods said he is ready to compete at this week's Hero World Challenge and described his recovery as being on the “good side.”.",
-          "entities": [
-            "Tiger Woods",
-            "Hero World Challenge"
-          ],
-          "occurredAt": "2026-12-01T23:33:56Z",
-          "timePrecision": "exact",
-          "ageHours": 17.96,
-          "freshnessBasis": "Tiger Woods said he is ready for the Hero World Challenge during a Dec. 1 news conference.",
-          "status": "next",
-          "sourceUrls": [
-            "https://www.espn.com/golf/story/_/id/50654462/tiger-woods-good-side-recovery-ready-return"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-pga",
-              "url": "https://www.espn.com/golf/story/_/id/50654462/tiger-woods-good-side-recovery-ready-return"
-            }
-          ],
-          "id": "a3-special-88f192e835ac07c4",
-          "feedRank": 32,
-          "compactHeadline": "Tiger Woods says he is ready to return at Hero World Challenge"
-        }
-      ]
-    },
     {
       "name": "24 Hours of Daytona",
       "sport": "Motorsport",
@@ -1167,7 +1195,7 @@
     "version": "A4.15",
     "mode": "deterministic-grounded-source-selection",
     "reason": "openai_credit_balance_exhausted",
-    "freshCandidateCount": 135,
+    "freshCandidateCount": 140,
     "publishedItemCount": 35,
     "policy": "Use direct source candidates only; keep prior items only while still inside the 24-hour freshness window."
   }
