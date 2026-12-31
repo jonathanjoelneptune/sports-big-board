@@ -104,7 +104,9 @@ jobs:
           for folder in (root, root/'cache'):
               for f in sorted(folder.glob('*.sqlite3*')):
                   if re.fullmatch(r'[a-z0-9-]+[.]sqlite3(?:-wal|-shm)?', f.name) and not f.is_symlink():
-                      print('[guest] MiB',f.name, f.stat().st_size//1048576)
+                      # SQLite removes sidecars when the last connection closes.
+                      try: print('[guest] MiB',f.name, f.stat().st_size//1048576)
+                      except FileNotFoundError: pass
           for item in ('backups','cache/media-v2529'):
               path=root/item
               if path.is_dir():
