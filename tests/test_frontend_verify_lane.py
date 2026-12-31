@@ -37,6 +37,16 @@ assert "if: ${{ needs.classify.outputs.backend_required == 'true' }}" in verify_
 assert 'Run focused frontend verification' not in verify_section
 assert 'bash VERIFY.sh' in verify_section
 
+# Backend test changes run the same suite, without touching the VM. A
+# manual dispatch or a change to any application file still deploys.
+backend = workflow.split('\n  backend:\n', 1)[1].split('\n  pages-build:\n', 1)[0]
+assert "needs.classify.outputs.verify_only != 'true'" in backend
+assert 'verify_only' not in verify_section
+assert 'test_nfl_playlist_is_parseable_for_audit_but_retired_for_game_playback' in verify_section
+assert '"$EVENT_NAME" == push' in workflow
+assert 'git diff --quiet --no-renames "$BEFORE_SHA" "$AFTER_SHA" -- . ' in workflow
+assert "':(exclude)tests/**' ':(exclude).github/workflows/deploy-pages.yml'; then" in workflow
+
 # The backend Pages builder must only run after a successful backend deployment.
 pages_build_section = workflow.split('\n  pages-build:\n', 1)[1].split('\n  pages-deploy:\n', 1)[0]
 assert "needs.classify.outputs.backend_required == 'true'" in pages_build_section

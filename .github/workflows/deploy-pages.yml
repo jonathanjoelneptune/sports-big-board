@@ -56,6 +56,7 @@ jobs:
     outputs:
       backend_required: ${{ steps.scope.outputs.backend_required }}
       frontend_only: ${{ steps.scope.outputs.frontend_only }}
+      verify_only: ${{ steps.scope.outputs.verify_only }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -83,6 +84,13 @@ jobs:
             --after "$AFTER_SHA" \
             --github-output "$GITHUB_OUTPUT" \
             "${EXTRA[@]}"
+          # Test-only changes still run the full release suite. A rename
+          # from application code into tests must count as a runtime change.
+          if [[ "$EVENT_NAME" == push && "$BEFORE_SHA" =~ ^[a-f0-9]{40}$ && "$BEFORE_SHA" != 0000000000000000000000000000000000000000 ]] &&
+             git diff --quiet --no-renames "$BEFORE_SHA" "$AFTER_SHA" -- . ':(exclude)tests/**' ':(exclude).github/workflows/deploy-pages.yml'; then
+            echo "verify_only=true" >> "$GITHUB_OUTPUT"
+            echo "Test and verification changes only. No release switchover required."
+          fi
       - name: Materialize frontend release checkout
         if: ${{ steps.scope.outputs.frontend_only == 'true' }}
         run: python3 tools/apply_v612_release.py
@@ -136,6 +144,11 @@ jobs:
         run: python3 tools/apply_v612_release.py
       - name: Run full Sports Big Board verification
         run: bash VERIFY.sh
+      - name: Verify catalog evidence and NFL source selection
+        run: |
+          export PYTHONPATH=. SBB_STATE_DIR="$RUNNER_TEMP/sbb-source-tests"
+          python3 tests/test_history_v4_baseline.py
+          python3 tests/test_live_freshness.py LiveFreshnessTests.test_nfl_playlist_is_parseable_for_audit_but_retired_for_game_playback
       - name: Verify focused frontend lane contract
         run: python3 tests/test_frontend_verify_lane.py
       - name: Verify deploy-scope classifier
@@ -147,7 +160,7 @@ jobs:
     # Keep the transport alive for large, quiesced SQLite catalogs.
     timeout-minutes: 65
     needs: [classify, verify]
-    if: ${{ needs.classify.outputs.backend_required == 'true' }}
+    if: ${{ needs.classify.outputs.backend_required == 'true' && needs.classify.outputs.verify_only != 'true' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7

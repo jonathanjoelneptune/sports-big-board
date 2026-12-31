@@ -393,7 +393,7 @@ class LiveFreshnessTests(unittest.TestCase):
     def test_nfl_club_site_fallback_surfaces_official_full_game_highlights(self):
         from io import BytesIO
         page=b'<html><body><a href="/video/full-game-highlights-raiders-vs-texans-nfl-preseason-week-2-2026">Full Game Highlights: Raiders vs. Texans - Preseason Week 2</a></body></html>'
-        with patch.object(server,'urlopen',return_value=BytesIO(page)):
+        with patch.object(server,'urlopen',side_effect=lambda *a, **kw: BytesIO(page)):
             rows=server._nfl_team_site_video_results('2026-08-20','Las Vegas Raiders','Houston Texans')
         self.assertTrue(rows)
         self.assertTrue(rows[0]['externalOnly'])
@@ -425,11 +425,26 @@ class LiveFreshnessTests(unittest.TestCase):
         self.assertEqual(rows[0]['publishedAt'],'2025-09-08')
         self.assertEqual(rows[0]['url'],'https://www.buccaneers.com/video/full-game-highlights-falcons-bucs-win-score-23-20-week-1-2025')
 
-    def test_v414_nfl_official_playlist_extended_is_first_class_and_search_free(self):
+    def test_nfl_playlist_is_parseable_for_audit_but_retired_for_game_playback(self):
+        import inspect
+        import time
+        # The club-source policy installs after server imports. Confirm that
+        # it is active before exercising either side of the boundary.
+        deadline = time.monotonic() + 5
+        while not getattr(server._nfl_youtube_playlist_results, '__sbbNflClubSourceCutover', False):
+            if time.monotonic() >= deadline:
+                self.fail('NFL club-source policy did not install')
+            time.sleep(0.02)
+        guarded = server._nfl_youtube_playlist_results
+        parser = inspect.getclosurevars(guarded).nonlocals['original_playlist_results']
         playlist={'playlistId':'PLweek16','title':'Week 16 - 2025 Season','seasonYear':2025}
         item={'id':'nfl-playlist-PLweek16-long','youtubeId':'long','league':'NFL','title':'Buffalo Bills vs. Cleveland Browns | 2025 Week 16 Game Highlights','description':'Official NFL game recap','durationSeconds':720,'duration':720,'source':'NFL','sourceLabel':'NFL','sourceType':'official-nfl-youtube-playlist','provider':'YOUTUBE','verifiedPlayable':True,'embedValidated':True,'validationState':'VERIFIED','externalUrl':'https://www.youtube.com/watch?v=long','officialChannelId':server.NFL_YOUTUBE_CHANNEL_ID,'officialPlaylistId':'PLweek16','officialPlaylistTitle':'Week 16 - 2025 Season','discoverySourceFamily':'nfl-youtube-playlist','overview':True,'programType':'recap'}
-        with patch.object(server,'_nfl_candidate_recap_playlists',return_value=[playlist]), patch.object(server,'_nfl_youtube_playlist_items',return_value=[item]):
-            rows=server._nfl_youtube_playlist_results('2025-12-21','Buffalo Bills','Cleveland Browns',objective='extended')
+        with patch.object(server,'_nfl_candidate_recap_playlists',return_value=[playlist]) as catalog, patch.object(server,'_nfl_youtube_playlist_items',return_value=[item]) as fetch:
+            for objective in ('quick', 'extended'):
+                self.assertEqual(guarded('2025-12-21','Buffalo Bills','Cleveland Browns',objective=objective), [])
+            catalog.assert_not_called()
+            fetch.assert_not_called()
+            rows=parser('2025-12-21','Buffalo Bills','Cleveland Browns',objective='extended')
         self.assertEqual(len(rows),1)
         self.assertEqual(rows[0]['youtubeId'],'long')
         self.assertEqual(rows[0]['mediaObjective'],'EXTENDED')
