@@ -6,6 +6,9 @@ on:
     # Sports Ticker refreshes are data-only sidecar updates. They must not
     # restart the cloud backend or canonical Media Audit worker.
     paths-ignore:
+      # Workflow-only maintenance must not re-run an active VM migration.
+      - '.github/workflows/storage-check.yml'
+      - '.github/workflows/deploy-pages.yml'
       - 'data/sports-ticker.json'
       - 'data/sports-ticker.txt'
       - 'data/sports-ticker-run-log.json'

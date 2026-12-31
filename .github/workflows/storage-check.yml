@@ -1,0 +1,61 @@
+name: Inspect Sports Big Board storage
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/storage-check.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  inspect:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v3
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+      - name: Inspect only the approved VM and volumes
+        run: |
+          python3 -I - <<'PY'
+          import subprocess, json
+          vm, zone = 'sports-big-board', 'us-west2-b'
+          def describe(kind, name):
+              args = ['gcloud', 'compute', kind, 'describe', name, '--project=sportsbigboard', '--format=json']
+              if kind != 'snapshots':
+                  args += ['--zone', zone]
+              result = subprocess.run(args, capture_output=True, timeout=30)
+              if result.returncode:
+                  print('[inspect]', kind, name, 'not found or unreadable')
+                  return {}
+              return json.loads(result.stdout)
+          instance = describe('instances', vm)
+          if not instance:
+              raise SystemExit('Unable to inspect VM')
+          scopes = {s.rsplit('/',1)[-1] for acct in instance.get('serviceAccounts',[]) for s in acct.get('scopes',[])}
+          print('[inspect] VM', instance.get('status'), 'storage write scope',
+                bool(scopes & {'devstorage.read_write','devstorage.full_control','cloud-platform'}))
+          attached = {row['source'] for row in instance['disks']}
+          for name in (vm, vm+'-data', vm+'-media-cache'):
+              disk = describe('disks', name)
+              if disk:
+                  print('[inspect]', name, disk['sizeGb'], 'GB', disk['status'],
+                        'attached', disk['selfLink'] in attached, 'daily policy',
+                        any(s.endswith('/sbb-data-daily-7d') for s in disk.get('resourcePolicies', [])))
+              if name != vm+'-media-cache':
+                  snap = describe('snapshots', name+'-before-sbb-6119')
+                  if snap:
+                      print('[inspect] snapshot', name, snap['status'], 'source verified',
+                            snap.get('sourceDiskId') == disk.get('id'), 'created', snap.get('creationTimestamp'))
+          PY
