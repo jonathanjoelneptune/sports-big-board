@@ -44,8 +44,8 @@ def trim(state, dedicated):
 def check(db):
     with closing(sqlite3.connect(db.as_uri() + '?mode=ro', uri=True, timeout=5)) as conn:
         conn.execute("PRAGMA query_only=ON")
-        if conn.execute("PRAGMA quick_check(1)").fetchone() != ('ok',):
-            raise RuntimeError("SQLite quick_check failed. Preserve catalog and review backups")
+        # The immediately following ensure_history_v4 --check-only runs the
+        # full SQLite page and foreign key checks. Do not scan every page twice.
         if not conn.execute("SELECT 1 FROM history_catalog_meta LIMIT 1").fetchone():
             raise RuntimeError("Missing catalog schema metadata")
 
@@ -66,7 +66,7 @@ def main():
     if usage.free < needed:
         raise RuntimeError('Insufficient headroom. Expand the data volume before retrying')
     check(db)
-    print('[storage] Existing SQLite catalog passed quick_check')
+    print('[storage] Existing catalog opened read-only. Starting full integrity check.')
 
 
 if __name__ == '__main__':

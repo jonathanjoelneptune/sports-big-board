@@ -12,7 +12,10 @@ assert 'prune_daily_backups' not in deploy and '-delete' not in deploy
 assert 'db.stat().st_size + GIB // 2' in preflight
 assert 'max(GIB, usage.total // 5' in preflight
 assert 'storage_preflight.py' in deploy
-assert 'PRAGMA quick_check' in preflight
+checker = (ROOT / "tools/ensure_history_v4.py").read_text()
+assert "PRAGMA quick_check" not in preflight
+assert "PRAGMA quick_check" in checker and "PRAGMA foreign_key_check" in checker
+assert "--check-only" in deploy and "before.get('sqliteOk') is not True" in deploy
 
 for forbidden in (
     'rm -f -- "$STATE_DIR/cache/history.sqlite3"',

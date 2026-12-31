@@ -100,23 +100,38 @@ class PrivateBucket:
             if response.status not in (200, 201):
                 raise Failure(f'upload_http_{response.status}')
 
-    def get(self, name, path, limit):
+    def _read(self, name, limit):
         uri = '/download' + self.base + '/' + quote(name, safe='') + '?alt=media'
         with closing(http.client.HTTPSConnection('storage.googleapis.com', timeout=120)) as conn:
             conn.request("GET", uri, headers=self._headers())
             response = conn.getresponse()
             if response.status != 200:
                 raise Failure(f'download_http_{response.status}')
-            with path.open('xb') as data:
-                while True:
-                    block = response.read(min(MIB, limit + 1))
-                    if not block:
-                        break
-                    if len(block) > limit:
-                        raise Failure("unexpected_size")
-                    room(path.parent, len(block))
-                    data.write(block)
-                    limit -= len(block)
+            while True:
+                block = response.read(min(MIB, limit + 1))
+                if not block:
+                    break
+                if len(block) > limit:
+                    raise Failure("unexpected_size")
+                limit -= len(block)
+                yield block
+
+    def get(self, name, path, limit):
+        with path.open('xb') as data:
+            for block in self._read(name, limit):
+                room(path.parent, len(block))
+                data.write(block)
+
+    def verify(self, name, details):
+        # Compare every downloaded byte with the standalone SQLite file that
+        # passed quick_check, without requiring a second full copy on disk.
+        digest = hashlib.sha256()
+        size = 0
+        for block in self._read(name, details['bytes']):
+            size += len(block)
+            digest.update(block)
+        if size != details['bytes'] or digest.hexdigest() != details['sha256']:
+            raise Failure("readback_mismatch")
 
 
 def fetch_db(bucket, prefix, family, details, directory):
@@ -134,8 +149,7 @@ def publish(bucket, backup_id, files, stage):
     for family, details in files.items():
         name = family + '.sqlite3'
         bucket.put(prefix + name, stage / name)
-        with tempfile.TemporaryDirectory(dir=stage) as check:
-            fetch_db(bucket, prefix, family, details, Path(check))
+        bucket.verify(prefix + name, details)
     # Only complete, downloaded and validated sets get a manifest.
     manifest = stage / 'manifest.json'
     manifest.write_text(json.dumps({'backupId': backup_id, 'files': files}, sort_keys=True))
@@ -227,7 +241,7 @@ def backup(state, bucket_name):
                 with closing(sqlite3.connect(source.as_uri() + '?mode=ro', uri=True)) as db:
                     sizes.append(db.execute('PRAGMA page_size').fetchone()[0] *
                                  db.execute('PRAGMA page_count').fetchone()[0])
-            room(backups, sum(sizes) + (max(sizes) if bucket_name else 0))
+            room(backups, sum(sizes) + MIB)
             with tempfile.TemporaryDirectory(prefix='.sbb-backup-', dir=backups) as tmp:
                 stage = Path(tmp)
                 files = {f: copy_db(src, stage / (f + '.sqlite3')) for f, src in sources.items()}

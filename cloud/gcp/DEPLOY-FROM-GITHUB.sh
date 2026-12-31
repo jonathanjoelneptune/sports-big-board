@@ -196,11 +196,11 @@ SHA="${SBB_RELEASE_SHA:?}"
 ARCHIVE="${SBB_REMOTE_ARCHIVE:?}"
 APP_BASE="/opt/sports-big-board"
 CURRENT_LINK="$APP_BASE/current"
-PREVIOUS="$(readlink -f "$CURRENT_LINK")"
 STATE_DIR="/var/lib/sports-big-board"
 HISTORY_DB="$STATE_DIR/cache/history.sqlite3"
 exec 9>/run/lock/sbb-deploy.lock
-flock -n 9
+flock -w 900 9
+PREVIOUS="$(readlink -f "$CURRENT_LINK")"
 mountpoint -q "$STATE_DIR"
 mountpoint -q /var/lib/sbb-media-cache
 [[ -s "$HISTORY_DB" && -d "$PREVIOUS" && -s "$ARCHIVE" ]]
@@ -210,10 +210,6 @@ WORK="$(mktemp -d /run/sbb-preflight.XXXXXX)"
 trap 'rm -f /run/sbb-deploying "$ARCHIVE"; rm -rf "$WORK"; systemctl start sports-big-board-backup.timer || true' EXIT
 touch /run/sbb-deploying
 systemctl stop sports-big-board-backup.timer
-if systemctl is-active --quiet sports-big-board-backup; then
-  echo "Backup in progress. Retry when complete."
-  exit 1
-fi
 rollback(){
   trap - ERR
   echo "[deploy] Rolling back application only. Preserving catalog, WAL, SHM and all backups."
@@ -259,6 +255,34 @@ elif new not in text:
     raise SystemExit('database-authority audit-only contract not found')
 PY
 
+# A maintenance retry must not interrupt a healthy board or repeat a multi-GB
+# scan. Compare all deployed inputs except known CI, test and maintenance files.
+# The active release remains immutable. Only replace the standalone backup
+# helper when both services are already on this exact running generation.
+if [[ -s "$PREVIOUS/VERSION" && "$(cat "$PREVIOUS/VERSION")" == "$VERSION" ]] &&
+   [[ -f /etc/systemd/system/sports-big-board.service.d/90-media-cache.conf ]] &&
+   systemctl is-active --quiet sports-big-board-health-guard.timer &&
+   curl -fsS --max-time 8 http://127.0.0.1:8080/api/status > "$WORK/main.json" &&
+   curl -fsS --max-time 8 http://127.0.0.1:8091/status > "$WORK/audit.json" &&
+   python3 -I "$RELEASE_DIR/cloud/vm/maintenance_match.py" "$PREVIOUS" "$RELEASE_DIR" "$WORK"; then
+  echo "[deploy] Both services already match the verified runtime. Applying backup maintenance without restarting."
+  install -D -m 0755 "$RELEASE_DIR/cloud/vm/backup_state.py" /usr/local/libexec/sbb-backup-next.py
+  mv -f /usr/local/libexec/sbb-backup-next.py /usr/local/libexec/sbb-backup.py
+  install -d /etc/systemd/system/sports-big-board-backup.service.d
+  cat > /etc/systemd/system/sports-big-board-backup.service.d/20-backup-runner.conf <<'UNIT'
+[Service]
+ExecStart=
+ExecStart=/usr/bin/python3 -I /usr/local/libexec/sbb-backup.py
+UNIT
+  systemctl daemon-reload
+  systemctl enable --now sports-big-board-backup.timer
+  rm -rf "$RELEASE_DIR"
+  exit 0
+fi
+if systemctl is-active --quiet sports-big-board-backup; then
+  echo "Backup in progress. Retry when complete."
+  exit 1
+fi
 # Stop writers. Never rebuild on a failed check or create an empty replacement.
 systemctl stop sports-big-board-media-audit sports-big-board
 if ! runuser -u sportsbigboard -- /usr/bin/python3 -I "$RELEASE_DIR/cloud/vm/storage_preflight.py" --dedicated; then
@@ -275,6 +299,8 @@ python3 - "$WORK/catalog.json" <<'CATALOG'
 import sys, json
 d = json.load(open(sys.argv[1]))
 before = d.get('before') or {}
+if before.get('sqliteOk') is not True or before.get('foreignKeyViolations') != 0:
+    raise SystemExit('Integrity check failed. Keep the catalog and recovery points intact.')
 if d.get('ok') is not True or not before.get('exists') or before.get('needsRebuild') is not False or not d.get('structuralOk'):
     raise SystemExit('Existing catalog failed structural checks. No automatic rebuild.')
 print('[deploy] Structurally healthy normalized catalog preserved in place.')
@@ -302,6 +328,7 @@ TimeoutStartSec=45min
 Nice=12
 IOSchedulingClass=idle
 UNIT
+rm -f /etc/systemd/system/sports-big-board-backup.service.d/20-backup-runner.conf
 systemctl daemon-reload
 systemctl reset-failed sports-big-board sports-big-board-media-audit || true
 ln -sfn "$RELEASE_DIR" "$CURRENT_LINK"

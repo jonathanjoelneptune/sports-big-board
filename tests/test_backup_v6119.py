@@ -16,7 +16,7 @@ import backup_state as backup
 sys.path.pop(0)
 
 
-class MemoryBucket:
+class MemoryBucket(backup.PrivateBucket):
     def __init__(self):
         self.objects = {}
 
@@ -24,6 +24,9 @@ class MemoryBucket:
         if name in self.objects:
             raise backup.Failure('upload_http_412')
         self.objects[name] = path.read_bytes()
+
+    def _read(self, name, limit):
+        yield self.objects[name]
 
     def get(self, name, path, limit):
         data = self.objects[name]
@@ -87,14 +90,25 @@ class BackupTests(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             backup.restore(self.bucket, health['backupId'], self.history.parent)
 
+    def test_readback_stream_hash_with_space_for_one_copy_only(self):
+        total = 50 * 1024**3
+        one = self.history.stat().st_size + self.games.stat().st_size
+        free = total // 5 + one + backup.MIB
+        with patch.object(backup.shutil, 'disk_usage', return_value=SimpleNamespace(total=total, free=free)):
+            self.assertTrue(self.take()['remoteVerified'])
+        data = self.history.read_bytes()
+        with patch.object(self.bucket, '_read', return_value=[data[:2],data[2:]]):
+            self.bucket.verify('test', backup.describe(self.history))
+        with patch.object(self.bucket, '_read', return_value=[b'X',data[1:]]):
+            with self.assertRaisesRegex(backup.Failure, 'readback_mismatch'):
+                self.bucket.verify('test', backup.describe(self.history))
+
     def test_remote_corruption_preserves_local_and_previous_success(self):
         good = self.take()
         self.assertTrue(good['ok'])
-        original_get = self.bucket.get
-        def corrupt(name, path, limit):
-            original_get(name, path, limit)
-            path.write_bytes(b'wrong bytes')
-        with patch.object(self.bucket, 'get', side_effect=corrupt):
+        def corrupt(name, limit):
+            yield b'wrong bytes'
+        with patch.object(self.bucket, '_read', side_effect=corrupt):
             bad = self.take(2)
         self.assertEqual(bad['error'], 'readback_mismatch')
         self.assertFalse(bad['ok'])
