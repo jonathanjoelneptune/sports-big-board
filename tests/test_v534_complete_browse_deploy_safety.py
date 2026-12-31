@@ -35,17 +35,17 @@ for forbidden in [
 ]:
     assert forbidden not in js, forbidden
 
-# Deployment must reclaim the stale rollback copies that caused disk exhaustion,
+# Deployment must check the volumes and recover space from disposable media,
 # avoid making another full relationship-only snapshot, and make audit-only
 # dispatch pure before server startup.
 for token in [
-    "history-pre-relation-repair-v*.sqlite3",
-    '[storage] Reclaiming stale deployment-only storage before upload',
+    "storage_preflight.py",
+    'MOUNT-STORAGE.sh',
     '--check-only',
     'Structurally healthy normalized catalog preserved in place',
     'database-authority audit-only contract not found',
     '"event": _event_audit(self), "collection": _collection_audit(self)',
-    'less than 256 MiB free after safe cleanup',
+    'mountpoint -q "$STATE_DIR"',
 ]:
     assert token in deploy, token
 

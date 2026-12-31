@@ -15,8 +15,10 @@ fi
 
 echo "[media-audit] Installing canonical headless-browser runtime..."
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -y >/dev/null
-apt-get install -y python3-venv curl ca-certificates >/dev/null
+if [[ ! -x "$VENV/bin/python" ]] || ! command -v google-chrome-stable >/dev/null 2>&1; then
+  apt-get update -y >/dev/null
+  apt-get install -y python3-venv curl ca-certificates >/dev/null
+fi
 
 if ! command -v google-chrome-stable >/dev/null 2>&1; then
   echo "[media-audit] Installing Google Chrome stable..."
@@ -112,16 +114,14 @@ PY
 for attempt in {1..30}; do
   if curl -fsS --max-time 5 http://127.0.0.1:8091/status > /tmp/sbb-media-audit-health.json; then
     echo "[media-audit] canonical audit service is healthy"
-    cat /tmp/sbb-media-audit-health.json
+    rm -f /tmp/sbb-media-audit-health.json
     exit 0
   fi
   if ! systemctl is-active --quiet "$SERVICE"; then
-    journalctl -u "$SERVICE" --no-pager -n 80 || true
     exit 1
   fi
   sleep 2
 done
 
 echo "[media-audit] service failed health check"
-journalctl -u "$SERVICE" --no-pager -n 100 || true
 exit 1

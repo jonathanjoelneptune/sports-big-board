@@ -6,19 +6,13 @@ deploy = (ROOT / 'cloud' / 'gcp' / 'DEPLOY-FROM-GITHUB.sh').read_text(encoding='
 backup = (ROOT / 'cloud' / 'vm' / 'backup_state.py').read_text(encoding='utf-8')
 materializer = (ROOT / 'tools' / 'apply_v6116_release.py').read_text(encoding='utf-8')
 
-# Deployment cleanup may prune only timestamped daily recovery copies. The live
-# catalog path is inspected for size/headroom but is never a deletion target.
-for token in (
-    'prune_daily_backups history 3',
-    'prune_daily_backups game-centers 3',
-    'prune_daily_backups history 1',
-    'prune_daily_backups game-centers 1',
-    'REQUIRED_KB=1048576',
-    'HISTORY_KB + 524288',
-    'Live catalog was not touched',
-    "-name \"${family}-????????T??????Z.sqlite3\"",
-):
-    assert token in deploy, token
+# Only the verified daily job owns backup retention. Deployments preserve all copies.
+preflight = (ROOT / 'cloud/vm/storage_preflight.py').read_text()
+assert 'prune_daily_backups' not in deploy and '-delete' not in deploy
+assert 'db.stat().st_size + GIB // 2' in preflight
+assert 'max(GIB, usage.total // 5' in preflight
+assert 'storage_preflight.py' in deploy
+assert 'PRAGMA quick_check' in preflight
 
 for forbidden in (
     'rm -f -- "$STATE_DIR/cache/history.sqlite3"',

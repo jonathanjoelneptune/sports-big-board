@@ -292,7 +292,7 @@ class HistoryV4BaselineTests(unittest.TestCase):
         for path in (ROOT/"start.sh",ROOT/"START-ANDROID.sh",ROOT/"START SPORTS BIG BOARD.bat",ROOT/"cloud/vm/INSTALL-STAGE1.sh",ROOT/"cloud/gcp/DEPLOY-FROM-GITHUB.sh"):
             self.assertIn("ensure_history_v4.py",path.read_text())
         deploy=(ROOT/"cloud/gcp/DEPLOY-FROM-GITHUB.sh").read_text()
-        self.assertIn("MIGRATION_BACKUP",deploy); self.assertIn("Restored pre-deploy history catalog",deploy)
+        self.assertIn("--check-only", deploy); self.assertNotIn('cp -f "$MIGRATION_BACKUP"', deploy)
 
 
 

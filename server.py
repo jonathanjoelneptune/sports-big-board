@@ -30,6 +30,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from sbb.competition_registry import COMPETITIONS, catalog as competition_catalog, enabled_ids as enabled_competition_ids
 from sbb.provider_registry import SPORT_API, BASE_URL, MEDIA_ADAPTERS, media_adapters_for
+from sbb.media_storage import ActiveStreams, MediaStorage
 from sbb.media_work_scheduler import MediaWorkScheduler, PRIORITY as MEDIA_PRIORITY
 from sbb.game_center import fetch_mlb_game_center, fetch_espn_game_center, normalize_highlightly_game_center, game_center_coverage, merge_game_centers
 from sbb.media_classifier import annotate as annotate_media_tier
@@ -7631,8 +7632,7 @@ def _program_rank_state():
 # v2.5.30 transport cache. This cache is deliberately independent from the
 # browser/A-B playback ownership state. It only makes bytes local; the browser
 # PlaybackController remains the sole authority that can make media active.
-MEDIA_FILE_CACHE_DIR = CACHE_DIR / "media-v2529"
-MEDIA_FILE_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+MEDIA_FILE_CACHE_DIR = pathlib.Path(os.environ.get("SBB_MEDIA_CACHE_DIR") or CACHE_DIR / "media-v2529")
 # v4.1.21: four megabytes was not enough runway for some NFL/ESPN MP4s on
 # mobile. Stage a real 16 MB startup window so playback can run locally while
 # the remainder/full file is fetched in the background.
@@ -7651,7 +7651,12 @@ MEDIA_WORK_SCHEDULER = MediaWorkScheduler(workers=4, name="sbb-media-work")
 GAME_CENTER_WORK_SCHEDULER = MediaWorkScheduler(workers=8, name="sbb-game-center-work")
 MEDIA_FILE_CACHE_JOBS = {}
 MEDIA_FILE_CACHE_FULL_JOBS = {}
-MEDIA_FILE_CACHE_ACTIVE_STREAMS = set()
+MEDIA_FILE_CACHE_ACTIVE_STREAMS = ActiveStreams()
+MEDIA_STORAGE = MediaStorage(
+    MEDIA_FILE_CACHE_DIR, STATE_DIR, MEDIA_FILE_CACHE_MAX_BYTES, MEDIA_FILE_CACHE_TTL,
+    MEDIA_FILE_CACHE_LOCK, MEDIA_FILE_CACHE_JOBS, MEDIA_FILE_CACHE_FULL_JOBS, MEDIA_FILE_CACHE_ACTIVE_STREAMS,
+    require_mount=os.environ.get("SBB_MEDIA_CACHE_REQUIRE_MOUNT", "0").lower() in ("1","yes","true","on"),
+)
 MEDIA_PLAYBACK_PRESSURE = {"until":0.0,"lastEvent":"","lastAt":0.0,"mediaKey":""}
 MEDIA_FILE_CACHE_STATS = {"requests":0,"fullHits":0,"rangeHits":0,"misses":0,"prepared":0,"fullReady":0,"errors":0,"lastError":"","fullYielded":0}
 
@@ -7678,8 +7683,10 @@ def _media_cache_paths(media_url):
         "chunkDir":MEDIA_FILE_CACHE_DIR / (key+".chunks")
     }
 
-def _media_chunk_path(paths,index):
-    d=paths["chunkDir"]; d.mkdir(parents=True,exist_ok=True); return d / f"{int(index):05d}.part"
+def _media_chunk_path(paths,index,create=True):
+    d=paths["chunkDir"]
+    if create and MEDIA_STORAGE.writable() and not d.is_symlink(): d.mkdir(exist_ok=True)
+    return d / f"{int(index):05d}.part"
 
 def _media_chunk_bounds(index,total):
     start=int(index)*MEDIA_FILE_CACHE_CHUNK_BYTES; return start,min(int(total)-1,start+MEDIA_FILE_CACHE_CHUNK_BYTES-1)
@@ -7712,6 +7719,7 @@ def _media_diag(media_url, mode, **extra):
 
 def _media_cache_meta(media_url):
     paths=_media_cache_paths(media_url)
+    if not MEDIA_STORAGE.available(): return {"url":media_url, "key":paths["key"], "paths":paths}
     try:
         meta=json.loads(paths["meta"].read_text(encoding="utf-8"))
         if not isinstance(meta,dict): meta={}
@@ -7725,9 +7733,7 @@ def _media_cache_save(meta):
     payload={k:v for k,v in meta.items() if k!="paths"}
     payload["updatedAt"]=time.time()
     try:
-        tmp=paths["meta"].with_suffix(".json.tmp")
-        tmp.write_text(json.dumps(payload,ensure_ascii=False),encoding="utf-8")
-        tmp.replace(paths["meta"])
+        MEDIA_STORAGE.save_meta(paths["meta"],json.dumps(payload,ensure_ascii=False).encode("utf-8"))
     except Exception:
         pass
 
@@ -7769,12 +7775,12 @@ def _fetch_media_range_to_file(media_url,start,end,path):
         actual_end=cr[1] if cr else actual_start+content_length-1
         total=cr[2] if cr else (content_length if status==200 and content_length else None)
         tmp=path.with_suffix(path.suffix+".tmp")
-        with tmp.open("wb") as out:
+        with MEDIA_STORAGE.open_temp(tmp) as out:
             while True:
                 chunk=resp.read(256*1024)
                 if not chunk: break
                 out.write(chunk)
-        tmp.replace(path)
+        MEDIA_STORAGE.publish(tmp,path)
         return {
             "start":actual_start,"end":actual_end,"total":total,
             "contentType":resp.headers.get("Content-Type") or "video/mp4",
@@ -7793,14 +7799,13 @@ def _media_cache_download_full(media_url):
         if _media_foreground_busy():
             with MEDIA_FILE_CACHE_LOCK: MEDIA_FILE_CACHE_STATS["fullYielded"]+=1
             return "DEFERRED_FOR_PLAYBACK"
-        try: _media_cache_cleanup()
-        except Exception: pass
+        if not MEDIA_STORAGE.writable(): return
         req=Request(media_url,headers=_media_request_headers(media_url=media_url))
         with urlopen(req,timeout=35) as resp:
             status=getattr(resp,"status",200)
             if status not in (200,206): return
             tmp=paths["tmp"]; yielded=False
-            with tmp.open("wb") as out:
+            with MEDIA_STORAGE.open_temp(tmp) as out:
                 while True:
                     if _media_foreground_busy():
                         yielded=True; break
@@ -7822,7 +7827,7 @@ def _media_cache_download_full(media_url):
                 try: tmp.unlink()
                 except Exception: pass
                 return
-            tmp.replace(paths["full"])
+            MEDIA_STORAGE.publish(tmp,paths["full"])
             meta.update({
                 "total":size,"fullReady":True,"fullSize":size,
                 "contentType":resp.headers.get("Content-Type") or meta.get("contentType") or "video/mp4",
@@ -7843,7 +7848,7 @@ def _media_cache_download_full(media_url):
             MEDIA_FILE_CACHE_FULL_JOBS.pop(_media_cache_key(media_url),None)
 
 def _schedule_media_cache_full(media_url,total):
-    if not total or total>MEDIA_FILE_CACHE_FULL_MAX_BYTES: return False
+    if not total or total>MEDIA_FILE_CACHE_FULL_MAX_BYTES or not MEDIA_STORAGE.writable(): return False
     paths=_media_cache_paths(media_url)
     if paths["full"].exists() and paths["full"].stat().st_size>=total: return True
     key=paths["key"]
@@ -7857,6 +7862,7 @@ def _media_cache_prepare(media_url,event_id="",media_date="",priority=0):
     if not _media_host_allowed(media_url): return
     paths=_media_cache_paths(media_url)
     try:
+        if not MEDIA_STORAGE.writable(): return
         meta=_media_cache_meta(media_url)
         meta.update({"eventId":str(event_id or meta.get("eventId") or meta.get("gamePk") or ""),"gamePk":str(meta.get("gamePk") or (event_id if str(event_id).isdigit() else "")),"date":str(media_date or meta.get("date") or ""),"lastWantedAt":time.time(),"priority":priority})
         # Stage the first 16 MB. This is intentionally large enough to leave the
@@ -7869,13 +7875,13 @@ def _media_cache_prepare(media_url,event_id="",media_date="",priority=0):
         # Some CDNs ignore Range and hand us the complete file. Promote that
         # response directly rather than storing a full MP4 under the .head name.
         if total and paths["head"].exists() and paths["head"].stat().st_size>=total:
-            paths["head"].replace(paths["full"]); meta["fullReady"]=True; meta["fullSize"]=total; meta["headSize"]=0
+            MEDIA_STORAGE.publish(paths["head"],paths["full"]); meta["fullReady"]=True; meta["fullSize"]=total; meta["headSize"]=0
         if total and total>MEDIA_FILE_CACHE_HEAD_BYTES and not meta.get("fullReady"):
             # v4.2.2: extend the startup runway with fixed 8 MB chunks. The first
             # 16 MB remains backwards-compatible as HEAD; chunks 2+ keep playback
             # local while the low-priority full-file cache finishes.
             for idx in range(2,min(MEDIA_FILE_CACHE_PREFETCH_CHUNKS,(total+MEDIA_FILE_CACHE_CHUNK_BYTES-1)//MEDIA_FILE_CACHE_CHUNK_BYTES)):
-                cstart,cend=_media_chunk_bounds(idx,total); cpath=_media_chunk_path(paths,idx)
+                cstart,cend=_media_chunk_bounds(idx,total); cpath=_media_chunk_path(paths,idx,create=False)
                 if cpath.exists() and cpath.stat().st_size>=cend-cstart+1: continue
                 info=_fetch_media_range_to_file(media_url,cstart,cend,cpath)
                 if int(info.get("start") or cstart)!=cstart:
@@ -7902,7 +7908,7 @@ def _media_cache_prepare(media_url,event_id="",media_date="",priority=0):
             MEDIA_FILE_CACHE_JOBS.pop(paths["key"],None)
 
 def schedule_media_cache_prepare(media_url,event_id="",media_date="",priority=0,priority_class=""):
-    if _history_playback_suspended():
+    if _history_playback_suspended() or not MEDIA_STORAGE.writable():
         return False
     priority_class=str(priority_class or "").upper()
     if not _media_host_allowed(media_url): return False
@@ -7923,6 +7929,7 @@ def schedule_media_cache_prepare(media_url,event_id="",media_date="",priority=0,
         MEDIA_FILE_CACHE_JOBS[key]=fut
     return True
 
+@MEDIA_STORAGE.protect_reads(_media_cache_key)
 def _media_cache_serve(handler,media_url,range_header):
     paths=_media_cache_paths(media_url); meta=_media_cache_meta(media_url)
     full=paths["full"]
@@ -7942,7 +7949,7 @@ def _media_cache_serve(handler,media_url,range_header):
         elif paths["tail"].exists() and start>=ts and end<=te:
             source=paths["tail"]; file_offset=start-ts; label="TAIL"
         else:
-            idx=start//MEDIA_FILE_CACHE_CHUNK_BYTES; cstart,cend=_media_chunk_bounds(idx,total); cpath=_media_chunk_path(paths,idx)
+            idx=start//MEDIA_FILE_CACHE_CHUNK_BYTES; cstart,cend=_media_chunk_bounds(idx,total); cpath=_media_chunk_path(paths,idx,create=False)
             if cpath.exists() and start>=cstart and end<=cend and cpath.stat().st_size>=end-cstart+1:
                 source=cpath; file_offset=start-cstart; label=f"CHUNK-{idx}"
     if source is None: return False
@@ -7975,6 +7982,7 @@ def _media_cache_serve(handler,media_url,range_header):
     print(f"[SBB media-cache] HIT-{label} bytes={start}-{end}/{total}",flush=True)
     return True
 
+@MEDIA_STORAGE.protect_reads(_media_cache_key)
 def _media_cache_serve_hybrid_head(handler,media_url,range_header,event_id="",media_date=""):
     """Serve a spanning/open-ended range with cached startup bytes first.
 
@@ -7993,17 +8001,15 @@ def _media_cache_serve_hybrid_head(handler,media_url,range_header,event_id="",me
     if start<hs or start>he or end<=he: return False
     cached_end=min(he,end); cached_len=cached_end-start+1; next_start=cached_end+1
     if cached_len<=0: return False
-    key=paths["key"]
     with MEDIA_FILE_CACHE_LOCK:
         MEDIA_FILE_CACHE_STATS["requests"]+=1; MEDIA_FILE_CACHE_STATS["rangeHits"]+=1
-        MEDIA_FILE_CACHE_ACTIVE_STREAMS.add(key)
     full_capture=bool(start==0 and end==total-1 and total<=MEDIA_FILE_CACHE_FULL_MAX_BYTES)
     full_tmp=paths["full"].with_suffix('.mp4.hybridtmp') if full_capture else None
     capture=None; captured_total=0; client_connected=True
     try:
         if full_tmp:
             try:
-                capture=full_tmp.open('wb')
+                capture=MEDIA_STORAGE.open_temp(full_tmp)
                 with paths["head"].open('rb') as src:
                     remaining=cached_end+1
                     while remaining>0:
@@ -8011,10 +8017,8 @@ def _media_cache_serve_hybrid_head(handler,media_url,range_header,event_id="",me
                         if not piece: break
                         capture.write(piece); remaining-=len(piece); captured_total+=len(piece)
             except Exception:
-                try:
-                    if capture: capture.close()
-                except Exception: pass
-                capture=None; captured_total=0
+                if capture: capture.abort()
+                capture=None; full_tmp=None; captured_total=0
         handler.send_response(206)
         handler.send_header("Content-Type",meta.get("contentType") or "video/mp4")
         handler.send_header("Accept-Ranges","bytes")
@@ -8041,7 +8045,7 @@ def _media_cache_serve_hybrid_head(handler,media_url,range_header,event_id="",me
             return True
         # Continue through any fixed chunks already prefetched before touching the CDN.
         while next_start<=end and next_start % MEDIA_FILE_CACHE_CHUNK_BYTES==0:
-            idx=next_start//MEDIA_FILE_CACHE_CHUNK_BYTES; cstart,cend=_media_chunk_bounds(idx,total); cpath=_media_chunk_path(paths,idx)
+            idx=next_start//MEDIA_FILE_CACHE_CHUNK_BYTES; cstart,cend=_media_chunk_bounds(idx,total); cpath=_media_chunk_path(paths,idx,create=False)
             if not cpath.exists() or cpath.stat().st_size < cend-cstart+1: break
             upto=min(cend,end)
             with cpath.open('rb') as cf:
@@ -8049,6 +8053,9 @@ def _media_cache_serve_hybrid_head(handler,media_url,range_header,event_id="",me
                 while remaining>0:
                     piece=cf.read(min(256*1024,remaining))
                     if not piece: break
+                    if capture:
+                        try: capture.write(piece); captured_total+=len(piece)
+                        except OSError: capture.abort(); capture=None; full_tmp=None
                     try: handler.wfile.write(piece)
                     except (BrokenPipeError,ConnectionResetError): client_connected=False; break
                     remaining-=len(piece)
@@ -8066,16 +8073,14 @@ def _media_cache_serve_hybrid_head(handler,media_url,range_header,event_id="",me
                 if capture:
                     try: capture.write(chunk); captured_total+=len(chunk)
                     except Exception:
-                        try: capture.close()
-                        except Exception: pass
-                        capture=None
+                        capture.abort(); capture=None; full_tmp=None
                 try: handler.wfile.write(chunk)
                 except (BrokenPipeError,ConnectionResetError):
                     client_connected=False; break
         if capture:
-            capture.flush(); capture.close(); capture=None
-        if full_tmp and full_tmp.exists() and client_connected and captured_total>=total:
-            full_tmp.replace(paths["full"]); meta.update({"fullReady":True,"fullSize":total,"total":total,"lastAccess":time.time(),"preparedAt":time.time()}); _media_cache_save(meta)
+            capture.close(); capture=None
+        if full_tmp and full_tmp.exists() and client_connected and captured_total==total:
+            MEDIA_STORAGE.publish(full_tmp,paths["full"]); meta.update({"fullReady":True,"fullSize":total,"total":total,"lastAccess":time.time(),"preparedAt":time.time()}); _media_cache_save(meta)
             with MEDIA_FILE_CACHE_LOCK: MEDIA_FILE_CACHE_STATS["fullReady"]+=1
             print(f"[SBB media-cache] HYBRID promoted FULL {total/1024/1024:.1f} MB",flush=True)
         else:
@@ -8096,36 +8101,18 @@ def _media_cache_serve_hybrid_head(handler,media_url,range_header,event_id="",me
         # transport failed. Returning True prevents a second response on this socket.
         return True
     finally:
-        with MEDIA_FILE_CACHE_LOCK: MEDIA_FILE_CACHE_ACTIVE_STREAMS.discard(key)
+        if capture: capture.abort()
         meta["lastAccess"]=time.time(); _media_cache_save(meta)
 
 def _media_cache_summary():
     with MEDIA_FILE_CACHE_LOCK:
-        stats=dict(MEDIA_FILE_CACHE_STATS); stats["stageJobs"]=len(MEDIA_FILE_CACHE_JOBS); stats["fullJobs"]=len(MEDIA_FILE_CACHE_FULL_JOBS); stats["activeStreams"]=len(MEDIA_FILE_CACHE_ACTIVE_STREAMS)
+        stats=dict(MEDIA_FILE_CACHE_STATS); stats["stageJobs"]=len(MEDIA_FILE_CACHE_JOBS); stats["fullJobs"]=len(MEDIA_FILE_CACHE_FULL_JOBS); stats["activeStreams"]=sum(MEDIA_FILE_CACHE_ACTIVE_STREAMS.values())
         stats["playbackPressure"]={**MEDIA_PLAYBACK_PRESSURE,"remainingSeconds":round(max(0.0,float(MEDIA_PLAYBACK_PRESSURE.get("until") or 0)-time.time()),1)}
-    files=list(MEDIA_FILE_CACHE_DIR.glob("*.mp4")); heads=list(MEDIA_FILE_CACHE_DIR.glob("*.head"))
-    stats["fullFiles"]=len(files); stats["stagedFiles"]=len(heads); stats["chunkFiles"]=sum(1 for d in MEDIA_FILE_CACHE_DIR.glob("*.chunks") if d.is_dir() for _ in d.glob("*.part"))
-    stats["bytesOnDisk"]=sum(x.stat().st_size for x in MEDIA_FILE_CACHE_DIR.iterdir() if x.is_file() and x.suffix in {".mp4",".head",".tail"})
+    stats.update(MEDIA_STORAGE.summary())
     return stats
 
 def _media_cache_cleanup():
-    # Keep recent game media persistent across browser/server restarts, but bound disk use.
-    now=time.time(); rows=[]
-    for meta_path in MEDIA_FILE_CACHE_DIR.glob("*.json"):
-        try:
-            meta=json.loads(meta_path.read_text(encoding="utf-8")); url=meta.get("url") or ""; paths=_media_cache_paths(url)
-            last=float(meta.get("lastAccess") or meta.get("updatedAt") or meta_path.stat().st_mtime)
-            size=sum(x.stat().st_size for x in (paths["full"],paths["head"],paths["tail"]) if x.exists())
-            rows.append((last,size,paths))
-        except Exception:
-            continue
-    total=sum(x[1] for x in rows)
-    for last,size,paths in sorted(rows,key=lambda x:x[0]):
-        if (now-last)<MEDIA_FILE_CACHE_TTL and total<=MEDIA_FILE_CACHE_MAX_BYTES: continue
-        for name in ("full","head","tail","meta","tmp"):
-            try: paths[name].unlink(missing_ok=True)
-            except Exception: pass
-        total=max(0,total-size)
+    return MEDIA_STORAGE.cleanup()
 
 def _server_primary_native_items(date):
     data,_=read_stats_disk_cache(date,allow_stale=True); groups={}
@@ -11281,6 +11268,10 @@ class Handler(SimpleHTTPRequestHandler):
         if parsed.path == "/api/editorial/series":
             return send_json(self,{"ok":True,"version":"1.0","data":editorial_series_catalog()})
 
+        if parsed.path == "/api/health/ready":
+            from sbb.service_readiness import readiness
+            return send_json(self, *readiness(STATE_DIR))
+
         if parsed.path == "/api/status":
             key = read_key()
             return send_json(self, {
@@ -11386,7 +11377,7 @@ class Handler(SimpleHTTPRequestHandler):
                         capture_file=None; captured=0
                         try:
                             if capture_tmp:
-                                try: capture_file=capture_tmp.open('wb')
+                                try: capture_file=MEDIA_STORAGE.open_temp(capture_tmp)
                                 except Exception: capture_file=None
                             self.send_response(status)
                             for name in ("Content-Type","Content-Length","Content-Range","Accept-Ranges","Last-Modified","ETag"):
@@ -11402,13 +11393,12 @@ class Handler(SimpleHTTPRequestHandler):
                                 chunk=resp.read(256*1024)
                                 if not chunk: break
                                 if capture_file:
-                                    if capture_mode=='head':
-                                        remaining=max(0,MEDIA_FILE_CACHE_HEAD_BYTES-captured)
-                                        if remaining: capture_file.write(chunk[:remaining]); captured+=min(len(chunk),remaining)
-                                    elif capture_mode=='tail':
-                                        capture_file.write(chunk); captured+=len(chunk)
-                                    else:
-                                        capture_file.write(chunk); captured+=len(chunk)
+                                    piece=chunk[:max(0,MEDIA_FILE_CACHE_HEAD_BYTES-captured)] if capture_mode=='head' else chunk
+                                    if piece:
+                                        try: capture_file.write(piece); captured+=len(piece)
+                                        except OSError:
+                                            # A full or missing disk must never interrupt the upstream response.
+                                            capture_file.abort(); capture_file=None; captured=0
                                 if client_connected:
                                     try: self.wfile.write(chunk)
                                     except (BrokenPipeError, ConnectionResetError):
@@ -11417,34 +11407,27 @@ class Handler(SimpleHTTPRequestHandler):
                                         # For a large/non-full head request there is no reason
                                         # to keep consuming the entire upstream response once
                                         # the startup cache is complete.
-                                        if capture_mode=='head' and captured>=MEDIA_FILE_CACHE_HEAD_BYTES: break
+                                        if not capture_file or (capture_mode=='head' and captured>=MEDIA_FILE_CACHE_HEAD_BYTES): break
                                 if (not client_connected) and capture_mode=='full' and captured>=MEDIA_FILE_CACHE_HEAD_BYTES:
                                     # Hand off completion to the single low-priority full-cache
                                     # worker instead of letting many hidden-player HTTP threads
                                     # finish entire recaps concurrently.
                                     break
                             if capture_file:
-                                capture_file.flush(); capture_file.close(); capture_file=None
-                            if capture_tmp and capture_tmp.exists() and captured>0:
+                                capture_file.close(); capture_file=None
+                            if captured>0 and capture_tmp and capture_tmp.exists():
                                 if capture_mode=='full' and total and captured>=total:
-                                    capture_tmp.replace(paths['full']); meta['fullReady']=True; meta['fullSize']=captured; meta['total']=total
+                                    MEDIA_STORAGE.publish(capture_tmp,paths['full']); meta['fullReady']=True; meta['fullSize']=captured; meta['total']=total
                                 elif capture_mode=='full':
                                     # A hidden/player request may intentionally stop once it has
                                     # enough decoded data. Preserve that partial stream as HEAD.
                                     head_bytes=min(captured,MEDIA_FILE_CACHE_HEAD_BYTES)
-                                    with capture_tmp.open('rb') as src, paths['head'].with_suffix('.head.tmp').open('wb') as out:
-                                        remaining=head_bytes
-                                        while remaining:
-                                            piece=src.read(min(256*1024,remaining))
-                                            if not piece: break
-                                            out.write(piece); remaining-=len(piece)
-                                    paths['head'].with_suffix('.head.tmp').replace(paths['head']); meta['headStart']=0; meta['headEnd']=head_bytes-1; meta['headSize']=head_bytes
-                                    try: capture_tmp.unlink()
-                                    except Exception: pass
+                                    os.truncate(capture_tmp,head_bytes)
+                                    MEDIA_STORAGE.publish(capture_tmp,paths['head']); meta['headStart']=0; meta['headEnd']=head_bytes-1; meta['headSize']=head_bytes
                                 elif capture_mode=='head':
-                                    capture_tmp.replace(paths['head']); meta['headStart']=0; meta['headEnd']=captured-1; meta['headSize']=captured
+                                    MEDIA_STORAGE.publish(capture_tmp,paths['head']); meta['headStart']=0; meta['headEnd']=captured-1; meta['headSize']=captured
                                 elif capture_mode=='tail':
-                                    capture_tmp.replace(paths['tail']); meta['tailStart']=start; meta['tailEnd']=start+captured-1; meta['tailSize']=captured
+                                    MEDIA_STORAGE.publish(capture_tmp,paths['tail']); meta['tailStart']=start; meta['tailEnd']=start+captured-1; meta['tailSize']=captured
                                 meta.update({'url':media_url,'eventId':event_id,'gamePk':(gamepk if str(gamepk).isdigit() else meta.get('gamePk','')),'date':media_date,'total':total or meta.get('total'),'contentType':resp.headers.get('Content-Type') or meta.get('contentType') or 'video/mp4','etag':resp.headers.get('ETag') or meta.get('etag') or '','lastModified':resp.headers.get('Last-Modified') or meta.get('lastModified') or '','preparedAt':time.time(),'lastAccess':time.time()})
                                 _media_cache_save(meta)
                                 if meta.get('fullReady'):
@@ -11454,7 +11437,7 @@ class Handler(SimpleHTTPRequestHandler):
                             return
                         finally:
                             try:
-                                if capture_file: capture_file.close()
+                                if capture_file: capture_file.abort()
                             except Exception: pass
                 finally:
                     with MEDIA_FILE_CACHE_LOCK:

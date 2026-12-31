@@ -43,9 +43,9 @@ class CloudStage1Tests(unittest.TestCase):
         self.assertIn('ssh "${SSH_OPTS[@]}" "${SSH_USER}@${VM_IP}"',deploy)
         self.assertIn('/var/lib/sports-big-board',deploy)
         self.assertIn('ensure_history_v4.py',deploy)
-        self.assertIn('MIGRATION_BACKUP',deploy)
-        self.assertIn('Restored pre-deploy history catalog',deploy)
-        self.assertIn('LOCAL_HEALTH_ATTEMPTS=90',deploy)
+        self.assertNotIn('MIGRATION_BACKUP',deploy)
+        self.assertIn('Preserving catalog, WAL, SHM and all backups',deploy)
+        self.assertIn('SBB_LOCAL_HEALTH_ATTEMPTS:-180',deploy)
         self.assertIn('Backend still starting',deploy)
         self.assertIn('systemctl is-active --quiet sports-big-board',deploy)
     def test_autodeploy_setup_uses_keyless_repo_restricted_wif(self):
@@ -53,16 +53,15 @@ class CloudStage1Tests(unittest.TestCase):
         for token in ('workload-identity-pools providers create-oidc',"assertion.repository == '$GITHUB_REPOSITORY'","assertion.ref == 'refs/heads/main'",'roles/iam.workloadIdentityUser','roles/compute.instanceAdmin.v1','GCP_WORKLOAD_IDENTITY_PROVIDER'):
             self.assertIn(token,setup)
         self.assertNotIn('keys create',setup)
-    def test_v4_failed_rebuild_preserves_diagnostics_before_rollback(self):
-        deploy=(ROOT/"cloud/gcp/DEPLOY-FROM-GITHUB.sh").read_text()
-        self.assertIn('MIGRATION_STDERR="/tmp/sbb-history-v4-migration.stderr.log"',deploy)
-        self.assertIn('v4 catalog preflight exit code',deploy)
-        self.assertIn('history-v4-last-failed-migration.json',deploy)
-        self.assertIn('Reconciliation report follows',deploy)
-        self.assertIn('trap - ERR\n    rollback\n    exit "$MIGRATION_RC"',deploy)
-        migration_block=deploy.split('if [[ -f "$HISTORY_DB" ]]',1)[1].split("else\n  echo '[deploy] No historical catalog exists yet",1)[0]
-        self.assertIn('if runuser -u sportsbigboard',migration_block)
-        self.assertNotIn('rm -f "$ARCHIVE" "$MIGRATION_JSON"',deploy.split('rollback(){',1)[1].split('}',1)[0])
+    def test_v4_failed_check_cannot_rebuild_the_catalog(self):
+        deploy = (ROOT / "cloud/gcp/DEPLOY-FROM-GITHUB.sh").read_text()
+        self.assertIn("No automatic rebuild", deploy)
+        self.assertNotIn("instances reset", deploy)
+        self.assertNotIn("MIGRATION_BACKUP", deploy)
+        self.assertEqual(deploy.count('ensure_history_v4.py'), 1)
+        self.assertIn('--check-only', next(line for line in deploy.splitlines() if 'ensure_history_v4.py' in line))
+        self.assertLess(deploy.index('CHECK-STATE.sh'), deploy.index('prepare_storage.py'))
+        self.assertLess(deploy.index('storage_preflight.py'), deploy.index('ln -sfn "$RELEASE_DIR"'))
 
     def test_workflow_has_post_pages_milestone_smoke(self):
         workflow=(ROOT/'.github/workflows/deploy-pages.yml').read_text()
@@ -74,10 +73,10 @@ class CloudStage1Tests(unittest.TestCase):
 
     def test_workflow_has_emergency_queue_bypass_and_deployment_watchdog(self):
         workflow=(ROOT/'.github/workflows/deploy-pages.yml').read_text()
-        for token in ('emergency_bypass:','runner_image:','ubuntu-22.04',"format('sports-big-board-emergency-{0}', github.run_id)",'cancel-in-progress: true','timeout-minutes: 30'):
+        for token in ('emergency_bypass:','runner_image:','ubuntu-22.04',"format('sports-big-board-emergency-{0}', github.run_id)",'cancel-in-progress: false','timeout-minutes: 30'):
             self.assertIn(token,workflow)
         watchdog=(ROOT/'.github/workflows/deployment-watchdog.yml').read_text()
-        for token in ("cron: '*/15 * * * *'",'Detect repository/deployment drift','app.js?v=${EXPECTED_VERSION}','$SBB_API_BASE_URL/api/status','Sports Big Board deployment drift'):
+        for token in ("cron: '*/5 * * * *'",'Detect repository/deployment drift','app.js?v=${EXPECTED_VERSION}','$SBB_API_BASE_URL/api/status','Sports Big Board deployment drift'):
             self.assertIn(token,watchdog)
 
     def test_version_file_matches_server(self):
