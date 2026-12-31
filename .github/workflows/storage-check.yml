@@ -80,7 +80,28 @@ jobs:
           done
           python3 -I - <<'PY'
           from pathlib import Path
-          import subprocess,re
+          import subprocess,re,time,os
+          root = Path('/var/lib/sports-big-board')
+          for folder in (root, root/'cache'):
+              for f in sorted(folder.glob('*.sqlite3*')):
+                  if re.fullmatch(r'[a-z0-9-]+[.]sqlite3(?:-wal|-shm)?', f.name) and not f.is_symlink():
+                      print('[guest] MiB',f.name, f.stat().st_size//1048576)
+          for item in ('backups','cache/media-v2529'):
+              path=root/item
+              if path.is_dir():
+                  size=subprocess.run(['du','-smx','--',str(path)],capture_output=True,text=True,timeout=40)
+                  print('[guest] MiB',item,size.stdout.split()[0] if size.returncode==0 else 'unknown')
+          def reads(pid):
+              vals=dict(line.split(': ') for line in (pid/'io').read_text().splitlines())
+              print('[guest] preflight read MiB',int(vals['rchar'])//1048576,'physical MiB',int(vals['read_bytes'])//1048576)
+          for pid in Path('/proc').glob('[0-9]*'):
+              try:
+                  if (pid/'comm').read_text().strip().startswith('python') and b'storage_preflight.py' in (pid/'cmdline').read_bytes():
+                      reads(pid)
+                      time.sleep(5)
+                      reads(pid)
+              except OSError:
+                  pass
           tasks = ['storage_preflight.py','ensure_history_v4.py','server.py','media_audit_service.py',
                    'INSTALL-MEDIA-AUDIT.sh','resize2fs','growpart','backup_state.py','health_guard.py']
           for row in subprocess.check_output(['ps','-eo','etimes,pcpu,rss,comm,args','--no-headers'],text=True).splitlines():
