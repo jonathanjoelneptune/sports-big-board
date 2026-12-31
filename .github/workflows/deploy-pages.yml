@@ -8,6 +8,7 @@ on:
     paths-ignore:
       # Workflow-only maintenance must not re-run an active VM migration.
       - '.github/workflows/storage-check.yml'
+      - '.github/workflows/backup-runtime.yml'
       - '.github/workflows/backup-maintenance.yml'
       - 'cloud/gcp/ACTIVATE-BACKUP.sh'
       - 'cloud/gcp/backup_scope.py'

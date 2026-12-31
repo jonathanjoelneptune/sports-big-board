@@ -1,0 +1,64 @@
+name: Set backup verification budget
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/backup-runtime.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: sbb-backup-runtime
+  cancel-in-progress: false
+jobs:
+  budget:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v3
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+      - name: Allow large copies to finish without interrupting the service
+        run: |
+          set -euo pipefail
+          key="$(mktemp -d)"
+          trap 'rm -rf "$key"' EXIT
+          gcloud compute ssh sports-big-board --zone us-west2-b --project sportsbigboard \
+            --quiet --ssh-key-expire-after=5m --ssh-key-file="$key/key" \
+            --command='sudo -n bash -s' <<'SH'
+          set -euo pipefail
+          exec 9>/run/lock/sbb-deploy.lock
+          flock -n 9
+          [[ ! -e /run/sbb-deploying ]]
+          mountpoint -q /var/lib/sports-big-board
+          unit=sports-big-board-backup
+          dir=/etc/systemd/system/$unit.service.d
+          [[ -f "$dir/10-storage.conf" ]]
+          # Preserve a lower priority than interactive service while allowing
+          # measurable progress on busy disks. This service never restarts APIs.
+          cat > "$dir/30-integrity-budget.conf" <<'UNIT'
+          [Service]
+          TimeoutStartSec=90min
+          Nice=8
+          IOSchedulingClass=best-effort
+          IOSchedulingPriority=6
+          UNIT
+          systemctl daemon-reload
+          systemctl show "$unit" -p ActiveState,TimeoutStartUSec,Nice,IOSchedulingClass,IOSchedulingPriority
+          pid="$(systemctl show "$unit" --value -p MainPID)"
+          if [[ "$pid" =~ ^[1-9][0-9]*$ && -r "/proc/$pid/cmdline" ]] &&
+              grep -azqE '^(/opt/sports-big-board/current/cloud/vm/backup_state.py|/usr/local/libexec/sbb-backup.py)$' "/proc/$pid/cmdline"; then
+            renice -n 8 -p "$pid"
+            ionice -c 2 -n 6 -p "$pid"
+            ionice -p "$pid"
+          fi
+          SH
