@@ -82,6 +82,10 @@ jobs:
           from pathlib import Path
           import subprocess,re,time,os,json
           root = Path('/var/lib/sports-big-board')
+          for f in (root/'backups').glob('.sbb-backup-*/*.sqlite3'):
+              if f.name in ('history.sqlite3','game-centers.sqlite3','canonical-shadow-v6.sqlite3') and not f.is_symlink():
+                  try: print('[guest] staged', f.name, f.stat().st_size//1048576, 'MiB')
+                  except FileNotFoundError: pass
           for name in ['health-guard','backup-health']:
               try:
                   fp = root / (name+'.json')
@@ -106,15 +110,19 @@ jobs:
               if path.is_dir():
                   size=subprocess.run(['du','-smx','--',str(path)],capture_output=True,text=True,timeout=40)
                   print('[guest] MiB',item,size.stdout.split()[0] if size.returncode==0 else 'unknown')
-          def reads(pid):
+          def reads(pid, task):
               vals=dict(line.split(': ') for line in (pid/'io').read_text().splitlines())
-              print('[guest] preflight read MiB',int(vals['rchar'])//1048576,'physical MiB',int(vals['read_bytes'])//1048576)
+              print('[guest]',task,'read MiB',int(vals['rchar'])//1048576,'physical MiB',int(vals['read_bytes'])//1048576)
           for pid in Path('/proc').glob('[0-9]*'):
               try:
-                  if (pid/'comm').read_text().strip().startswith('python') and any(tag in (pid/'cmdline').read_bytes() for tag in [b'storage_preflight.py', b'ensure_history_v4.py']):
-                      reads(pid)
-                      time.sleep(5)
-                      reads(pid)
+                  if not (pid/'comm').read_text().strip().startswith('python'): continue
+                  args = (pid/'cmdline').read_bytes()
+                  for task in ('storage_preflight.py','ensure_history_v4.py','backup_state.py','sbb-backup.py'):
+                      if task.encode() in args:
+                          reads(pid, task)
+                          time.sleep(5)
+                          reads(pid, task)
+                          break
               except OSError:
                   pass
           tasks = ['storage_preflight.py','ensure_history_v4.py','server.py','media_audit_service.py',
