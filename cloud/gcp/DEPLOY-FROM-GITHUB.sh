@@ -19,21 +19,14 @@ REMOTE_ARCHIVE="/tmp/sbb-release-${SHORT_SHA}.tgz"
 echo "Deploying Sports Big Board v${VERSION} (${SHORT_SHA}) to ${VM_NAME} in ${ZONE}..."
 
 # GitHub-hosted runners need a temporary SSH key installed on the VM. Keep
-# this bootstrap bounded and diagnosable. Most runs should connect in the normal
-# phase. If instance metadata accepts the key but the guest environment never
-# activates it, collect GCE diagnostics and perform ONE last-resort VM reset to
-# restart sshd/google-guest-agent before retrying. Compute Engine reset preserves
-# instance metadata, attached disks, machine type, and external IP addresses.
+# Use one short-lived key. An authentication problem must never reset a host.
 SSH_KEY_EXPIRE_AFTER="${SBB_SSH_KEY_EXPIRE_AFTER:-60m}"
 SSH_READY_ATTEMPTS="${SBB_SSH_READY_ATTEMPTS:-2}"
 SSH_READY_TIMEOUT_SECONDS="${SBB_SSH_READY_TIMEOUT_SECONDS:-60}"
-SSH_RECOVERY_ATTEMPTS="${SBB_SSH_RECOVERY_ATTEMPTS:-3}"
-SSH_RECOVERY_TIMEOUT_SECONDS="${SBB_SSH_RECOVERY_TIMEOUT_SECONDS:-60}"
 SSH_READY_SLEEP_SECONDS="${SBB_SSH_READY_SLEEP_SECONDS:-10}"
 SSH_CONNECT_TIMEOUT_SECONDS="${SBB_SSH_CONNECT_TIMEOUT_SECONDS:-20}"
 SSH_UPLOAD_TIMEOUT_SECONDS="${SBB_SSH_UPLOAD_TIMEOUT_SECONDS:-180}"
 SSH_REMOTE_TIMEOUT_SECONDS="${SBB_SSH_REMOTE_TIMEOUT_SECONDS:-3600}"
-SSH_AUTO_RESET_ON_FAILURE="${SBB_SSH_AUTO_RESET_ON_FAILURE:-1}"
 SSH_KEY_PATH="$TMP/google_compute_engine"
 KNOWN_HOSTS="$TMP/known_hosts"
 SSH_READY=0
@@ -66,7 +59,6 @@ ssh_bootstrap_phase() {
         --command='printf "SBB_SSH_READY:%s\\n" "$(id -un)"' 2>&1)"
     rc=$?
     set -e
-    printf '%s\n' "$output"
     user="$(printf '%s\n' "$output" | sed -n 's/.*SBB_SSH_READY:\([A-Za-z0-9._-][A-Za-z0-9._-]*\).*/\1/p' | tail -n 1)"
     if [[ "$rc" == "0" && -n "$user" ]]; then
       SSH_USER="$user"
@@ -100,37 +92,15 @@ ssh_diagnostics() {
       echo "[ssh] TCP/22 is not reachable at ${VM_IP}; firewall, sshd, boot, or guest health may be involved."
     fi
   fi
-  echo "[ssh] Running bounded Google Cloud SSH troubleshooter (best effort)..."
-  set +e
-  timeout --signal=TERM --kill-after=10s 60s \
-    gcloud compute ssh "$VM_NAME" --zone "$ZONE" --project "$PROJECT_ID" \
-      --troubleshoot --quiet --ssh-flag='-F none' 2>&1 || true
-  echo "[ssh] Recent serial console signals (best effort):"
-  gcloud compute instances get-serial-port-output "$VM_NAME" --zone "$ZONE" --project "$PROJECT_ID" \
-    --port=1 2>/dev/null | tail -n 160 || true
-  set -e
 }
 
-echo "[ssh] Preparing ONE runner SSH identity (temporary key lifetime: ${SSH_KEY_EXPIRE_AFTER})."
+echo "[ssh] Preparing temporary deployment identity."
 if ! ssh_bootstrap_phase "normal" "$SSH_READY_ATTEMPTS" "$SSH_READY_TIMEOUT_SECONDS"; then
   ssh_diagnostics
-  if [[ "$SSH_AUTO_RESET_ON_FAILURE" == "1" ]]; then
-    echo "[ssh] Normal SSH bootstrap failed. Performing ONE last-resort Compute Engine reset to recover sshd/guest-agent."
-    echo "[ssh] No release archive has been uploaded and deployment has not touched the historical catalog."
-    gcloud compute instances reset "$VM_NAME" --zone "$ZONE" --project "$PROJECT_ID" --quiet
-    echo "[ssh] VM reset requested. Waiting for guest boot before retrying SSH..."
-    sleep 20
-    : > "$KNOWN_HOSTS"
-    if ! ssh_bootstrap_phase "post-reset" "$SSH_RECOVERY_ATTEMPTS" "$SSH_RECOVERY_TIMEOUT_SECONDS"; then
-      ssh_diagnostics
-    fi
-  else
-    echo "[ssh] Automatic VM reset is disabled (SBB_SSH_AUTO_RESET_ON_FAILURE=${SSH_AUTO_RESET_ON_FAILURE})."
-  fi
 fi
 
 if [[ "$SSH_READY" != "1" ]]; then
-  echo "[ssh] ERROR: VM never accepted the GitHub runner SSH key after normal + recovery bootstrap."
+  echo "[ssh] ERROR: VM never accepted the GitHub runner SSH key after bounded bootstrap."
   echo "[ssh] No release archive was uploaded and the historical database was not touched by this deployment."
   exit 1
 fi
@@ -178,76 +148,30 @@ if [[ "$DIRECT_READY" != *"SBB_DIRECT_SSH_READY"* ]]; then
 fi
 echo "[ssh] DIRECT SSH READY. No further gcloud SSH propagation will occur."
 
-# v5.5.0: reclaim deployment-only storage BEFORE uploading/extracting another
-# release. history-pre-relation-repair snapshots are not structural recovery
-# sources; the database-authority startup contract is audit-only, so retaining
-# them between releases only duplicates the live catalog and can exhaust disk.
-echo "[storage] Reclaiming stale deployment-only storage before upload..."
-timeout --signal=TERM --kill-after=10s 120s \
-  ssh "${SSH_OPTS[@]}" "${SSH_USER}@${VM_IP}" 'sudo bash -s' <<'PRECLEAN'
-set -euo pipefail
-APP_BASE="/opt/sports-big-board"
-STATE_DIR="/var/lib/sports-big-board"
-CURRENT_REAL="$(readlink -f "$APP_BASE/current" 2>/dev/null || true)"
-mkdir -p "$STATE_DIR/backups" "$APP_BASE/releases"
-find "$STATE_DIR/backups" -maxdepth 1 -type f -name 'history-pre-relation-repair-v*.sqlite3' -print -delete 2>/dev/null || true
-# Daily SQLite backups are recovery copies, not the live catalog. Keep a small
-# bounded recent set per catalog so the persistent data disk cannot be exhausted
-# by full database copies. Special migration/reconciliation backups are not
-# matched by these timestamp-only patterns and remain untouched.
-prune_daily_backups(){
-  local family="$1" keep="$2" entry backup count=0
-  mapfile -t DAILY_BACKUPS < <(find "$STATE_DIR/backups" -maxdepth 1 -type f \
-    -name "${family}-????????T??????Z.sqlite3" -printf '%T@ %p\n' 2>/dev/null | \
-    sort -nr | cut -d' ' -f2-)
-  for backup in "${DAILY_BACKUPS[@]}"; do
-    count=$((count+1))
-    (( count <= keep )) && continue
-    echo "[storage] Pruning old ${family} daily backup: $backup"
-    rm -f -- "$backup"
-  done
+# Collect bounded pre-change evidence while both original processes and logs remain intact.
+vm_script() {
+  timeout --signal=TERM --kill-after=10s 300s ssh "${SSH_OPTS[@]}" "${SSH_USER}@${VM_IP}" "$@"
 }
-echo "[storage] Largest persistent-state paths before bounded backup cleanup:"
-du -sh "$STATE_DIR"/* 2>/dev/null | sort -h | tail -n 12 || true
-prune_daily_backups history 3
-prune_daily_backups game-centers 3
-find "$STATE_DIR/backups" -maxdepth 1 -type f \
-  \( -name '*.sqlite3-wal' -o -name '*.sqlite3-shm' \) -print -delete 2>/dev/null || true
-rm -f /tmp/sbb-release-*.tgz 2>/dev/null || true
-mapfile -t OLD_RELEASES < <(find "$APP_BASE/releases" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\n' 2>/dev/null | sort -nr | cut -d' ' -f2-)
-kept=0
-for release in "${OLD_RELEASES[@]}"; do
-  [[ "$release" == "$CURRENT_REAL" ]] && continue
-  kept=$((kept+1))
-  (( kept <= 3 )) && continue
-  rm -rf "$release"
-done
-echo "[storage] Filesystem after cleanup:"
-df -h "$APP_BASE" "$STATE_DIR" || true
-AVAILABLE_KB="$(df -Pk "$STATE_DIR" | awk 'NR==2 {print $4}')"
-HISTORY_KB="$(du -k "$STATE_DIR/cache/history.sqlite3" 2>/dev/null | awk '{print $1}' || true)"
-HISTORY_KB="${HISTORY_KB:-0}"
-# Leave enough headroom for an emergency rollback copy if structural recovery is
-# ever needed, plus 512 MiB for WAL/temp activity. Never reclaim the live catalog.
-REQUIRED_KB=1048576
-if [[ "$HISTORY_KB" =~ ^[0-9]+$ ]] && (( HISTORY_KB + 524288 > REQUIRED_KB )); then
-  REQUIRED_KB=$((HISTORY_KB + 524288))
+vm_script 'bash -s' < "$ROOT/cloud/vm/CHECK-STATE.sh"
+vm_script 'sudo bash -seu' <<'CHECK'
+state=/var/lib/sports-big-board
+mountpoint -q "$state"
+[[ "$(findmnt -nro FSTYPE -M "$state")" == ext4 ]]
+[[ -b /dev/disk/by-id/google-sports-big-board-data ]]
+[[ "$(readlink -f "$(findmnt -nro SOURCE -M "$state")")" == "$(readlink -f /dev/disk/by-id/google-sports-big-board-data)" ]]
+[[ -s "$state/cache/history.sqlite3" && ! -L "$state/cache" && ! -L "$state/cache/history.sqlite3" ]]
+CHECK
+export SBB_PROJECT_ID="$PROJECT_ID" SBB_ZONE="$ZONE" SBB_VM_NAME="$VM_NAME"
+python3 "$SCRIPT_DIR/prepare_storage.py" "$TMP/media-mode"
+MODE="$(cat "$TMP/media-mode")"
+[[ "$MODE" == new || "$MODE" == existing ]]
+vm_script "sudo bash -s -- $MODE" < "$ROOT/cloud/vm/MOUNT-STORAGE.sh"
+REMOTE_READY=0
+if bash "$SCRIPT_DIR/ENABLE-PRIVATE-BACKUP.sh" --provision-only > "$TMP/provision" 2>&1; then
+  REMOTE_READY=1
+else
+  echo "::warning::Private off-VM SQLite backups need operator access. Check VM Storage write scope and bucket permissions."
 fi
-if [[ -n "$AVAILABLE_KB" && "$AVAILABLE_KB" -lt "$REQUIRED_KB" ]]; then
-  echo "[storage] Free space is still below protected deploy headroom; reducing daily backups to one per catalog."
-  prune_daily_backups history 1
-  prune_daily_backups game-centers 1
-  AVAILABLE_KB="$(df -Pk "$STATE_DIR" | awk 'NR==2 {print $4}')"
-fi
-echo "[storage] Filesystem after bounded backup cleanup:"
-df -h "$APP_BASE" "$STATE_DIR" || true
-if [[ -n "$AVAILABLE_KB" && "$AVAILABLE_KB" -lt "$REQUIRED_KB" ]]; then
-  echo "[storage] ERROR: ${AVAILABLE_KB} KiB free; ${REQUIRED_KB} KiB required for safe deploy headroom."
-  echo "[storage] Live catalog was not touched. Largest remaining persistent-state paths:"
-  du -ah "$STATE_DIR" 2>/dev/null | sort -h | tail -n 20 || true
-  exit 1
-fi
-PRECLEAN
 
 echo "[upload] Uploading release archive over the established key..."
 set +e
@@ -265,32 +189,36 @@ echo "[upload] RELEASE UPLOAD COMPLETE."
 echo "[remote] Starting v4 deployment and catalog preflight over the established key..."
 timeout --signal=TERM --kill-after=30s "${SSH_REMOTE_TIMEOUT_SECONDS}s" \
   ssh "${SSH_OPTS[@]}" "${SSH_USER}@${VM_IP}" \
-  "sudo env SBB_RELEASE_VERSION='$VERSION' SBB_RELEASE_SHA='$SHORT_SHA' SBB_REMOTE_ARCHIVE='$REMOTE_ARCHIVE' bash -s" <<'REMOTE'
+  "sudo env SBB_RELEASE_VERSION='$VERSION' SBB_RELEASE_SHA='$SHORT_SHA' SBB_REMOTE_ARCHIVE='$REMOTE_ARCHIVE' SBB_OFFSITE_READY='$REMOTE_READY' bash -s" <<'REMOTE'
 set -euo pipefail
 VERSION="${SBB_RELEASE_VERSION:?}"
 SHA="${SBB_RELEASE_SHA:?}"
 ARCHIVE="${SBB_REMOTE_ARCHIVE:?}"
 APP_BASE="/opt/sports-big-board"
-RELEASE_DIR="$APP_BASE/releases/v${VERSION}-${SHA}"
 CURRENT_LINK="$APP_BASE/current"
-PREVIOUS="$(readlink -f "$CURRENT_LINK" 2>/dev/null || true)"
+PREVIOUS="$(readlink -f "$CURRENT_LINK")"
 STATE_DIR="/var/lib/sports-big-board"
 HISTORY_DB="$STATE_DIR/cache/history.sqlite3"
-MIGRATION_JSON="/tmp/sbb-history-v4-migration.json"
-MIGRATION_CHECK_JSON="/tmp/sbb-history-v4-check.json"
-MIGRATION_STDERR="/tmp/sbb-history-v4-migration.stderr.log"
-MIGRATION_BACKUP=""
-MIGRATION_REPORT=""
+exec 9>/run/lock/sbb-deploy.lock
+flock -n 9
+mountpoint -q "$STATE_DIR"
+mountpoint -q /var/lib/sbb-media-cache
+[[ -s "$HISTORY_DB" && -d "$PREVIOUS" && -s "$ARCHIVE" ]]
+RELEASE_DIR="$(mktemp -d "$APP_BASE/releases/v${VERSION}-${SHA}.XXXXXX")"
+chmod 755 "$RELEASE_DIR"
+WORK="$(mktemp -d /run/sbb-preflight.XXXXXX)"
+trap 'rm -f /run/sbb-deploying "$ARCHIVE"; rm -rf "$WORK"; systemctl start sports-big-board-backup.timer || true' EXIT
+touch /run/sbb-deploying
+systemctl stop sports-big-board-backup.timer
+if systemctl is-active --quiet sports-big-board-backup; then
+  echo "Backup in progress. Retry when complete."
+  exit 1
+fi
 rollback(){
-  echo "[deploy] New backend failed health checks. Rolling back application and catalog..."
+  trap - ERR
+  echo "[deploy] Rolling back application only. Preserving catalog, WAL, SHM and all backups."
   systemctl stop sports-big-board-media-audit >/dev/null 2>&1 || true
   systemctl stop sports-big-board >/dev/null 2>&1 || true
-  if [[ -n "$MIGRATION_BACKUP" && -f "$MIGRATION_BACKUP" ]]; then
-    cp -f "$MIGRATION_BACKUP" "$HISTORY_DB"
-    chown sportsbigboard:sportsbigboard "$HISTORY_DB"
-    rm -f "${HISTORY_DB}-wal" "${HISTORY_DB}-shm"
-    echo "[deploy] Restored pre-deploy history catalog: $MIGRATION_BACKUP"
-  fi
   if [[ -n "$PREVIOUS" && -d "$PREVIOUS" ]]; then
     ln -sfn "$PREVIOUS" "$CURRENT_LINK"
     systemctl restart sports-big-board || true
@@ -309,11 +237,9 @@ PY_CADDY_ROLLBACK
       caddy validate --config /etc/caddy/Caddyfile >/dev/null 2>&1 && systemctl restart caddy || true
     fi
   fi
-  rm -rf "$RELEASE_DIR"
+  [[ "$(readlink -f "$CURRENT_LINK")" == "$RELEASE_DIR" ]] || rm -rf "$RELEASE_DIR"
   rm -f "$ARCHIVE"
 }
-trap rollback ERR
-rm -rf "$RELEASE_DIR"; mkdir -p "$RELEASE_DIR"
 tar -xzf "$ARCHIVE" -C "$RELEASE_DIR"
 chown -R root:root "$RELEASE_DIR"
 
@@ -333,75 +259,52 @@ elif new not in text:
     raise SystemExit('database-authority audit-only contract not found')
 PY
 
-# v4 catalog preflight is structural. Stop the old backend so SQLite is
-# quiescent. v5.5.0 first runs CHECK-ONLY. A structurally healthy normalized
-# catalog must not be duplicated merely because relationship audit flags exist.
-# Normal reconstruction runs only when the structural snapshot actually requires it.
-# R11 canonical Media Audit shares the same persistent SQLite catalog. Stop it
-# before the main backend/preflight so deployment owns the catalog exclusively.
-# The audit service is reinstalled/restarted only after the new backend is healthy.
-systemctl stop sports-big-board-media-audit >/dev/null 2>&1 || true
-systemctl stop sports-big-board >/dev/null 2>&1 || true
-ln -sfn "$RELEASE_DIR" "$CURRENT_LINK"
-if [[ -f "$HISTORY_DB" ]]; then
-  if runuser -u sportsbigboard -- env SBB_STATE_DIR="$STATE_DIR" \
-      /usr/bin/python3 "$RELEASE_DIR/tools/ensure_history_v4.py" --state-dir "$STATE_DIR" --check-only \
-      > "$MIGRATION_CHECK_JSON" 2> >(tee "$MIGRATION_STDERR" >&2); then
-    CHECK_RC=0
-  else
-    CHECK_RC=$?
-  fi
-  echo "[deploy] v4 structural check-only exit code: $CHECK_RC"
-  cat "$MIGRATION_CHECK_JSON" 2>/dev/null || true
-  NEEDS_REBUILD="$(python3 - <<'PY' 2>/dev/null || echo 1
-import json
-try:
-    d=json.load(open('/tmp/sbb-history-v4-check.json'))
-    print(1 if (d.get('before') or {}).get('needsRebuild') else 0)
-except Exception:
-    print(1)
-PY
-)"
-  if [[ "$CHECK_RC" == "0" && "$NEEDS_REBUILD" == "0" ]]; then
-    cp -f "$MIGRATION_CHECK_JSON" "$MIGRATION_JSON"
-    MIGRATION_RC=0
-    echo "[deploy] Structurally healthy normalized catalog preserved in place; relationship startup is audit-only and no rollback database copy is created."
-  else
-    echo "[deploy] Structural reconstruction/recovery required; running full v4 preflight."
-    if runuser -u sportsbigboard -- env SBB_STATE_DIR="$STATE_DIR" \
-        /usr/bin/python3 "$RELEASE_DIR/tools/ensure_history_v4.py" --state-dir "$STATE_DIR" \
-        > "$MIGRATION_JSON" 2> >(tee "$MIGRATION_STDERR" >&2); then
-      MIGRATION_RC=0
-    else
-      MIGRATION_RC=$?
-    fi
-  fi
-  echo "[deploy] v4 catalog preflight exit code: $MIGRATION_RC"
-  if [[ -s "$MIGRATION_JSON" ]]; then
-    cat "$MIGRATION_JSON"
-    MIGRATION_BACKUP="$(python3 -c 'import json; d=json.load(open("/tmp/sbb-history-v4-migration.json")); print(d.get("rollbackBackup", ""))' 2>/dev/null || true)"
-    MIGRATION_REPORT="$(python3 -c 'import json; d=json.load(open("/tmp/sbb-history-v4-migration.json")); print(d.get("reconciliationReport", ""))' 2>/dev/null || true)"
-  else
-    echo "[deploy] ERROR: v4 preflight produced no structured JSON result."
-  fi
-  if [[ "$MIGRATION_RC" != "0" ]]; then
-    echo "[deploy] v4 catalog preflight/reconstruction failed (exit $MIGRATION_RC)."
-    if [[ -n "$MIGRATION_REPORT" && -f "$MIGRATION_REPORT" ]]; then
-      echo "[deploy] Reconciliation report follows: $MIGRATION_REPORT"
-      cat "$MIGRATION_REPORT" || true
-    fi
-    if [[ -s "$MIGRATION_JSON" ]]; then
-      cp -f "$MIGRATION_JSON" "$STATE_DIR/backups/history-v4-last-failed-migration.json" || true
-      chown sportsbigboard:sportsbigboard "$STATE_DIR/backups/history-v4-last-failed-migration.json" 2>/dev/null || true
-      echo "[deploy] Preserved failed migration JSON at $STATE_DIR/backups/history-v4-last-failed-migration.json"
-    fi
-    trap - ERR
-    rollback
-    exit "$MIGRATION_RC"
-  fi
-else
-  echo '[deploy] No historical catalog exists yet; v4 will initialize a fresh normalized catalog.'
+# Stop writers. Never rebuild on a failed check or create an empty replacement.
+systemctl stop sports-big-board-media-audit sports-big-board
+if ! runuser -u sportsbigboard -- /usr/bin/python3 -I "$RELEASE_DIR/cloud/vm/storage_preflight.py" --dedicated; then
+  echo "::error::Unsafe storage or database. Catalog writers remain stopped for operator review."
+  exit 1
 fi
+if ! runuser -u sportsbigboard -- env SBB_STATE_DIR="$STATE_DIR" \
+  /usr/bin/python3 "$RELEASE_DIR/tools/ensure_history_v4.py" --state-dir "$STATE_DIR" --check-only \
+  > "$WORK/catalog.json" 2> "$WORK/catalog.err"; then
+  echo "::error::Catalog check failed. No automatic rebuild. Writers remain stopped."
+  exit 1
+fi
+python3 - "$WORK/catalog.json" <<'CATALOG'
+import sys, json
+d = json.load(open(sys.argv[1]))
+before = d.get('before') or {}
+if d.get('ok') is not True or not before.get('exists') or before.get('needsRebuild') is not False or not d.get('structuralOk'):
+    raise SystemExit('Existing catalog failed structural checks. No automatic rebuild.')
+print('[deploy] Structurally healthy normalized catalog preserved in place.')
+CATALOG
+trap rollback ERR
+bash "$RELEASE_DIR/cloud/vm/INSTALL-HEALTH-GUARD.sh"
+cat > /etc/sports-big-board/cache.env <<'CACHE'
+SBB_MEDIA_CACHE_DIR=/var/lib/sbb-media-cache
+SBB_MEDIA_CACHE_REQUIRE_MOUNT=1
+SBB_MEDIA_CACHE_MAX_BYTES=12884901888
+SBB_MEDIA_CACHE_TTL=86400
+CACHE
+cat > /etc/systemd/system/sports-big-board.service.d/90-media-cache.conf <<'UNIT'
+[Unit]
+After=var-lib-sbb\x2dmedia\x2dcache.mount
+[Service]
+EnvironmentFile=/etc/sports-big-board/cache.env
+UNIT
+install -d /etc/systemd/system/sports-big-board-backup.service.d
+cat > /etc/systemd/system/sports-big-board-backup.service.d/10-storage.conf <<'UNIT'
+[Unit]
+ConditionPathIsMountPoint=/var/lib/sports-big-board
+[Service]
+TimeoutStartSec=45min
+Nice=12
+IOSchedulingClass=idle
+UNIT
+systemctl daemon-reload
+systemctl reset-failed sports-big-board sports-big-board-media-audit || true
+ln -sfn "$RELEASE_DIR" "$CURRENT_LINK"
 systemctl restart sports-big-board
 # Normal startup should now be read-only with respect to relationship audit.
 # Cold database-authority audits on the growing normalized catalog can exceed
@@ -410,26 +313,23 @@ systemctl restart sports-big-board
 healthy=0
 LOCAL_HEALTH_ATTEMPTS="${SBB_LOCAL_HEALTH_ATTEMPTS:-180}"
 for ((attempt=1; attempt<=LOCAL_HEALTH_ATTEMPTS; attempt++)); do
-  if curl -fsS --max-time 5 http://127.0.0.1:8080/api/status > /tmp/sbb-health.json; then healthy=1; break; fi
+  if curl -fsS --max-time 5 http://127.0.0.1:8080/api/status > /run/sbb-deploy-sbb-health.json; then healthy=1; break; fi
   if ! systemctl is-active --quiet sports-big-board; then
     echo "[deploy] Backend service exited while waiting for local health (attempt ${attempt}/${LOCAL_HEALTH_ATTEMPTS})."
     break
   fi
   if (( attempt % 15 == 0 )); then
     echo "[deploy] Backend still starting (${attempt}/${LOCAL_HEALTH_ATTEMPTS}); waiting for bounded startup..."
-    journalctl -u sports-big-board --no-pager -n 12 || true
   fi
   sleep 2
 done
 if [[ "$healthy" != "1" ]]; then
   echo "[deploy] Local backend health check failed."
-  journalctl -u sports-big-board --no-pager -n 80 || true
   false
 fi
-LOCAL_VERSION="$(python3 -c 'import json; print(json.load(open("/tmp/sbb-health.json")).get("version", ""))' 2>/dev/null || true)"
+LOCAL_VERSION="$(python3 -c 'import json; print(json.load(open("/run/sbb-deploy-sbb-health.json")).get("version", ""))' 2>/dev/null || true)"
 if [[ "$LOCAL_VERSION" != "$VERSION" ]]; then
   echo "[deploy] Version mismatch: expected backend v${VERSION}, got v${LOCAL_VERSION:-UNKNOWN}."
-  journalctl -u sports-big-board --no-pager -n 80 || true
   false
 fi
 
@@ -443,40 +343,50 @@ bash "$RELEASE_DIR/cloud/vm/INSTALL-MEDIA-AUDIT.sh"
 # Validate the public Caddy/TLS route from the VM too. A failure here rolls the
 # symlink back before GitHub Pages can publish a frontend that points at a bad API.
 PUBLIC_HOST="$(awk '/^[A-Za-z0-9.-]+[[:space:]]*\{/{print $1; exit}' /etc/caddy/Caddyfile 2>/dev/null || true)"
+[[ -n "$PUBLIC_HOST" ]]
 if [[ -n "$PUBLIC_HOST" ]]; then
   public_healthy=0
   for attempt in {1..12}; do
-    if curl -fsS --max-time 8 "https://${PUBLIC_HOST}/api/status" > /tmp/sbb-public-health.json; then public_healthy=1; break; fi
+    if curl -fsS --max-time 8 "https://${PUBLIC_HOST}/api/status" > /run/sbb-deploy-sbb-public-health.json; then public_healthy=1; break; fi
     sleep 3
   done
   if [[ "$public_healthy" != "1" ]]; then
     echo "[deploy] Public HTTPS backend health check failed for $PUBLIC_HOST."
-    journalctl -u caddy -u sports-big-board --no-pager -n 80 || true
     false
   fi
-  PUBLIC_VERSION="$(python3 -c 'import json; print(json.load(open("/tmp/sbb-public-health.json")).get("version", ""))' 2>/dev/null || true)"
+  PUBLIC_VERSION="$(python3 -c 'import json; print(json.load(open("/run/sbb-deploy-sbb-public-health.json")).get("version", ""))' 2>/dev/null || true)"
   if [[ "$PUBLIC_VERSION" != "$VERSION" ]]; then
     echo "[deploy] Public backend version mismatch: expected v${VERSION}, got v${PUBLIC_VERSION:-UNKNOWN}."
     false
   fi
-  if ! curl -fsS --max-time 10 "https://${PUBLIC_HOST}/api/media-audit/status" > /tmp/sbb-media-audit-public.json; then
+  if ! curl -fsS --max-time 10 "https://${PUBLIC_HOST}/api/media-audit/status" > /run/sbb-deploy-sbb-media-audit-public.json; then
     echo "[deploy] Public canonical Media Audit API health check failed."
-    journalctl -u sports-big-board-media-audit -u caddy --no-pager -n 80 || true
     false
   fi
   python3 - <<'PY_AUDIT'
 import json
-x=json.load(open('/tmp/sbb-media-audit-public.json'))
-assert x.get('ok') is True,x
-assert x.get('canonical') is True,x
-assert x.get('browserOwned') is False,x
+x=json.load(open('/run/sbb-deploy-sbb-media-audit-public.json'))
+assert x.get('ok') is True
+assert x.get('canonical') is True
+assert x.get('browserOwned') is False
 print('PASS canonical Media Audit API is public and server-owned')
 PY_AUDIT
 fi
 trap - ERR
-rm -f "$ARCHIVE" "$MIGRATION_JSON" "$MIGRATION_CHECK_JSON" "$MIGRATION_STDERR"
+systemctl enable --now sports-big-board-backup.timer
+rm -f /run/sbb-deploying
+systemctl start sports-big-board-health-guard.service
+if [[ "$SBB_OFFSITE_READY" == 1 ]]; then
+  if ! SBB_PROJECT_ID=sportsbigboard bash "$RELEASE_DIR/cloud/gcp/ENABLE-PRIVATE-BACKUP.sh" --install-on-vm; then
+    echo "::warning::Backup verification failed. Review backup-health.json."
+  fi
+else
+  systemctl start --no-block sports-big-board-backup.service
+fi
+if ! curl -fsS --max-time 10 http://127.0.0.1:8080/api/health/ready; then
+  echo "::warning::Health guard readiness needs attention."
+fi
 echo "[deploy] Backend v${VERSION}-${SHA} is healthy."
-cat /tmp/sbb-health.json
 CURRENT_REAL="$(readlink -f "$CURRENT_LINK")"
 mapfile -t RELEASES < <(find "$APP_BASE/releases" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\n' | sort -nr | cut -d' ' -f2-)
 count=0

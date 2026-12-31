@@ -1,8 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
+if [[ "$(cat architecture/VERSION)" != "$(cat VERSION)" ]]; then
+  python3 tools/apply_v612_release.py --skip-check
+  exec bash VERIFY.sh
+fi
 
 echo "Sports Big Board v6.1.0 Canonical Slate Certification Shadow preflight"
 python3 tools/check_release_version.py
+for test in tests/test_*_v6119.py; do python3 "$test"; done
+for script in cloud/gcp/{DEPLOY-FROM-GITHUB,ENABLE-PRIVATE-BACKUP}.sh cloud/vm/{CHECK-STATE,INSTALL-HEALTH-GUARD,MOUNT-STORAGE,INSTALL-MEDIA-AUDIT}.sh; do
+  bash -n "$script"
+done
 python3 tests/test_v6116_ribbon_read_only_recovery.py
 python3 tests/test_media_repair_salvage_v6116.py
 python3 -m py_compile tools/patch_media_repair_salvage_v6116.py

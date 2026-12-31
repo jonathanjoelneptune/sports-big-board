@@ -2,7 +2,7 @@ name: Sports Big Board Deployment Watchdog
 
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '*/5 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -58,6 +58,17 @@ jobs:
           echo "::error title=Sports Big Board deployment drift::main expects $EXPECTED_VERSION but deployed state has not converged. frontend_ok=$frontend_ok backend_ok=$backend_ok"
           echo "Frontend generation check:"
           grep -o 'app.js?v=[^" ]*' /tmp/sbb-watchdog-index.html 2>/dev/null | head -1 || true
-          echo "Backend status:"
-          cat /tmp/sbb-watchdog-status.json 2>/dev/null || true
           exit 1
+
+  service-health:
+    name: Check API, audit, backup verification and ticker freshness
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check public service health
+        env:
+          SBB_API_BASE_URL: ${{ vars.SBB_API_BASE_URL }}
+        run: python3 tools/check_service_health.py
