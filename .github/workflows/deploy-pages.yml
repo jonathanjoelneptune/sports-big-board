@@ -8,6 +8,11 @@ on:
     paths-ignore:
       # Workflow-only maintenance must not re-run an active VM migration.
       - '.github/workflows/storage-check.yml'
+      - '.github/workflows/private-backups.yml'
+      - 'cloud/gcp/SETUP-BACKUP-IDENTITY.sh'
+      - 'cloud/gcp/publish_backup.py'
+      - 'tests/test_publish_backup_v6119.py'
+      - 'tests/test_backup_identity_v6119.py'
       - '.github/workflows/deploy-pages.yml'
       - 'data/sports-ticker.json'
       - 'data/sports-ticker.txt'

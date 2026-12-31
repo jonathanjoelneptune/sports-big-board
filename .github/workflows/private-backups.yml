@@ -1,0 +1,33 @@
+name: Verify private Sports Big Board backups
+on:
+  workflow_dispatch:
+  schedule:
+    # Run after local snapshots. Repeat for delayed runs or recoverable errors.
+    - cron: '17 8,14,20 * * *'
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: sbb-private-backups
+  cancel-in-progress: false
+jobs:
+  daily-copy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify backup transport
+        run: python3 tests/test_publish_backup_v6119.py
+      - uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v3
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+      - name: Publish and verify latest local backup directly from VM
+        run: python3 cloud/gcp/publish_backup.py
