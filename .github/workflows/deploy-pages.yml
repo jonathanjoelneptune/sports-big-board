@@ -12,6 +12,8 @@ on:
       - '.github/workflows/backup-maintenance.yml'
       - 'cloud/gcp/ACTIVATE-BACKUP.sh'
       - 'cloud/gcp/backup_scope.py'
+      - 'cloud/gcp/publish_recent_backup.py'
+      - 'tests/test_publish_recent_v6119.py'
       - 'tests/test_backup_scope_v6119.py'
       - 'cloud/vm/health_guard.py'
       - 'tests/test_health_guard_v6119.py'
