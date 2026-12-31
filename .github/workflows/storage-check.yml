@@ -59,3 +59,46 @@ jobs:
                       print('[inspect] snapshot', name, snap['status'], 'source verified',
                             snap.get('sourceDiskId') == disk.get('id'), 'created', snap.get('creationTimestamp'))
           PY
+      - name: Inspect guest mount and service status with a short-lived SSH key
+        timeout-minutes: 3
+        run: |
+          set -euo pipefail
+          key="$(mktemp -d)"
+          trap 'rm -rf "$key"' EXIT
+          cat > "$key/inspect.sh" <<'GUEST'
+          set -eu
+          echo "[guest] mount status"
+          for folder in / /var/lib/sports-big-board /var/lib/sbb-media-cache; do
+            if mountpoint -q "$folder"; then df -h "$folder" | tail -1; else echo "not mounted $folder"; fi
+          done
+          [[ ! -e /run/sbb-deploying ]] || echo "[guest] deploy active"
+          cat /opt/sports-big-board/current/VERSION | head -c 15
+          echo
+          for name in sports-big-board sports-big-board-media-audit sports-big-board-backup sports-big-board-health-guard caddy; do
+            echo "[guest] $name"
+            systemctl show "$name" -p ActiveState,SubState,NRestarts,Result,ExecMainStatus || true
+          done
+          python3 -I - <<'PY'
+          from pathlib import Path
+          import subprocess,re
+          tasks = ['storage_preflight.py','ensure_history_v4.py','server.py','media_audit_service.py',
+                   'INSTALL-MEDIA-AUDIT.sh','resize2fs','growpart','backup_state.py','health_guard.py']
+          for row in subprocess.check_output(['ps','-eo','etimes,pcpu,rss,comm,args','--no-headers'],text=True).splitlines():
+              parts=row.split(None,4)
+              if len(parts)<5 or parts[3] not in ('python3','python','bash','resize2fs','growpart'): continue
+              for term in tasks:
+                  if term in parts[4]:
+                      print('[guest] process, seconds, cpu, RSS',term,*parts[:3])
+                      break
+          for unit in ('sports-big-board','sports-big-board-media-audit'):
+              data=subprocess.run(['journalctl','--no-pager','-u',unit,'-n','250','--since','20 minutes ago'],text=True,capture_output=True).stdout
+              codes=['Traceback','OperationalError','no space left','database is locked','permission denied','disk is full','unable to open','MemoryError','ModuleNotFoundError','syntaxerror','address already in use','killed','corrupt','malformed']
+              print('[guest] journal',unit,{s:data.lower().count(s.lower()) for s in codes if s.lower() in data.lower()})
+          PY
+          for url in 8080/api/status 8091/status; do
+            curl -sS --max-time 6 -o /dev/null -w "[guest] $url HTTP %{http_code} in %{time_total}s\n" "http://127.0.0.1:$url" || true
+          done
+          GUEST
+          gcloud compute ssh sports-big-board --project=sportsbigboard --zone=us-west2-b \
+            --quiet --ssh-key-expire-after=5m --ssh-key-file="$key/key" \
+            --command='sudo -n bash -s' < "$key/inspect.sh"
