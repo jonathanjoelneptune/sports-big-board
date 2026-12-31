@@ -29,7 +29,7 @@ jobs:
       - name: Inspect only the approved VM and volumes
         run: |
           python3 -I - <<'PY'
-          import subprocess, json, urllib.request
+          import subprocess, json
           vm, zone = 'sports-big-board', 'us-west2-b'
           def describe(kind, name):
               args = ['gcloud', 'compute', kind, 'describe', name, '--project=sportsbigboard', '--format=json']
@@ -46,18 +46,6 @@ jobs:
           scopes = {s.rsplit('/',1)[-1] for acct in instance.get('serviceAccounts',[]) for s in acct.get('scopes',[])}
           print('[inspect] VM', instance.get('status'), 'storage write scope',
                 bool(scopes & {'devstorage.read_write','devstorage.full_control','cloud-platform'}))
-          # Query only deployment capabilities. Never emit a principal, token or policy.
-          requested = ['storage.buckets.create','storage.buckets.getIamPolicy','storage.buckets.setIamPolicy',
-                       'compute.instances.setServiceAccount','compute.instances.start','compute.instances.stop']
-          request = urllib.request.Request('https://cloudresourcemanager.googleapis.com/v1/projects/sportsbigboard:testIamPermissions',
-                      data=json.dumps({'permissions':requested}).encode(),headers={'Content-Type':'application/json'})
-          try:
-              request.add_header('Authorization','Bearer '+subprocess.check_output(['gcloud','auth','print-access-token'],text=True).strip())
-              with urllib.request.urlopen(request,timeout=15) as response:
-                  found = json.load(response).get('permissions', [])
-              print('[inspect] deployment capabilities', {p:p in found for p in requested})
-          except Exception as exc:
-              print('[inspect] capabilities unavailable',type(exc).__name__)
           attached = {row['source'] for row in instance['disks']}
           for name in (vm, vm+'-data', vm+'-media-cache'):
               disk = describe('disks', name)
@@ -92,8 +80,23 @@ jobs:
           done
           python3 -I - <<'PY'
           from pathlib import Path
-          import subprocess,re,time,os
+          import subprocess,re,time,os,json
           root = Path('/var/lib/sports-big-board')
+          for name in ['health-guard','backup-health']:
+              try:
+                  fp = root / (name+'.json')
+                  if fp.is_symlink() or not fp.is_file() or fp.stat().st_size > 65536: continue
+                  d = json.loads(fp.read_bytes())
+                  print('[guest]',name, {k:v for k,v in d.items() if k in ('checkedAt','ok','bytes','lastSuccessAt','lastRemoteSuccessAt','remoteVerified','remoteConfigured','storagePressure','resourcePressure') and type(v) in (int,bool)})
+                  if name=='health-guard':
+                      print('[guest] alerts',[k for k in d['alerts'][:15] if re.fullmatch('[A-Z0-9_]{1,40}',k)])
+                      print('[guest] resources',{k:v for k,v in d['resources'].items() if k in ('memoryTotalBytes','memoryAvailableBytes','cpuPercent') and type(v) in (int,float)})
+                  elif d.get('status') in ['local_only','failed','verified','running']:
+                      print('[guest] backup status',d['status'])
+                      if d.get('error') in ['insufficient_space','copy_timed_out','missing_catalog','OperationalError','DatabaseError','quick_check_failed','upload_http_403','download_http_403','TimeoutError','OSError','FileNotFoundError']:
+                          print('[guest] backup error',d['error'])
+              except Exception:
+                  print('[guest] Status unavailable',name)
           for folder in (root, root/'cache'):
               for f in sorted(folder.glob('*.sqlite3*')):
                   if re.fullmatch(r'[a-z0-9-]+[.]sqlite3(?:-wal|-shm)?', f.name) and not f.is_symlink():
