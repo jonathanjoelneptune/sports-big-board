@@ -28,7 +28,13 @@ class HistoryV4BaselineTests(unittest.TestCase):
             self.assertTrue(src["scope_reason"]); self.assertTrue(src["intent_reason"]); self.assertGreater(src["intent_confidence"],0)
             self.assertEqual(src["classifier_version"],MEDIA_CLASSIFIER_VERSION)
             self.assertEqual(link["association_state"],"ASSIGNED"); self.assertGreaterEqual(link["association_confidence"],0.9)
-            self.assertIn(link["association_method"],{"EXACT_TEAM_PAIR_TITLE","PROVIDER_EVENT_ID"}); self.assertEqual(link["matcher_version"],EVENT_MATCHER_VERSION)
+            # The original match evidence survives promotion to a durable lock.
+            self.assertEqual(link["association_method"], "V5117_LOCKED_VERIFIED_MEDIA")
+            self.assertEqual(link["matcher_version"], max(5117, EVENT_MATCHER_VERSION))
+            lock = conn.execute("SELECT lock_reason FROM history_event_media_lock WHERE canonical_event_key=? AND asset_key=?",
+                                (ev["canonical_event_key"], src["asset_key"])).fetchone()
+            self.assertEqual(lock["lock_reason"], "PUT_EVENT_MEDIA_VERIFIED:EXACT_TEAM_PAIR_TITLE")
+            self.assertEqual(link["association_evidence"], "durable media authority lock: " + lock["lock_reason"])
             self.assertGreater(ev["final_at"],0); conn.close()
 
     def test_silver_collection_has_independent_evidence_and_never_game_link(self):
@@ -190,7 +196,7 @@ class HistoryV4BaselineTests(unittest.TestCase):
             self.assertEqual(before_attempts,final_attempts)
             self.assertEqual(before_day,final_day)
 
-    def test_relationship_repair_can_force_collection_without_forcing_event_scan(self):
+    def test_collection_only_request_keeps_startup_read_only_and_explicit_maintenance_separate(self):
         with tempfile.TemporaryDirectory() as td:
             db=Path(td)/"history.sqlite3"
             repo=HistoryRepository(db)
@@ -201,6 +207,16 @@ class HistoryV4BaselineTests(unittest.TestCase):
                 repo.repair_event_associations=lambda matcher_version=EVENT_MATCHER_VERSION,force=False: calls.append(("event",bool(force))) or {"skipped":True}
                 repo.repair_collection_associations=lambda classifier_version=MEDIA_CLASSIFIER_VERSION,force=False: calls.append(("collection",bool(force))) or {"skipped":False}
                 result=repo.repair_relationships(force_event=False,force_collection=True)
+                self.assertEqual(calls,[("event",False),("collection",False)])
+                self.assertEqual(result["mode"], "AUDIT_ONLY_DATABASE_AUTHORITY")
+                self.assertTrue(result["startupMutationBlocked"])
+                self.assertTrue(result["requestedCollectionRepair"])
+                self.assertFalse(result["requestedEventRepair"])
+                self.assertTrue(result["ok"],result)
+                # Exercise the original v4 selective maintenance logic separately.
+                from sbb.database_authority import _ORIG
+                calls.clear()
+                result=_ORIG["relationship_repair"](repo,force_event=False,force_collection=True)
             finally:
                 repo.repair_event_associations=original_event
                 repo.repair_collection_associations=original_collection

@@ -1426,8 +1426,12 @@ class HistoryRepository:
               MAX(CASE WHEN em.association_state='ASSIGNED' AND s.validation_state='VERIFIED' AND s.runtime_state<>'FAILED' AND s.scope='GAME' AND json_extract(s.asset_json,'$.recapTier')='green' THEN 1 ELSE 0 END) has_green,
               MAX(CASE WHEN em.association_state='ASSIGNED' AND s.validation_state='VERIFIED' AND s.runtime_state<>'FAILED' AND s.scope='GAME' AND json_extract(s.asset_json,'$.recapTier')='extended' THEN 1 ELSE 0 END) has_extended,
               MAX(CASE WHEN em.association_state='ASSIGNED' AND s.validation_state='VERIFIED' AND s.runtime_state<>'FAILED' AND s.scope='GAME' AND COALESCE(json_extract(s.asset_json,'$.recapTier'),'blue')='blue' THEN 1 ELSE 0 END) has_blue
-            FROM history_event_media em JOIN history_source_media s ON s.asset_key=em.asset_key GROUP BY em.canonical_event_key)
-          SELECT e.*,COALESCE(f.verified_count,0) verified_count,COALESCE(f.has_gold,0) has_gold,COALESCE(f.has_green,0) has_green,COALESCE(f.has_extended,0) has_extended,COALESCE(f.has_blue,0) has_blue
+            FROM history_catalog_event candidate
+            JOIN history_event_media em ON em.canonical_event_key=candidate.canonical_event_key
+            JOIN history_source_media s ON s.asset_key=em.asset_key
+            WHERE candidate.league IN ({marks}) AND candidate.event_date>=? AND candidate.event_date<=?
+            GROUP BY em.canonical_event_key)
+          SELECT e.canonical_event_key,e.event_id,e.event_date,e.league,e.event_json,COALESCE(f.verified_count,0) verified_count,COALESCE(f.has_gold,0) has_gold,COALESCE(f.has_green,0) has_green,COALESCE(f.has_extended,0) has_extended,COALESCE(f.has_blue,0) has_blue
           FROM history_catalog_event e LEFT JOIN flags f ON f.canonical_event_key=e.canonical_event_key
           WHERE e.league IN ({marks}) AND e.event_date>=? AND e.event_date<=?
             AND (((e.league IN ('NFL','MLS','EPL')) AND (COALESCE(f.has_green,0)=0 OR COALESCE(f.has_extended,0)=0)) OR ((e.league NOT IN ('NFL','MLS','EPL')) AND COALESCE(f.has_gold,0)=0 AND COALESCE(f.has_green,0)=0))
@@ -1436,8 +1440,9 @@ class HistoryRepository:
             CASE WHEN e.event_date>=? THEN 0 WHEN e.event_date>=? THEN 1 WHEN e.event_date>=? THEN 2 ELSE 3 END,
             CASE WHEN COALESCE(f.verified_count,0)=0 THEN 0 WHEN COALESCE(f.has_blue,0)=1 AND COALESCE(f.has_extended,0)=0 THEN 1 WHEN COALESCE(f.has_extended,0)=1 THEN 2 ELSE 3 END,
             e.event_date {date_order},e.updated_at ASC LIMIT ?"""
-        params=[*leagues,floor,today,now,cut7,cut30,cut90,max(limit*5,limit)]
-        with self._lock, closing(self._connect()) as conn:
+        params=[*leagues,floor,today,*leagues,floor,today,now,cut7,cut30,cut90,max(limit*5,limit)]
+        with closing(self._read_connect()) as conn:
+            conn.execute("BEGIN")  # The durable claim is still made separately by claim_event.
             rows=conn.execute(sql,params).fetchall()
             if preferred and not strict_preferred:
                 # Stable sort preserves newest-first/source-quality ordering inside
@@ -1753,7 +1758,8 @@ class HistoryRepository:
         if reason: clauses.append("ar.reason=?"); params.append(reason)
         if league: clauses.append("ar.league=?"); params.append(league)
         where=(" WHERE "+" AND ".join(clauses)) if clauses else ""
-        with self._lock, closing(self._connect()) as conn:
+        with closing(self._read_connect()) as conn:
+            conn.execute("BEGIN")  # Keep the page and counts on one WAL snapshot.
             total=int(conn.execute("SELECT COUNT(*) FROM history_assignment_review ar"+where,params).fetchone()[0] or 0)
             rows=conn.execute("""SELECT ar.*,s.title,s.provider,s.canonical_url,s.scope,s.intent,s.scope_confidence,s.scope_reason,s.intent_confidence,s.intent_reason,s.catalog_state
               FROM history_assignment_review ar JOIN history_source_media s ON s.asset_key=ar.asset_key"""+where+" ORDER BY ar.updated_at DESC,ar.id DESC LIMIT ? OFFSET ?",params+[limit,offset]).fetchall()
@@ -1773,7 +1779,8 @@ class HistoryRepository:
         if source: clauses.append("a.source=?"); params.append(source)
         where=(" WHERE "+" AND ".join(clauses)) if clauses else ""
         base=" FROM history_discovery_attempt a JOIN history_catalog_event e ON e.canonical_event_key=a.canonical_event_key"
-        with self._lock, closing(self._connect()) as conn:
+        with closing(self._read_connect()) as conn:
+            conn.execute("BEGIN")  # Keep the page and counts on one WAL snapshot.
             total=int(conn.execute("SELECT COUNT(*)"+base+where,params).fetchone()[0] or 0)
             rows=conn.execute("SELECT a.*,e.league,e.event_id,e.event_date"+base+where+" ORDER BY a.attempted_at DESC,a.id DESC LIMIT ? OFFSET ?",params+[limit,offset]).fetchall()
         out=[]
@@ -1854,7 +1861,8 @@ class HistoryRepository:
               COALESCE(json_extract(s.asset_json,'$.collectionRoundNumber'),0) AS collection_round_number,
               COALESCE(json_extract(s.asset_json,'$.collectionRoundType'),'') AS collection_round_type"""
 
-        with self._lock, closing(self._connect()) as conn:
+        with closing(self._read_connect()) as conn:
+            conn.execute("BEGIN")  # Keep the page and counts on one WAL snapshot.
             total=int(conn.execute(stats_cte+" SELECT COUNT(*)"+base+where,params).fetchone()[0] or 0)
             rows=conn.execute(stats_cte+" "+select+base+where+" ORDER BY c.period_key DESC,c.league,c.collection_kind,cm.rank_hint DESC,s.duration_seconds DESC LIMIT ? OFFSET ?",params+[limit,offset]).fetchall()
             summary_row=conn.execute(stats_cte+" SELECT COUNT(*) AS links,COUNT(DISTINCT c.collection_key) AS collections,COUNT(DISTINCT s.asset_key) AS unique_assets,"

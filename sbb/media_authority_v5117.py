@@ -11,8 +11,7 @@ an asset that is revalidated can immediately return without rediscovery.
 """
 from __future__ import annotations
 
-import copy
-import json
+import sqlite3
 import threading
 import time
 from contextlib import closing
@@ -33,6 +32,8 @@ _ORIG_REPAIR_EVENT = None
 _LOCK_TABLE = "history_event_media_lock"
 _TABLE_LOCK = threading.RLock()
 _INITIALIZED_PATHS = set()
+_BATCH_SIZE = 32
+_SOURCE_DRIFT = "(catalog_state<>'ASSIGNED' OR quarantine_reason<>'' OR scope<>'GAME')"
 _RISKY_METHODS = {
     "MULTI_EVENT_CANDIDATE_ENCOUNTER",
     "CROSS_EVENT_ASSET_CONFLICT",
@@ -80,7 +81,8 @@ def _init_lock_table(repo):
         conn.execute(f"CREATE INDEX IF NOT EXISTS idx_media_lock_asset ON {_LOCK_TABLE}(asset_key)")
         conn.execute(
             "INSERT INTO history_catalog_meta(key,value,updated_at) VALUES('media_authority_lock_version',?,?) "
-            "ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at",
+            "ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at "
+            "WHERE history_catalog_meta.value<>excluded.value",
             (VERSION, now),
         )
         conn.commit()
@@ -90,12 +92,19 @@ def _ensure_lock_table(repo):
     path=_clean(getattr(repo,"path","") or id(repo))
     with _TABLE_LOCK:
         if path in _INITIALIZED_PATHS:return True
-        _init_lock_table(repo)
+        with closing(repo._read_connect()) as conn:
+            ready = conn.execute("""SELECT 1 FROM history_catalog_meta
+                WHERE key='media_authority_lock_version' AND value=?
+                AND EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name=?)
+                AND EXISTS(SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_media_lock_asset')""",
+                (VERSION, _LOCK_TABLE)).fetchone()
+        if not ready:
+            _init_lock_table(repo)
         _INITIALIZED_PATHS.add(path)
     return True
 
 
-def _eligible_rows(conn, *, canonical_key="", asset_key=""):
+def _eligible_rows(conn, *, canonical_key="", asset_key="", ids=None):
     clauses = [
         "em.association_state='ASSIGNED'",
         "UPPER(COALESCE(s.validation_state,''))='VERIFIED'",
@@ -103,7 +112,10 @@ def _eligible_rows(conn, *, canonical_key="", asset_key=""):
         "UPPER(COALESCE(s.scope,''))='GAME'",
         "COALESCE(em.association_confidence,0)>=0.90",
         "UPPER(COALESCE(em.association_method,'')) NOT IN (%s)" % ",".join("?" for _ in _RISKY_METHODS),
-        "(COALESCE(s.canonical_url,'')<>'' OR COALESCE(s.provider_media_id,'')<>'' OR COALESCE(json_extract(s.asset_json,'$.youtubeId'),'')<>'' OR COALESCE(json_extract(s.asset_json,'$.mediaUrl'),'')<>'')",
+        """(COALESCE(s.canonical_url,'')<>'' OR COALESCE(s.provider_media_id,'')<>''
+            OR CASE WHEN json_valid(s.asset_json) THEN
+              COALESCE(json_extract(s.asset_json,'$.youtubeId'),'')<>'' OR
+              COALESCE(json_extract(s.asset_json,'$.mediaUrl'),'')<>'' ELSE 0 END)""",
         # Do not permanently bless the specific legacy LLWS restore class that
         # v5.1.16 proved can contain unrelated games.
         "NOT (UPPER(COALESCE(e.league,'')) LIKE 'LLWS%' AND UPPER(COALESCE(em.association_method,''))='V4721_DATABASE_AUTHORITY_RESTORE')",
@@ -115,7 +127,15 @@ def _eligible_rows(conn, *, canonical_key="", asset_key=""):
     if asset_key:
         clauses.append("em.asset_key=?")
         params.append(str(asset_key))
-    sql = f"""SELECT em.canonical_event_key,em.asset_key,em.association_method,em.association_confidence,e.league
+    if ids is not None:
+        clauses.append("em.rowid IN (" + ",".join("?" for _ in ids) + ")")
+        params.extend(ids)
+    if not canonical_key and not asset_key:
+        # A maintenance sweep is not a new verification. Leave existing
+        # confirmations, reasons and their relative ordering untouched.
+        clauses.append(f"""NOT EXISTS (SELECT 1 FROM {_LOCK_TABLE} l
+            WHERE l.canonical_event_key=em.canonical_event_key AND l.asset_key=em.asset_key)""")
+    sql = f"""SELECT em.rowid AS rid,em.canonical_event_key,em.asset_key,em.association_method,em.association_confidence,e.league
       FROM history_event_media em
       JOIN history_catalog_event e ON e.canonical_event_key=em.canonical_event_key
       JOIN history_source_media s ON s.asset_key=em.asset_key
@@ -123,63 +143,109 @@ def _eligible_rows(conn, *, canonical_key="", asset_key=""):
     return conn.execute(sql, params).fetchall()
 
 
+def _changes(conn, *, ids, canonical_key="", asset_key=""):
+    clauses = ["UPPER(COALESCE(s.runtime_state,''))<>'FAILED'",
+               "l.rowid IN (" + ",".join("?" for _ in ids) + ")"]
+    params = list(ids)
+    for field, value in (("canonical_event_key", canonical_key), ("asset_key", asset_key)):
+        if value:
+            clauses.append(f"l.{field}=?")
+            params.append(value)
+    # A confirmed lock survives generic reclassification. Rehydrate only
+    # drifted rows. Missing edges and source-only changes are independent.
+    return conn.execute(f"""
+        SELECT l.rowid AS rid,l.canonical_event_key,l.asset_key,l.lock_reason,
+            (em.asset_key IS NULL OR em.association_state<>'ASSIGNED'
+                OR em.association_confidence<0.995 OR em.matcher_version<5117
+                OR em.association_method<>'V5117_LOCKED_VERIFIED_MEDIA'
+                OR em.association_evidence<>('durable media authority lock: ' || l.lock_reason)) AS edge_drift,
+            (s.catalog_state<>'ASSIGNED' OR s.quarantine_reason<>'' OR s.scope<>'GAME') AS source_drift
+        FROM {_LOCK_TABLE} l
+        JOIN history_source_media s ON s.asset_key=l.asset_key
+        LEFT JOIN history_event_media em ON em.canonical_event_key=l.canonical_event_key AND em.asset_key=l.asset_key
+        WHERE {' AND '.join(clauses)} AND (edge_drift OR source_drift)""", params).fetchall()
+
+
+def _apply_page(repo, candidates, apply, ids, scope):
+    # Recheck inside the transaction. A FAILED result or a new confirmation
+    # committed after the read must win. Never hold the process lock while
+    # waiting out another service's long write.
+    deadline = time.monotonic() + 30
+    while True:
+        try:
+            with repo._lock, closing(repo._connect()) as conn:
+                conn.execute("PRAGMA busy_timeout=100")
+                conn.execute("BEGIN IMMEDIATE")
+                rows = candidates(conn, ids=ids, **scope)
+                now = time.time()
+                for row in rows:
+                    apply(conn, row, now)
+                    conn.execute(f"""UPDATE history_source_media
+                        SET catalog_state='ASSIGNED',quarantine_reason='',scope='GAME',updated_at=?
+                        WHERE asset_key=? AND UPPER(runtime_state)<>'FAILED' AND {_SOURCE_DRIFT}""",
+                        (now, row["asset_key"]))
+                conn.commit()
+                return len(rows)
+        except sqlite3.OperationalError as exc:
+            if time.monotonic() >= deadline or not any(k in str(exc).lower() for k in ('locked', 'busy')):
+                raise
+            time.sleep(0.05)
+
+
+def _apply_pages(repo, table, candidates, apply, canonical_key, asset_key):
+    """Walk a fixed range of rowids. No transaction spans two pages."""
+    scope = dict(canonical_key=canonical_key, asset_key=asset_key)
+    filters = []
+    args = []
+    for field, value in (("canonical_event_key", canonical_key), ("asset_key", asset_key)):
+        if value:
+            filters.append(f"src.{field}=?")
+            args.append(value)
+    sweeping = not filters
+    if sweeping and table == 'history_event_media':
+        filters.append(f"""NOT EXISTS (SELECT 1 FROM {_LOCK_TABLE} l
+            WHERE l.canonical_event_key=src.canonical_event_key AND l.asset_key=src.asset_key)""")
+    extra = ''.join(' AND ' + cond for cond in filters)
+    changed = 0
+    with closing(repo._read_connect()) as reader:
+        upper = reader.execute(f"SELECT MAX(rowid) FROM {table}").fetchone()[0] or 0
+        cursor = 0
+        while cursor < upper:
+            ids = [r[0] for r in reader.execute(f"""SELECT src.rowid FROM {table} src
+                WHERE src.rowid>? AND src.rowid<=? {extra} ORDER BY src.rowid LIMIT ?""",
+                (cursor, upper, *args, _BATCH_SIZE))]
+            if not ids:
+                break
+            cursor = ids[-1]
+            pending = [row['rid'] for row in candidates(reader, ids=ids, **scope)]
+            if pending:
+                changed += _apply_page(repo, candidates, apply, pending, scope)
+            if len(ids) < _BATCH_SIZE:
+                break
+            if sweeping:
+                time.sleep(0.01)
+    return changed
+
+
 def _lock_eligible(repo, *, canonical_key="", asset_key="", reason="VERIFIED_ASSIGNED_GAME_MEDIA"):
     _ensure_lock_table(repo)
-    now = time.time()
-    count = 0
-    with repo._lock, closing(repo._connect()) as conn:
-        try:
-            rows = _eligible_rows(conn, canonical_key=canonical_key, asset_key=asset_key)
-        except Exception:
-            return 0
-        for row in rows:
-            method = _clean(row["association_method"])
-            lock_reason = f"{reason}:{method or 'ASSIGNED'}"
-            cur = conn.execute(
-                f"""INSERT INTO {_LOCK_TABLE}(canonical_event_key,asset_key,lock_reason,locked_at,last_confirmed_at)
-                    VALUES(?,?,?,?,?)
-                    ON CONFLICT(canonical_event_key,asset_key) DO UPDATE SET
-                      lock_reason=excluded.lock_reason,last_confirmed_at=excluded.last_confirmed_at""",
-                (row["canonical_event_key"], row["asset_key"], lock_reason, now, now),
-            )
-            count += 1 if cur.rowcount else 0
-            # Freeze the normalized relationship/scope at the moment it becomes
-            # durable authority. Discovery can enrich it, but generic reclassification
-            # cannot silently demote this exact event asset later.
-            conn.execute(
-                "UPDATE history_source_media SET catalog_state='ASSIGNED',quarantine_reason='',scope='GAME',updated_at=? WHERE asset_key=? AND UPPER(COALESCE(runtime_state,''))<>'FAILED'",
-                (now, row["asset_key"]),
-            )
-        conn.commit()
-    return count
+
+    def record(conn, row, now):
+        method = _clean(row["association_method"]) or 'ASSIGNED'
+        conn.execute(f"""INSERT INTO {_LOCK_TABLE}(canonical_event_key,asset_key,lock_reason,locked_at,last_confirmed_at)
+            VALUES(?,?,?,?,?) ON CONFLICT(canonical_event_key,asset_key) DO UPDATE SET
+              lock_reason=excluded.lock_reason,last_confirmed_at=excluded.last_confirmed_at""",
+            (row["canonical_event_key"], row["asset_key"], f"{reason}:{method}", now, now))
+
+    return _apply_pages(repo, 'history_event_media', _eligible_rows, record, canonical_key, asset_key)
 
 
 def _restore_locked_links(repo, *, canonical_key="", asset_key=""):
-    try:_ensure_lock_table(repo)
-    except Exception:return 0
-    now = time.time()
-    clauses = ["UPPER(COALESCE(s.runtime_state,''))<>'FAILED'"]
-    params = []
-    if canonical_key:
-        clauses.append("l.canonical_event_key=?")
-        params.append(str(canonical_key))
-    if asset_key:
-        clauses.append("l.asset_key=?")
-        params.append(str(asset_key))
-    with repo._lock, closing(repo._connect()) as conn:
-        try:
-            rows = conn.execute(
-                f"""SELECT l.canonical_event_key,l.asset_key,l.lock_reason
-                    FROM {_LOCK_TABLE} l
-                    JOIN history_source_media s ON s.asset_key=l.asset_key
-                    WHERE {' AND '.join(clauses)}""",
-                params,
-            ).fetchall()
-        except Exception:
-            return 0
-        restored = 0
-        for row in rows:
-            cur = conn.execute(
+    _ensure_lock_table(repo)
+
+    def restore(conn, row, now):
+        if row['edge_drift']:
+            conn.execute(
                 """INSERT INTO history_event_media(
                      canonical_event_key,asset_key,association_state,association_confidence,
                      association_method,association_evidence,matcher_version,first_associated_at,updated_at)
@@ -193,13 +259,8 @@ def _restore_locked_links(repo, *, canonical_key="", asset_key=""):
                      updated_at=excluded.updated_at""",
                 (row["canonical_event_key"], row["asset_key"], f"durable media authority lock: {row['lock_reason']}", now, now),
             )
-            restored += int(cur.rowcount or 0)
-            conn.execute(
-                "UPDATE history_source_media SET catalog_state='ASSIGNED',quarantine_reason='',scope='GAME',updated_at=? WHERE asset_key=?",
-                (now, row["asset_key"]),
-            )
-        conn.commit()
-    return restored
+
+    return _apply_pages(repo, _LOCK_TABLE, _changes, restore, canonical_key, asset_key)
 
 
 def _hydrate_locked(repo, row, key):
@@ -345,7 +406,7 @@ def _repair_event_associations(self, matcher_version=None, force=False):
 
 
 def bootstrap_existing_locks(repo):
-    """One local INSERT/SELECT; no provider work and no event-by-event scan."""
+    """Seed missing locks in bounded, local batches without provider calls."""
     return _lock_eligible(repo, reason="V5117_EXISTING_VERIFIED_BOOTSTRAP")
 
 
@@ -394,7 +455,7 @@ def install():
                 try:
                     _ensure_lock_table(repo)
                     # Let the v5.1.16 LLWS quarantine run first, then freeze the
-                    # remaining clean verified relationships in one SQL transaction.
+                    # remaining clean verified relationships in short batches.
                     time.sleep(12)
                     bootstrap_existing_locks(repo)
                     _restore_locked_links(repo)

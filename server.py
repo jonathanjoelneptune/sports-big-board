@@ -9479,8 +9479,15 @@ def _history_official_catchup_snapshot(now=None):
     return summary
 
 
+def _history_served_catchup(snapshot):
+    """Let the operator worker run the first full scan, even on cold start."""
+    return snapshot.get('officialCatchup') or {'pending': True, 'status': 'PENDING', 'leagues': {}}
+
+
 def _history_rule_game_catchup_snapshot(summary=None):
     base=summary if isinstance(summary,dict) else _history_official_catchup_snapshot()
+    if base.get('pending'):
+        return {'pending': True, 'status': 'PENDING', 'leagues': {}, 'version': HISTORY_RULE_CATCHUP_VERSION}
     leagues={k:copy.deepcopy((base.get('leagues') or {}).get(k) or {}) for k in HISTORY_RULE_CATCHUP_LEAGUES}
     out={'version':HISTORY_RULE_CATCHUP_VERSION,'floorDate':HISTORY_OFFICIAL_CATCHUP_FLOOR_DATE,'status':'COMPLETE','total':0,'attempted':0,'checked':0,'sourceComplete':0,'remaining':0,'leagues':leagues,
          'workerAffinity':{'green-gap-1':'NFL','green-gap-2':'MLS','green-gap-3':'EPL','green-gap-4':'FLOAT-NHL','green-gap-5':'FLOAT-GENERIC'},'strictAffinity':False,'terminology':'source-complete'}
@@ -10094,20 +10101,21 @@ def history_green_gap_worker(worker_index=1):
                         fresh_target=candidate
                         claim_key=candidate['canonicalEventKey']
                         break
-            if worker_index==1 and not fresh_target:
-                qsum=HISTORY_REPOSITORY.green_gap_summary(current_discovery_version=HISTORY_DISCOVERY_VERSION,now=now,recent_cutoff=_history_recent_cutoff())
-                with HISTORY_GREEN_STATE_LOCK: HISTORY_GREEN_GAP_STATE['queue']=qsum
-                # Refresh durable catch-up progress independently of the ordinary
-                # Green-gap queue. New official adapters get first claim on worker
-                # capacity, newest games first.
-                _history_official_catchup_snapshot(now)
+            # The staggered operator worker owns catalog-wide telemetry. A
+            # missing summary cannot veto work. Candidates and the lease are
+            # checked against live records before any provider request.
+            snapshot={} if fresh_target else _history_operator_snapshot()
+            if worker_index==1 and snapshot.get('greenGapQueue'):
+                with HISTORY_GREEN_STATE_LOCK: HISTORY_GREEN_GAP_STATE['queue']=snapshot['greenGapQueue']
             role=_history_worker_role(worker_index)
             preferred_rule_league=str(role.get('league') or '') if role.get('kind')=='affinity' else ''
             strict_affinity=False; affinity_complete=False; affinity_remaining=0
-            rule_summary={} if fresh_target else HISTORY_REPOSITORY.source_enrichment_summary(HISTORY_OFFICIAL_CATCHUP_SOURCES,floor_date=HISTORY_OFFICIAL_CATCHUP_FLOOR_DATE,today=today,now=now)
+            rule_summary=snapshot.get('officialCatchup') or {}
             if preferred_rule_league:
-                affinity_remaining=int(((rule_summary.get('leagues') or {}).get(preferred_rule_league) or {}).get('remaining') or 0)
-                affinity_complete=(affinity_remaining==0); strict_affinity=not affinity_complete
+                totals=(rule_summary.get('leagues') or {}).get(preferred_rule_league) or {}
+                affinity_remaining=int(totals.get('remaining') or 0)
+                affinity_complete='remaining' in totals and affinity_remaining==0
+                strict_affinity=not affinity_complete
             _green_worker_patch(worker_name,ruleAffinity=preferred_rule_league or 'FLOAT',ruleAffinityStrict=bool(strict_affinity),ruleAffinityComplete=bool(affinity_complete),workerRole=str(role.get('label') or 'FLOAT'),ruleAffinityAssist='')
             target=None; target_kind=''; skipped=0; claim_conflicts=0; catchups=[]; assist_catchups=[]; assist_league=''; gaps=[]
 
@@ -11181,8 +11189,7 @@ class Handler(SimpleHTTPRequestHandler):
                 media_objectives=operator_snapshot.get('mediaObjectives') or {}
                 with HISTORY_MEDIA_AUDIT_LOCK: media_runtime=copy.deepcopy(HISTORY_MEDIA_AUDIT)
                 media_objectives['runtime']=media_runtime
-                official_catchup=copy.deepcopy(operator_snapshot.get('officialCatchup') or {})
-                if not official_catchup: official_catchup=_history_official_catchup_snapshot(now)
+                official_catchup=_history_served_catchup(operator_snapshot)
                 rule_game_catchup=_history_rule_game_catchup_snapshot(official_catchup)
                 problems=[]
                 threads=_history_threads_status()
@@ -11228,8 +11235,7 @@ class Handler(SimpleHTTPRequestHandler):
                 active={d:copy.deepcopy(st) for d,st in HISTORY_DISCOVERY_STATE.items() if st.get('running')}
             operator_snapshot=_history_operator_snapshot()
             repository_summary=copy.deepcopy(operator_snapshot.get('dbSummary') or {}) or _history_served_summary()
-            official_catchup=copy.deepcopy(operator_snapshot.get('officialCatchup') or {})
-            if not official_catchup: official_catchup=_history_official_catchup_snapshot()
+            official_catchup=_history_served_catchup(operator_snapshot)
             media_objectives=copy.deepcopy(operator_snapshot.get('mediaObjectives') or {})
             with HISTORY_MEDIA_AUDIT_LOCK: media_objectives['runtime']=copy.deepcopy(HISTORY_MEDIA_AUDIT)
             return send_json(self,{'ok':True,'version':APP_VERSION,'historyDiscoveryVersion':HISTORY_DISCOVERY_VERSION,'workMode':dict(HISTORY_WORK_MODE_STATE),'repository':repository_summary,'backfill':dict(HISTORY_BACKFILL_STATE),'backfillFloorDate':HISTORY_BACKFILL_FLOOR_DATE,'greenGap':dict(HISTORY_GREEN_GAP_STATE),'officialSourceCatchup':official_catchup,'ruleGameCatchup':_history_rule_game_catchup_snapshot(official_catchup),'ruleCollectionCatchup':_history_rule_collection_catchup_snapshot(operator_snapshot.get('silverIdentity') or {}),'mediaObjectives':media_objectives,'background':_history_background_status(),'activeDiscoveries':active,'daysTarget':len(_history_backfill_seed_dates(datetime.strptime(_client_date_iso(0,MEDIA_PREWARM_STATE.get('timezone') or '',MEDIA_PREWARM_STATE.get('utcOffsetMinutes')),'%Y-%m-%d').date())),'mediaBackfill':HISTORY_BACKFILL_MEDIA,'idleSeconds':HISTORY_IDLE_SECONDS,'idle':_history_server_idle()},200)
