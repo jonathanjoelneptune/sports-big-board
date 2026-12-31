@@ -217,6 +217,18 @@ jobs:
         uses: actions/checkout@v7
       - name: Materialize release checkout
         run: python3 tools/apply_v612_release.py
+      - name: Include the latest public ticker in the Pages fallback
+        run: |
+          set -euo pipefail
+          # A separate refresh can publish while the backend is deploying.
+          # Keep code pinned at the release commit. Read only this data file.
+          if git fetch --no-tags --depth=1 origin main &&
+             git show FETCH_HEAD:data/sports-ticker.json > "$RUNNER_TEMP/latest-ticker.json" &&
+             python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d.get("generatedAt") and any(g.get("items") for g in d["leagues"])' "$RUNNER_TEMP/latest-ticker.json"; then
+            cp "$RUNNER_TEMP/latest-ticker.json" data/sports-ticker.json
+          else
+            echo "::warning::Using the bundled fallback edition."
+          fi
       - name: Build static frontend
         env:
           SBB_API_BASE_URL: ${{ vars.SBB_API_BASE_URL }}

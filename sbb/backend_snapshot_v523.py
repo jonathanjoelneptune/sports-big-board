@@ -81,12 +81,15 @@ def _audit_page(server, offset, limit=500):
     repo = getattr(server, "HISTORY_REPOSITORY", None)
     if repo is None or not hasattr(repo, "audit_catalog"):
         raise RuntimeError("HISTORY_REPOSITORY.audit_catalog unavailable")
-    return repo.audit_catalog(
-        date_from="", date_to="", league="", best_tier="", status="", search="",
-        limit=limit, offset=offset,
-        current_discovery_version=getattr(server, "HISTORY_DISCOVERY_VERSION", 0),
-        quality_target=getattr(server, "HISTORY_QUALITY_TARGET_TIER", "gold"),
-    ) or {}
+    # The snapshot retains only the first header. Limit the maintenance
+    # lock to one page so other background work can progress between pages.
+    with repo.background_scan:
+        return repo.audit_catalog(
+            date_from="", date_to="", league="", best_tier="", status="", search="",
+            limit=limit, offset=offset, include_global_summary=(offset == 0),
+            current_discovery_version=getattr(server, "HISTORY_DISCOVERY_VERSION", 0),
+            quality_target=getattr(server, "HISTORY_QUALITY_TARGET_TIER", "gold"),
+        ) or {}
 
 
 def _build(server):
@@ -107,6 +110,15 @@ def _build(server):
         # 500-row query pages bound SQLite working-set and release the GIL/reader
         # connection between pages. This is daemon work only.
         while not _STOP.is_set():
+            if offset and _interactive_recent(server, 8.0):
+                # Pause instead of discarding partially assembled work. No
+                # SQLite transaction or maintenance lock is held here.
+                if hasattr(server, "_history_worker_beat"):
+                    server._history_worker_beat("integrity-backend-snapshot", "integrity:yield-interactive", blocked=True)
+                _STOP.wait(2.0)
+                continue
+            if hasattr(server, "_history_worker_beat"):
+                server._history_worker_beat("integrity-backend-snapshot", "integrity:materializing", current=str(offset))
             page = _audit_page(server, offset, 500)
             page_rows = [dict(x) for x in (page.get("rows") or []) if isinstance(x, dict)]
             if not base:
@@ -125,6 +137,8 @@ def _build(server):
             # Cooperative yield: this builder is lower priority than ribbon/Game Center.
             time.sleep(0.035)
 
+        if _STOP.is_set():
+            return False
         generated = time.time()
         payload = {"version": VERSION, "generatedAt": generated, "base": base, "rows": rows, "total": len(rows)}
         _persist(payload)
@@ -246,12 +260,23 @@ def _interactive_recent(server, seconds=8.0):
 
 
 def _worker():
-    # A persisted image is loaded before the server is exposed. Re-materialization is
-    # strictly low-priority and yields whenever the site was used recently, so opening
-    # Backend can never cause the database scan it is trying to display.
-    if _STOP.wait(8.0):
-        return
+    # Loading the compressed report can consume a full CPU and substantial
+    # memory. Keep it off the cold start path and reuse fresh reports.
+    _SERVER.HISTORY_HTTP_READY.wait()
+    with _BUILD_LOCK:
+        if not _STATE["ready"]:
+            _load_disk()
+    age = time.time() - float(_STATE.get("generatedAt") or 0)
+    delay = max(8.0, 300.0 - age) if _STATE["ready"] and 0 <= age < 300 else 8.0
     while not _STOP.is_set():
+        # The standard worker heartbeat expires in 240s. A normal five-minute
+        # refresh interval must not make a healthy idle worker appear stuck.
+        while delay > 0:
+            if hasattr(_SERVER, "_history_worker_beat") and not _STATE["building"]:
+                _SERVER._history_worker_beat("integrity-backend-snapshot", "integrity:idle", current="")
+            if _STOP.wait(min(60, delay)):
+                return
+            delay -= 60
         if _SERVER:
             while _interactive_recent(_SERVER, 8.0) and not _STOP.is_set():
                 try:
@@ -262,12 +287,11 @@ def _worker():
                 _STOP.wait(4.0)
             if not _STOP.is_set():
                 _build(_SERVER)
-        _STOP.wait(300.0)
+        delay = 300.0
 
 
 def _install_into_server():
     global _SERVER
-    _load_disk()
     deadline = time.time() + 120
     server = None
     while time.time() < deadline:

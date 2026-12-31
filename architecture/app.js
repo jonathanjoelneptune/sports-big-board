@@ -1432,7 +1432,7 @@ function primeScoreIntent(item){
 // primary merely because an upstream catalog said it was playable. A native asset
 // becomes HOT only after the browser has proved real decoder/clock progress (or the
 // durable readiness authority already records a prior successful first frame).
-const SCORE_MEDIA_PREFLIGHT_WAIT_MS=3000;
+const SCORE_MEDIA_PREFLIGHT_WAIT_MS=7000;
 const SCORE_MEDIA_PREFLIGHT_STATE=new Map();
 const SCORE_MEDIA_SESSION_HOT_KEYS=new Set();
 try{window.addEventListener('sbb:playback-progress-confirmed',ev=>{
@@ -1473,20 +1473,52 @@ function scoreMediaPreflightSnapshot(itemOrKey){
   const key=typeof itemOrKey==='string'?String(itemOrKey):playbackItemKey(itemOrKey);
   return key?{...(SCORE_MEDIA_PREFLIGHT_STATE.get(key)||{})}:{};
 }
-async function waitForScoreMediaHot(item,timeoutMs=SCORE_MEDIA_PREFLIGHT_WAIT_MS){
-  if(!isNativeItem(item))return {ok:true,readiness:scoreMediaReadiness(item),elapsedMs:0};
-  const started=performance.now();primeScoreIntent(item);rememberScoreMediaPreflight(item,{attempted:true,result:'PREWARMING',readinessBefore:scoreMediaReadiness(item).disposition});
-  while(performance.now()-started<timeoutMs){
-    const readiness=scoreMediaReadiness(item);
-    if(scoreMediaAirReady(item)){rememberScoreMediaPreflight(item,{attempted:true,result:readiness.disposition,elapsedMs:Math.round(performance.now()-started)});return {ok:true,readiness,elapsedMs:Math.round(performance.now()-started)};}
-    // A completed failed warm removes its entry. Do not spin for the entire timeout
-    // after the browser has already proved this source cannot become HOT.
-    const entry=preparedNativeEntryForItem(item,{requireReady:false});
-    if(!entry&&!scoreMediaPrimeState.queued.has(nativePrimeKey(item))&&performance.now()-started>500)break;
-    await new Promise(resolve=>setTimeout(resolve,90));
+function scoreIntentCurrent(transactionId){
+  return !transactionId||window.SBB_PLAYBACK_ORCHESTRATOR?.snapshot?.().transactionId===transactionId;
+}
+async function waitForScoreMediaHot(item,timeoutMs=SCORE_MEDIA_PREFLIGHT_WAIT_MS,transactionId=''){
+  const started=performance.now(),elapsed=()=>Math.round(performance.now()-started);
+  if(!isNativeItem(item)||scoreMediaAirReady(item))return {ok:true,readiness:scoreMediaReadiness(item),elapsedMs:0};
+  if(!scoreIntentCurrent(transactionId))return {ok:false,stale:true};
+  const slot=otherSlot(activeSlot),v=nativeEl(slot);
+  if(!v||!runtimeMediaUsable(item)||document.hidden)return {ok:false,elapsedMs:0};
+  // The old predictive decoder pool is disabled. Prove only the chosen video
+  // on the muted standby slot and keep the active program intact until commit.
+  primeScoreIntent(item);
+  rememberScoreMediaPreflight(item,{attempted:true,result:'PREWARMING',readinessBefore:scoreMediaReadiness(item).disposition});
+  clearStandbyProbe(slot);
+  clearTimeout(standbyDeferredTimer[slot]);standbyDeferredTimer[slot]=null;
+  clearTimeout(warmTimer[slot]);warmTimer[slot]=null;
+  warming[slot]=true;launchRequested[slot]=false;
+  const epoch=configureSlotForItem(slot,item,false);
+  slotAssignment[slot].role='score-probe';
+  const owns=()=>slot!==activeSlot&&slotClaimIsCurrent(slot,epoch,item)&&nativeEl(slot)===v;
+  let blocked=false,ready=false;
+  try{
+    v.muted=true;
+    const request=v.play();
+    if(request?.catch)request.catch(()=>{blocked=true;});
+    while(owns()&&scoreIntentCurrent(transactionId)&&elapsed()<timeoutMs&&!blocked&&!v.error){
+      if(v.readyState>=3 && !v.paused && v.currentTime>=STANDBY_MIN_PROGRESS_SECONDS &&
+         (nativeBufferedAhead(v)>=0.75||v.readyState===4)){
+        v.pause();v.currentTime=0;
+        slotAssignment[slot].role='standby';
+        ready=noteHotStandbyReady(slot,item,started);
+        break;
+      }
+      await new Promise(resolve=>setTimeout(resolve,65));
+    }
+  }catch(_){
+    // Leave the next candidate available even if play() or seeking fails.
+  }finally{
+    if(!ready&&owns()){
+      warming[slot]=false;videoReady[slot]=false;slotAssignment[slot]=null;
+      v.pause();v.removeAttribute('src');v.load();
+    }
   }
-  const readiness=scoreMediaReadiness(item);rememberScoreMediaPreflight(item,{attempted:true,result:'PREWARM_TIMEOUT',elapsedMs:Math.round(performance.now()-started),readinessAfter:readiness.disposition});
-  return {ok:false,readiness,elapsedMs:Math.round(performance.now()-started)};
+  const readiness=scoreMediaReadiness(item);
+  rememberScoreMediaPreflight(item,{attempted:true,result:ready?readiness.disposition:'PREWARM_TIMEOUT',elapsedMs:elapsed(),readinessAfter:readiness.disposition});
+  return {ok:ready,readiness,elapsedMs:elapsed(),stale:!scoreIntentCurrent(transactionId)};
 }
 
 
@@ -2066,7 +2098,7 @@ function bindNativeVideoElement(slot,v){
   v.addEventListener('canplaythrough',()=>{ if(current()) updateNativeDiag(slot,'canplaythrough'); });
   v.addEventListener('playing',()=>{
     if(!current() || slotMedia[slot] !== 'native') return;
-    if(slot!==activeSlot){ v.muted=true; v.pause(); return; }
+    if(slot!==activeSlot){ v.muted=true; if(!warming[slot])v.pause(); return; }
     videoReady[slot]=true;
     initialized=true;
     if(mediaInteractionUnlocked){v.muted=false; startupMutedSlots[slot]=false;}
@@ -2120,7 +2152,7 @@ function bindNativeVideoElement(slot,v){
     updateNativeDiag(slot,'media error');
     console.warn('[SBB playback] Native video error',slot,{error:v.error,src:v.currentSrc,readyState:v.readyState,networkState:v.networkState});
     if(slot===activeSlot) handlePlaybackFailure(slot,new Error(nativeErrorText(v)),false);
-    else {
+    else if(slotAssignment[slot]?.role!=='score-probe'){
       const next=nextVisibleQueueIndex();
       if(next>=0) prepareStandby(slot,next);
     }
@@ -2417,7 +2449,7 @@ function onState(slot, event){
 }
 
 function prepareStandby(slot, index,{transitionCritical=false}={}){
-  if(slot===activeSlot||!PROGRAM?.length)return false;
+  if(slot===activeSlot||!PROGRAM?.length||slotAssignment[slot]?.role==='score-probe')return false;
   let item=clip(index);
   if(!item||!runtimeMediaUsable(item)||standbyRejected(item)){
     const fallback=nextReadinessCandidateIndex(index);
@@ -3493,8 +3525,11 @@ function retryActivePlaybackFromGesture(){
     .catch(err=>handlePlaybackFailure(slot,err,true));
 }
 
-function showBumper(index, minMs=1200, kicker='COMING UP NEXT'){
-  const item = clip(index);
+function showBumper(index, minMs=1200, kicker='COMING UP NEXT', pendingItem=null){
+  // A ribbon selection can precede the first autoplay item. Its candidate
+  // belongs to the pending selection and must not replace the queue yet.
+  const item = pendingItem || clip(index);
+  if(!item){ hideBumper(); return; }
   if($('bumperKicker')) $('bumperKicker').textContent = kicker;
   $('bumperLeague').textContent = item.league;
   $('bumperTitle').textContent = displayProgramTitle(item);
@@ -6901,13 +6936,15 @@ async function resolveScoreIntentMediaPlan(match,selection,transactionId){
   const first=selection?.primary||null,order=[...new Map([first,...ranked].filter(Boolean).map(x=>[playbackItemKey(x),x])).values()];
   let rejected=0,attempted=0;
   for(const candidate of order){
+    if(!scoreIntentCurrent(transactionId))return {stale:true};
     const candidateIndex=Math.max(0,ranked.findIndex(x=>playbackItemKey(x)===playbackItemKey(candidate)));attempted++;try{v5?.candidateAttempt?.(transactionId,candidate,{candidateIndex});}catch(_){}
     if(!runtimeMediaUsable(candidate)){rejected++;try{v5?.candidateRejected?.(transactionId,candidate,'runtime media unavailable');}catch(_){}continue;}
     if(isNativeItem(candidate)&&!scoreMediaAirReady(candidate)){
       const before=scoreMediaReadiness(candidate);rememberScoreMediaPreflight(candidate,{attempted:true,result:'PREWARMING',readinessBefore:before.disposition,primaryRejected:candidate!==selection?.editorialPrimary});
       try{v5?.preparing?.(transactionId,candidate,{readiness:before.disposition});}catch(_){}
-      setFeedNote(`${gameLabel(match)} • preparing verified video`);showBumper(Math.max(0,currentIndex),0,'PREPARING VERIFIED VIDEO');
-      const proof=await waitForScoreMediaHot(candidate,SCORE_MEDIA_PREFLIGHT_WAIT_MS);
+      setFeedNote(`${gameLabel(match)} • preparing verified video`);showBumper(Math.max(0,currentIndex),0,'PREPARING VERIFIED VIDEO',candidate);
+      const proof=await waitForScoreMediaHot(candidate,SCORE_MEDIA_PREFLIGHT_WAIT_MS,transactionId);
+      if(proof.stale)return {stale:true};
       try{v5?.prewarmResult?.(transactionId,candidate,{ok:!!proof.ok,result:proof.ok?(proof.readiness?.disposition||'HOT_READY'):'PREWARM_TIMEOUT'});}catch(_){}
       if(!proof.ok){rejected++;rememberScoreMediaPreflight(candidate,{attempted:true,result:'PREWARM_TIMEOUT',primaryRejected:true});try{v5?.candidateRejected?.(transactionId,candidate,'PREWARM_TIMEOUT');}catch(_){}try{await window.SBB_SCORE_MEDIA_PLAN?.yieldToBrowser?.();}catch(_){}continue;}
     }
@@ -7184,6 +7221,7 @@ async function playGameHighlights(matchId, match, providedItems=null, options={}
     const primary=items[0];
     resolvedSelection={ranked:[...items],primary,editorialPrimary:primary,selectionItems:[primary],resolved:null,primaryRejected:false,readinessBefore:scoreMediaReadiness(primary).disposition,curatedOverride:true,curatedOverrideId:String(primary.curatedOverrideId||'')};
   }else resolvedSelection=scoreCardPlaybackSelection(match,items);
+  if(!scoreIntentCurrent(v5TransactionId))return false;
   markScoreClickStage('SELECTION_RESOLVED',match,{ranked:(resolvedSelection.ranked||[]).length,curatedFastLane});
   const editorialPrimary=resolvedSelection.editorialPrimary||resolvedSelection.primary;
   try{if(v5TransactionId)v5?.setPlan?.(v5TransactionId,resolvedSelection.ranked||items,{matchId});}catch(_){}
@@ -7193,6 +7231,7 @@ async function playGameHighlights(matchId, match, providedItems=null, options={}
     try{v5?.candidateAttempt?.(v5TransactionId,editorialPrimary,{candidateIndex:0});}catch(_){}
     planResult={primary:editorialPrimary,selectionItems:[editorialPrimary],ranked:[...items],candidateIndex:0,attempted:1,rejected:0,exhausted:false};
   }else planResult=await resolveScoreIntentMediaPlan(match,resolvedSelection,v5TransactionId);
+  if(planResult.stale||!scoreIntentCurrent(v5TransactionId))return false;
   markScoreClickStage('CANDIDATE_PLAN_RESOLVED',match,{attempted:Number(planResult.attempted)||0,rejected:Number(planResult.rejected)||0,exhausted:!!planResult.exhausted});
   let primary=planResult.primary,selectionItems=planResult.selectionItems;
   if(!primary){

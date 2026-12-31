@@ -20,6 +20,13 @@ for name in ('index.html','backend.html','media-audit.html','media-audit-probe.h
 for directory in ('architecture','ui'):
     shutil.copytree(root/directory,out/directory)
 
+# The live ticker is independently refreshed on main. Ship only its public
+# JSON as a last-resort snapshot, never raw provider logs or the data tree.
+ticker=root/'data'/'sports-ticker.json'
+if ticker.is_file() and not ticker.is_symlink():
+    (out/'data').mkdir()
+    shutil.copy2(ticker,out/'data'/ticker.name)
+
 # Soundtrack metadata ships with Pages, but the ~400 MB MP3 library never does.
 # Audio remains in private Cloud Storage and is reached through the backend signed/proxy boundary.
 (out/'assets'/'soundtrack').mkdir(parents=True,exist_ok=True)

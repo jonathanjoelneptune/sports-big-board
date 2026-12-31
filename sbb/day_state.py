@@ -466,6 +466,7 @@ class DayStateEngine:
         self.queue = deque()
         self.queued = set()
         self.focus_dates = {}
+        self.focus_due = {}
         self.running = True
         self.last_build = {}
         self.build_locks = {}
@@ -607,8 +608,35 @@ class DayStateEngine:
         day = _clean_date(day)
         if not day:
             return
-        self.focus_dates[day] = time.time() + max(30, int(seconds or 180))
-        self.enqueue(day, priority=True)
+        now = time.time()
+        with self.lock:
+            if self.focus_dates.get(day, 0) <= now:
+                self.focus_due.pop(day, None)
+            self.focus_dates[day] = now + max(30, int(seconds or 180))
+            self._queue_focused_day(day, now)
+
+    def _queue_focused_day(self, day, now):
+        # Called under self.lock. Repeated polling extends focus without
+        # forcing another full score/media build on every worker iteration.
+        if self.focus_due.get(day, 0) <= now:
+            self.enqueue(day, priority=True)
+            interval = min(self.HOT_NEAR_SECONDS, self.freshness_seconds(day, self.cache.get(day)))
+            self.focus_due[day] = now + interval
+            if day == self.today():
+                self.next_today_refresh = now + interval
+
+    def _schedule_hot_days(self, now):
+        with self.lock:
+            for day, until in list(self.focus_dates.items()):
+                if until <= now:
+                    self.focus_dates.pop(day, None)
+                    self.focus_due.pop(day, None)
+                else:
+                    self._queue_focused_day(day, now)
+            if now >= self.next_today_refresh:
+                today = self.today()
+                self.enqueue(today, priority=True)
+                self.next_today_refresh = now + self.freshness_seconds(today, self.cache.get(today))
 
     def _future_catalog_event_count(self, day):
         if not day or day <= self.today():
@@ -897,6 +925,7 @@ class DayStateEngine:
         now = time.time()
         with self.lock:
             queue = list(self.queue)
+            focused = [day for day, until in self.focus_dates.items() if until > now]
         snapshots = self.store.status(31)
         for row in snapshots:
             try:
@@ -919,7 +948,7 @@ class DayStateEngine:
             "prewarmBuilt":self.prewarm_built,
             "lastError":self.last_error,
             "snapshots":snapshots,
-            "focusDates":[day for day,until in self.focus_dates.items() if until>now],
+            "focusDates":focused,
         }
 
     def worker(self):
@@ -930,19 +959,7 @@ class DayStateEngine:
         self.next_today_refresh = time.time()
 
         while self.running:
-            now = time.time()
-            for day, until in list(self.focus_dates.items()):
-                if until <= now:
-                    self.focus_dates.pop(day, None)
-                else:
-                    self.enqueue(day, priority=True)
-
-            # v4.7.5 fairness: today's snapshot gets a timed refresh slot instead
-            # of being appended to the front on every loop. This lets tournament
-            # prewarm dates actually drain from the queue.
-            if now >= self.next_today_refresh:
-                self.enqueue(self.today(), priority=True)
-                self.next_today_refresh = now + self.HOT_TODAY_SECONDS
+            self._schedule_hot_days(time.time())
 
             day = None
             with self.lock:
@@ -951,7 +968,15 @@ class DayStateEngine:
                     self.queued.discard(day)
             if day:
                 try:
-                    self.get(day, force=True)
+                    snapshot = self.get(day, force=True)
+                    with self.lock:
+                        # Use the new live status and count from completion
+                        # so a slow build does not immediately enqueue itself.
+                        due = time.time() + min(self.HOT_NEAR_SECONDS, self.freshness_seconds(day, snapshot))
+                        if day in self.focus_dates:
+                            self.focus_due[day] = due
+                        if day == self.today():
+                            self.next_today_refresh = due
                     if day != self.today():
                         self.prewarm_built += 1
                     self.last_error = ""

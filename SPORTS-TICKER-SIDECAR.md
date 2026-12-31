@@ -1,135 +1,53 @@
-# Sports Ticker Sidecar — Phase A
+# Sports Ticker operations
 
-Phase A is intentionally independent of the current Sports Big Board
-application and controller development.
+The ticker collects and publishes news independently of the Google Cloud VM.
+The browser reads the edition on GitHub. Changing the scoreboard date does
+not change the news feed.
 
-## Isolation boundary
+## Refresh and recovery
 
-This package adds only new files:
+The active workflow is **Sports Ticker Sidecar Refresh** in
+`.github/workflows/sports-ticker-refresh.yml`. GitHub schedules it at minutes
+07, 27 and 47 of each hour. Actual start times depend on the Actions queue.
+Cloudflare and operators can still dispatch that workflow on `main`.
+The old Scheduler v2 workflow stays disabled.
 
-- `.github/workflows/sports-ticker-refresh.yml`
-- `tools/refresh_sports_ticker.py`
-- `data/sports-ticker.json`
-- `data/sports-ticker.txt`
-- `SPORTS-TICKER-SIDECAR.md`
+The workflow serializes runs and checks the latest published source check
+after acquiring the lock. It skips duplicate requests within 17 minutes.
+After a successful dispatch, the scheduled backup allows 30 minutes for the
+next dispatch. Changes to ticker scripts, workflow or tests can also start a run.
 
-It does **not** modify:
+Scheduled and push runs use public ESPN and official sources. They receive no
+OpenAI or Highlightly credentials. Dispatched runs can use the existing
+`OPENAI_API_KEY` and `HIGHLIGHTLY_API_KEY` secrets and the optional
+`SPORTS_TICKER_EDITOR_MODEL` variable. Provider rejections trigger a cooldown
+in the run log. The deterministic selector can publish grounded stories if
+the editor is unavailable. Failed source validation preserves the last good edition.
 
-- `VERSION`
-- `architecture/VERSION`
-- `VERIFY.sh`
-- `index.html`
-- `app.js`
-- `sbb/`
-- `ui/`
-- `architecture/`
-- controller files
-- backend files
-- current Sports Ticker rendering
+## Outputs and freshness
 
-The website will be wired to `data/sports-ticker.json` later as a separate
-Phase B release.
+The bot stages only these three paths. Data-only updates skip the VM and
+Pages deployment workflow.
 
-## Schedule
+- `data/sports-ticker.json` contains the public edition. Compare `checkedAt`
+  (last successful source validation), `generatedAt` (edition generation)
+  and each story's `occurredAt` (event time).
+- `data/sports-ticker.txt` is a readable rendering of the same edition.
+- `data/sports-ticker-run-log.json` records bounded diagnostics, source
+  statuses, cooldowns and the most recent run result. The large raw provider
+  logs exist only in temporary storage during collection.
 
-GitHub Actions refreshes at:
+The browser tries raw GitHub, the GitHub Contents endpoint, then the public
+JSON snapshot shipped with Pages. An older snapshot cannot replace a newer
+edition. The ticker shows **Feed delayed** if its last successful check is
+over an hour old and removes stories outside the 24-hour window. The public
+watchdog also reports a stale ticker after an hour.
 
-- `:07`
-- `:27`
-- `:47`
+## Verification
 
-of every hour.
-
-That is exactly every 20 minutes and avoids the busiest top-of-hour scheduling
-window.
-
-The workflow also supports manual **Run workflow** execution.
-
-## Required secret
-
-Create this repository secret:
-
-`OPENAI_API_KEY`
-
-GitHub path:
-
-`Settings > Secrets and variables > Actions > New repository secret`
-
-## Optional model variable
-
-You may optionally create the repository variable:
-
-`SPORTS_TICKER_MODEL`
-
-If it is not set, the workflow uses:
-
-`gpt-5.6-luna`
-
-## Output
-
-The generator writes:
-
-- `data/sports-ticker.json` — machine-readable authoritative dataset
-- `data/sports-ticker.txt` — human-readable view generated from the same data
-
-The base league set is:
-
-- MLB
-- NFL
-- NBA
-- NHL
-- EPL
-- MLS
-- NCAAF
-
-The generator may also create Special Event groups when a major event is
-currently active.
-
-## Editorial behavior
-
-The generator targets up to 10 high-value items per league and prioritizes:
-
-- breaking news
-- results and upsets
-- trades and signings
-- injuries and returns
-- records and record chases
-- milestones
-- streaks and slumps
-- rankings
-- playoff and standings movement
-- awards
-- stat leaders
-- contracts
-- suspensions
-- coaching changes
-- major schedule developments
-- important upcoming events
-
-It is explicitly instructed not to merely summarize the ten newest articles.
-
-## Commit behavior
-
-Every scheduled run performs fresh research.
-
-If the semantic ticker content is unchanged, neither data file is rewritten and
-no commit is created.
-
-If meaningful content changes:
-
-1. both data files are regenerated;
-2. the workflow stages only those two paths;
-3. it commits the data-only change;
-4. it fetches/rebases onto the newest `main`;
-5. it pushes without force.
-
-This is designed to coexist with controller work happening in parallel.
-
-## Failure behavior
-
-If web research/API access fails, JSON is malformed, required league coverage
-is missing, source URLs are invalid, or validation fails, the existing cache is
-left untouched.
-
-During Phase A, the website does not read the cache, so a sidecar failure cannot
-break current Sports Big Board behavior.
+Run `python3 tests/test_sports_ticker_current.py` from the repository root
+with Python 3 and Node.js installed. This uses simulated provider responses.
+For an operational check, inspect the latest successful workflow run and
+compare the JSON timestamps on `main` with the browser's
+`window.SBB_SPORTS_TICKER.snapshot()`. If the workflow is absent, run
+**Sports Ticker Sidecar Refresh** on `main` and check the bounded diagnostics.

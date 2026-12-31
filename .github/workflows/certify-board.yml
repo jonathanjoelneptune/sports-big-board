@@ -1,0 +1,37 @@
+name: Sports Big Board playback and recovery
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ['Deploy Sports Big Board']
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: '37 17 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: sports-big-board-certification
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Assemble release and rehearse isolated recovery
+        run: |
+          python3 tools/apply_v612_release.py
+          python3 tests/test_recovery_v6123.py
+          python3 tests/test_backup_v6119.py
+      - name: Play a real game from a cold queue on published Pages
+        run: |
+          python3 -m venv "$RUNNER_TEMP/board-browser"
+          source "$RUNNER_TEMP/board-browser/bin/activate"
+          python -m pip install --quiet 'playwright>=1.52,<2'
+          export SBB_CHROME_PATH="$(command -v google-chrome)"
+          test -x "$SBB_CHROME_PATH"
+          python tools/certify_board.py

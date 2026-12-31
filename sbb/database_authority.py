@@ -301,8 +301,11 @@ def _restore_silver(repo, conn, now, archive):
 def recover(repo, *, force=False):
     try: marker = int(repo.catalog_meta("database_authority_recovery_version", "0") or 0)
     except Exception: marker = 0
+    # Reading the marker should be the only cost on a migrated database.
+    # diagnose() parses the full source and legacy day archives.
+    if marker >= RECOVERY_VERSION and not force:
+        return {"skipped": True, "marker": marker, "before": None, "after": None}
     before = diagnose(repo)
-    if marker >= RECOVERY_VERSION and not force: return {"skipped": True, "marker": marker, "before": before, "after": before}
     now = time.time()
     with repo._lock, closing(repo._connect()) as conn:
         archive = _day_archive(repo, conn); event = _restore_events(repo, conn, now, archive); silver = _restore_silver(repo, conn, now, archive)
@@ -389,7 +392,8 @@ def _llws_recovery_worker(server,repo):
     last=None
     for attempt in range(24):
         try:
-            result=_recover_llws_owner(server,repo)
+            with repo.background_scan:
+                result=_recover_llws_owner(server,repo)
             durable=dict(result.get('durable') or {})
             snapshot=(int(durable.get('sourceAssets') or result.get('sourceItems') or 0),
                       int(durable.get('associatedAssets') or 0),
@@ -398,7 +402,11 @@ def _llws_recovery_worker(server,repo):
                 print('[SBB database-authority] LLWS owner recovery '+json.dumps({'attempt':attempt+1,'sourceAssets':snapshot[0],'associatedAssets':snapshot[1],'missingGames':snapshot[2],'summary':result.get('summary') or {}},separators=(',',':'),default=str),flush=True)
             if result.get('ready') and snapshot[0]>0 and snapshot[2]==0:
                 return
-            last=snapshot
+            # Once the owner is available, two identical local scans cannot
+            # discover more source material. Provider workers own new imports.
+            if snapshot == last and (result.get('ready') or result.get('reason') == 'SOURCE_INVENTORY_EMPTY'):
+                return
+            last = snapshot if result.get('ready') or result.get('reason') == 'SOURCE_INVENTORY_EMPTY' else None
         except Exception as exc:
             print(f'[SBB database-authority] LLWS recovery deferred: {type(exc).__name__}: {exc}',flush=True)
         time.sleep(5)
@@ -411,7 +419,10 @@ def _startup():
         time.sleep(.2)
     if server is None: return
     try:
-        repo = server.HISTORY_REPOSITORY; print("[SBB database-authority] audit "+json.dumps(diagnose(repo), separators=(",", ":")), flush=True); result = recover(repo)
+        repo = server.HISTORY_REPOSITORY
+        server.HISTORY_HTTP_READY.wait()
+        with repo.background_scan:
+            result = recover(repo)
         if not result.get("skipped"): print("[SBB database-authority] recovery "+json.dumps({"event": result["event"], "silver": result["silver"], "after": result["after"]}, separators=(",", ":"), default=str), flush=True)
         # LLWS recovery is intentionally NOT gated by the generic recovery marker.
         # The special-event owner and its source inventory can become ready later in

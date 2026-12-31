@@ -2,9 +2,9 @@ name: Sports Ticker Sidecar Refresh
 
 on:
   workflow_dispatch:
-  # Cloudflare Cron remains the production scheduler. This push lane is only an
-  # immediate end-to-end verification for Sports Ticker sidecar implementation,
-  # regression, or workflow changes on main.
+  # Cloudflare can still dispatch. Use public sources when it misses a cycle.
+  schedule:
+    - cron: '7,27,47 * * * *'
   push:
     branches: [main]
     paths:
@@ -22,6 +22,7 @@ concurrency:
 
 jobs:
   refresh:
+    if: github.ref == 'refs/heads/main'
     name: Refresh cached Sports Ticker data
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -30,26 +31,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
-          fetch-depth: 0
-
-      - name: Source configuration summary
-        shell: bash
-        env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          HIGHLIGHTLY_API_KEY: ${{ secrets.HIGHLIGHTLY_API_KEY }}
-        run: |
-          set -euo pipefail
-          if [[ -z "${OPENAI_API_KEY:-}" ]]; then
-            echo "::warning title=OPENAI_API_KEY missing::Sports Ticker can collect sources, but cannot rebuild the ticker when candidates change."
-          else
-            echo "OPENAI_API_KEY configured."
-          fi
-
-          if [[ -z "${HIGHLIGHTLY_API_KEY:-}" ]]; then
-            echo "::warning title=HIGHLIGHTLY_API_KEY missing::Sports Ticker will run with ESPN + official league sources only."
-          else
-            echo "HIGHLIGHTLY_API_KEY configured."
-          fi
+          # Read current main after the concurrency lock, including prior refreshes.
+          ref: main
+          fetch-depth: 1
 
       - name: Verify Sports Ticker current regression chain
         shell: bash
@@ -61,8 +45,9 @@ jobs:
         id: ticker
         shell: bash
         env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          HIGHLIGHTLY_API_KEY: ${{ secrets.HIGHLIGHTLY_API_KEY }}
+          SBB_TICKER_TRIGGER: ${{ github.event_name }}
+          OPENAI_API_KEY: ${{ github.event_name == 'workflow_dispatch' && secrets.OPENAI_API_KEY || '' }}
+          HIGHLIGHTLY_API_KEY: ${{ github.event_name == 'workflow_dispatch' && secrets.HIGHLIGHTLY_API_KEY || '' }}
           SPORTS_TICKER_EDITOR_MODEL: ${{ vars.SPORTS_TICKER_EDITOR_MODEL || 'gpt-4o-mini' }}
         run: |
           set +e
@@ -109,16 +94,19 @@ jobs:
           git commit -m "Sports Ticker: refresh $(date -u '+%Y-%m-%d %H:%M UTC')"
 
           for attempt in 1 2 3; do
-            git fetch origin main
-            git rebase origin/main
-
             if git push origin HEAD:main; then
               echo "Sports Ticker files pushed successfully."
               exit 0
             fi
 
-            echo "Push race on attempt $attempt; retrying."
             sleep $((attempt * 3))
+            git fetch --no-tags --depth=1 origin +refs/heads/main:refs/remotes/origin/main
+            if ! git diff --quiet HEAD^ origin/main -- "${ALLOWED[@]}"; then
+              echo "Ticker files changed during this refresh. Keeping the newer revision."
+              exit 0
+            fi
+            # Replay just this ticker commit, never the history of a shallow checkout.
+            git rebase --onto origin/main HEAD^
           done
 
           echo "::error title=Sports Ticker push failed::Could not fast-forward main after three attempts."
@@ -128,5 +116,5 @@ jobs:
         if: steps.ticker.outputs.exit_code != '0'
         shell: bash
         run: |
-          echo "::error title=Sports Ticker current pipeline failed::See data/sports-ticker-run-log.json for the complete source/pipeline/OpenAI diagnostic record."
+          echo "::error title=Sports Ticker current pipeline failed::See data/sports-ticker-run-log.json for bounded diagnostics."
           exit 1

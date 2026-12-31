@@ -35,6 +35,9 @@ class HistoryRepository:
     def __init__(self, path):
         self.path = str(path)
         self._lock = threading.RLock()
+        # Catalog-wide maintenance tasks share this lane. The live board,
+        # playback and ordinary writers never wait on this lock.
+        self.background_scan = threading.Lock()
         self._init_db()
 
     def _connect(self):
@@ -498,6 +501,21 @@ class HistoryRepository:
               WHERE canonical_event_key=?""",(state,self._dump_obj(details),now,key)); conn.commit()
         return now
 
+    def check_startup_schema(self):
+        """Check the runtime schema without sweeping historical rows.
+
+        Deployment separately runs the offline integrity and foreign key checks.
+        Preparing these queries also catches incompatible columns on cold boot.
+        """
+        with closing(self._read_connect()) as conn:
+            row = conn.execute("SELECT value FROM history_catalog_meta WHERE key='catalog_schema_version'").fetchone()
+            if not row or str(row[0]) != str(CATALOG_SCHEMA_VERSION):
+                raise RuntimeError("Unexpected history schema version")
+            conn.execute("""SELECT e.canonical_event_key, e.discovery_json, em.association_state,
+                s.asset_key, s.scope, s.runtime_state, cm.association_confidence, d.scores_json
+                FROM history_catalog_event e, history_event_media em, history_source_media s,
+                     history_collection_media cm, history_day d LIMIT 0""")
+
     def release_rebuild_pending_events(self, current_discovery_version):
         """Release artificial v4.2.2 migration cooldowns already persisted in production.
 
@@ -508,13 +526,24 @@ class HistoryRepository:
         """
         current=max(0,int(current_discovery_version or 0))
         if not current: return 0
-        now=time.time()
-        with self._lock, closing(self._connect()) as conn:
-            cur=conn.execute("""UPDATE history_catalog_event SET last_discovery_at=0,next_retry_at=0,last_error='',updated_at=?
-              WHERE COALESCE(CAST(json_extract(discovery_json,'$.discoveryVersion') AS INTEGER),0)<?
-                AND COALESCE(json_extract(discovery_json,'$.rebuildState'),'')='PENDING_CURRENT_DISCOVERY'
-                AND (last_discovery_at>0 OR next_retry_at>0)""",(now,current))
-            count=int(cur.rowcount or 0); conn.commit()
+        condition = """(last_discovery_at>0 OR next_retry_at>0)
+            AND json_extract(discovery_json,'$.rebuildState')='PENDING_CURRENT_DISCOVERY'
+            AND COALESCE(CAST(json_extract(discovery_json,'$.discoveryVersion') AS INTEGER),0)<?"""
+        # A normal startup has nothing to release. Avoid taking the SQLite
+        # writer slot for a table scan, and recheck eligibility after each read
+        # so a concurrent discovery can never lose its freshly earned cooldown.
+        with closing(self._read_connect()) as conn:
+            keys = [r[0] for r in conn.execute(
+                'SELECT canonical_event_key FROM history_catalog_event WHERE ' + condition, (current,))]
+        count = 0
+        for start in range(0, len(keys), 50):
+            with self._lock, closing(self._connect()) as conn:
+                cur = conn.executemany("""UPDATE history_catalog_event
+                    SET last_discovery_at=0,next_retry_at=0,last_error='',updated_at=?
+                    WHERE canonical_event_key=? AND """ + condition,
+                    [(time.time(), key, current) for key in keys[start:start + 50]])
+                count += cur.rowcount
+                conn.commit()
         return count
 
     def catalog_meta(self, key, default=""):
@@ -1561,7 +1590,7 @@ class HistoryRepository:
         else: effective="UNINDEXED"
         return {"effectiveStatus":effective,"discoveryState":raw,"discoveryVersion":version,"currentDiscoveryVersion":current,"versionCurrent":current_ok,"discoveryPending":pending,"catalogComplete":catalog_complete,"coverageComplete":coverage_complete,"qualityComplete":quality_complete,"upgradeEligible":upgrade}
 
-    def audit_catalog(self, *, date_from="", date_to="", league="", best_tier="", status="", search="", limit=100, offset=0, current_discovery_version=0, quality_target="gold"):
+    def audit_catalog(self, *, date_from="", date_to="", league="", best_tier="", status="", search="", limit=100, offset=0, current_discovery_version=0, quality_target="gold", include_global_summary=True):
         """Paginate the common audit view in SQL instead of materializing the catalog.
 
         Advanced semantic filters retain the exhaustive compatibility path, but the
@@ -1576,7 +1605,7 @@ class HistoryRepository:
         if date_to: clauses.append("e.event_date<=?"); params.append(str(date_to)[:10])
         if league: clauses.append("e.league=?"); params.append(league)
         where=(" WHERE "+" AND ".join(clauses)) if clauses else ""
-        verified_sql="s.validation_state='VERIFIED' AND s.runtime_state!='FAILED' AND (json_extract(s.asset_json,'$.youtubeId') IS NOT NULL OR json_extract(s.asset_json,'$.mediaUrl') IS NOT NULL OR s.canonical_url!='')"
+        verified_sql="s.validation_state='VERIFIED' AND s.runtime_state!='FAILED' AND (s.canonical_url!='' OR json_extract(s.asset_json,'$.youtubeId') IS NOT NULL OR json_extract(s.asset_json,'$.mediaUrl') IS NOT NULL)"
         with closing(self._read_connect()) as conn:
             total=int(conn.execute("SELECT COUNT(*) FROM history_catalog_event e"+where,params).fetchone()[0] or 0)
             events=conn.execute("SELECT e.* FROM history_catalog_event e"+where+" ORDER BY e.event_date DESC,e.league,e.event_id LIMIT ? OFFSET ?",[*params,limit,offset]).fetchall()
@@ -1587,14 +1616,15 @@ class HistoryRepository:
                 assets=conn.execute(f"""SELECT em.canonical_event_key,s.*,em.association_confidence,em.association_method,em.association_evidence,em.matcher_version
                   FROM history_event_media em JOIN history_source_media s ON s.asset_key=em.asset_key
                   WHERE em.association_state='ASSIGNED' AND s.scope='GAME' AND em.canonical_event_key IN ({marks})""",keys).fetchall()
-            # Cheap global counters for the header; no JSON hydration is required.
+            # The background snapshot uses the header from its first page.
+            # Repeating this full join for every page multiplies disk reads.
             join_where=(where.replace(' WHERE ',' AND ',1) if where else '')
             sums=conn.execute(f"""SELECT COUNT(DISTINCT e.canonical_event_key) games,
               SUM(CASE WHEN {verified_sql} THEN 1 ELSE 0 END) verifiedAssets,
               SUM(CASE WHEN NOT ({verified_sql}) THEN 1 ELSE 0 END) candidateAssets,
               SUM(CASE WHEN s.runtime_state='FAILED' THEN 1 ELSE 0 END) runtimeFailedAssets
               FROM history_catalog_event e LEFT JOIN history_event_media em ON em.canonical_event_key=e.canonical_event_key AND em.association_state='ASSIGNED'
-              LEFT JOIN history_source_media s ON s.asset_key=em.asset_key AND s.scope='GAME' WHERE 1=1 {join_where}""",params).fetchone()
+              LEFT JOIN history_source_media s ON s.asset_key=em.asset_key AND s.scope='GAME' WHERE 1=1 {join_where}""",params).fetchone() if include_global_summary else None
         by_event={}
         for row in assets:
             item=self._hydrate_asset(row); item['associationConfidence']=float(row['association_confidence'] or 0); item['associationMethod']=row['association_method']; item['associationEvidence']=row['association_evidence']
@@ -1626,7 +1656,7 @@ class HistoryRepository:
             cc=summary['coverageCompleteByLeague'].setdefault(erow['league'],{'games':0,'coverageCompleteGames':0}); cc['games']+=1
             if projected.get('coverageComplete'): summary['coverageCompleteGames']+=1; cc['coverageCompleteGames']+=1
             rows.append({'date':erow['event_date'],'league':erow['league'],'eventId':erow['event_id'],'canonicalEventKey':erow['canonical_event_key'],'away':away,'home':home,'game':game,'discoveryState':projected['discoveryState'],'effectiveStatus':eff,'catalogCoverageStatus':catalog_coverage,'qualityGapStatus':quality_gap,'bestTier':best or 'none','coverageComplete':projected.get('coverageComplete',False),'qualityComplete':projected['qualityComplete'],'upgradeEligible':projected['upgradeEligible'],'catalogComplete':projected['catalogComplete'],'discoveryPending':projected['discoveryPending'],'discoveryVersion':projected['discoveryVersion'],'currentDiscoveryVersion':projected['currentDiscoveryVersion'],'versionCurrent':projected['versionCurrent'],'nextRetryAt':float(erow['next_retry_at'] or 0),'lastDiscoveryAt':float(erow['last_discovery_at'] or 0),'lastError':str(erow['last_error'] or ''),'tiers':tiers,'verifiedAssetCount':len(verified),'assetCount':len(event_assets)})
-        return {'summary':summary,'rows':rows,'total':total,'limit':limit,'offset':offset,'queryMode':'SQL_PAGE'}
+        return {'summary':summary if include_global_summary else None,'rows':rows,'total':total,'limit':limit,'offset':offset,'queryMode':'SQL_PAGE'}
 
     def _audit_catalog_fullscan(self, *, date_from="", date_to="", league="", best_tier="", status="", search="", limit=100, offset=0, current_discovery_version=0, quality_target="gold"):
         league=str(league or "").upper(); search=str(search or "").lower(); status=str(status or "").lower(); best_tier=str(best_tier or "").lower(); limit=max(1,min(500,int(limit or 100))); offset=max(0,int(offset or 0))

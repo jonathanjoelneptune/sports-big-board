@@ -77,7 +77,7 @@ def check(base, expected, now, read=fetch):
     ticker = probe("TICKER", TICKER)
     if ticker is not None:
         try:
-            stamp = datetime.fromisoformat(str(ticker.get("generatedAt", "")).replace("Z", "+00:00"))
+            stamp = datetime.fromisoformat(str(ticker.get("checkedAt") or ticker.get("generatedAt", "")).replace("Z", "+00:00"))
             if stamp.tzinfo is None:
                 raise ValueError("timezone required")
             age = now - int(stamp.timestamp())

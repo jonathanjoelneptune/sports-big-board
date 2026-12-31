@@ -35,5 +35,5 @@ def readiness(state, *, now=None, fallback=Path("/run/sbb-health-guard")):
     ready = good("main") and newest.get("status") != "critical"
     return {"ok": ready, "monitor": newest["status"], "checkedAt": stamp,
             "auditReady": good("audit"), "backupHealthy": backup.get("ok") is True,
-            "offsiteVerified": backup.get("status") == "verified" and backup.get("ok") is True,
+            "offsiteVerified": backup.get("ok") is True and (backup.get("offsiteVerified") is True or backup.get("status") == "verified"),
             "storagePressure": bool(newest.get("storagePressure"))}, 200 if ready else 503

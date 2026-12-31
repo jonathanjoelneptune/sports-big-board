@@ -167,7 +167,12 @@ MODE="$(cat "$TMP/media-mode")"
 [[ "$MODE" == new || "$MODE" == existing ]]
 vm_script "sudo bash -s -- $MODE" < "$ROOT/cloud/vm/MOUNT-STORAGE.sh"
 REMOTE_READY=0
-if bash "$SCRIPT_DIR/ENABLE-PRIVATE-BACKUP.sh" --provision-only > "$TMP/provision" 2>&1; then
+# A commissioned VM already owns its daily offsite job. Do not reprovision
+# Storage or trigger another full upload on routine application releases.
+if vm_script 'sudo -n grep -qx "Environment=SBB_BACKUP_BUCKET=sportsbigboard-sbb-backups" /etc/systemd/system/sports-big-board-backup.service.d/60-private-backup.conf && systemctl is-enabled --quiet sports-big-board-backup.timer'; then
+  REMOTE_READY=existing
+  echo "[deploy] Preserving existing daily private backup destination."
+elif bash "$SCRIPT_DIR/ENABLE-PRIVATE-BACKUP.sh" --provision-only > "$TMP/provision" 2>&1; then
   REMOTE_READY=1
 else
   echo "::warning::Private off-VM SQLite backups need operator access. Check VM Storage write scope and bucket permissions."
@@ -324,9 +329,10 @@ cat > /etc/systemd/system/sports-big-board-backup.service.d/10-storage.conf <<'U
 [Unit]
 ConditionPathIsMountPoint=/var/lib/sports-big-board
 [Service]
-TimeoutStartSec=45min
-Nice=12
-IOSchedulingClass=idle
+TimeoutStartSec=90min
+Nice=8
+IOSchedulingClass=best-effort
+IOSchedulingPriority=6
 UNIT
 rm -f /etc/systemd/system/sports-big-board-backup.service.d/20-backup-runner.conf
 systemctl daemon-reload
@@ -407,7 +413,7 @@ if [[ "$SBB_OFFSITE_READY" == 1 ]]; then
   if ! SBB_PROJECT_ID=sportsbigboard bash "$RELEASE_DIR/cloud/gcp/ENABLE-PRIVATE-BACKUP.sh" --install-on-vm; then
     echo "::warning::Backup verification failed. Review backup-health.json."
   fi
-else
+elif [[ "$SBB_OFFSITE_READY" == 0 ]]; then
   systemctl start --no-block sports-big-board-backup.service
 fi
 if ! curl -fsS --max-time 10 http://127.0.0.1:8080/api/health/ready; then

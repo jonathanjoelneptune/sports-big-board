@@ -12,5 +12,5 @@ jobs:
     steps:
       - name: Legacy scheduler disabled
         run: |
-          echo "The GitHub-native Sports Ticker cron is intentionally disabled."
-          echo "Cloudflare Cron now dispatches .github/workflows/sports-ticker-refresh.yml every 20 minutes."
+          echo "This legacy scheduler remains disabled."
+          echo "Use Sports Ticker Sidecar Refresh for scheduled and manual runs."

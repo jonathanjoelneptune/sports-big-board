@@ -20,6 +20,7 @@
   const DUPLICATE_PREFIX=48;
   const MIN_SCHEMA_VERSION=11;
   const PRIMARY_JSON_URL='https://raw.githubusercontent.com/jonathanjoelneptune/sports-big-board/main/data/sports-ticker.json';
+  const CONTENTS_URL='https://api.github.com/repos/jonathanjoelneptune/sports-big-board/contents/data/sports-ticker.json?ref=main';
   const LOCAL_JSON_URL='data/sports-ticker.json';
   // v5.5.0 release-verifier compatibility: the browser no longer owns OpenAI
   // retries because A4 publishes a completed sidecar edition. Keep the former
@@ -38,7 +39,7 @@
     installed:false,renders:0,refreshes:0,cachePaints:0,lastRefreshAt:0,lastCount:0,lastError:'',source:'',
     dateIsolation:true,dateTriggeredNoops:0,legacyRefreshNoops:0,newItemsPrepended:0,noChangeRefreshes:0,
     manualRuns:0,manualErrors:0,geometryBuilds:0,animationStarts:0,devUtilityInjections:0,
-    jsonReads:0,jsonFallbackReads:0,schemaVersion:0,pipelineVersion:'',generatedAt:'',sourceUrl:'',
+    jsonReads:0,jsonFallbackReads:0,schemaVersion:0,pipelineVersion:'',generatedAt:'',checkedAt:'',stale:false,sourceUrl:'',
     upstreamOpenAIBackoffOwner:UPSTREAM_OPENAI_BACKOFF_CONTRACT.owner,browserOpenAIRequests:UPSTREAM_OPENAI_BACKOFF_CONTRACT.browserOwned,
     maxRows:MAX_ROWS,refreshMs:REFRESH_MS,engine:'COMPOSITOR_WAAPI_LOOP',mainThreadPerFrame:false,forcedLayoutReadsPerFrame:0
   };
@@ -161,19 +162,45 @@
     applyTuningCss(false);ensureDevUtility();bindPauseControls();
   }
 
+  // The producer rechecks sources even if no stories change. Keep source
+  // verification time separate from the actual age of each news item.
+  function validStamp(value){
+    const ms=Date.parse(value);
+    return Number.isFinite(ms)&&ms<=Date.now()+60000&&Date.now()-ms<=CACHE_MAX_AGE;
+  }
+  function freshRows(rows){return rows.filter(row=>validStamp(row?.occurredAt));}
   function readCache(){
-    try{const payload=JSON.parse(localStorage.getItem(CACHE_KEY)||'null');if(!payload||!Array.isArray(payload.data)||Date.now()-Number(payload.savedAt||0)>CACHE_MAX_AGE)return null;return {savedAt:Number(payload.savedAt||0),source:clean(payload.source),meta:payload.meta||{},data:dedupe(payload.data)};}catch(_){return null;}
+    try{
+      const payload=JSON.parse(localStorage.getItem(CACHE_KEY)||'null');
+      if(!Array.isArray(payload?.data)||!validStamp(payload.meta?.checkedAt||payload.meta?.generatedAt))return null;
+      return {...payload,data:freshRows(dedupe(payload.data))};
+    }catch(_){return null;}
   }
   function cachedSnapshot(){return readCache()||{savedAt:0,source:'',meta:{},data:[]};}
   function saveRows(rows,source='',savedAt=Date.now(),meta={}){rows=dedupe(rows);if(!rows.length)return;try{localStorage.setItem(CACHE_KEY,JSON.stringify({savedAt:Number(savedAt)||Date.now(),source,meta,data:rows}));}catch(_){} }
-  function setState(count,source=''){installUi();const label=document.getElementById('keyInfoState');if(label)label.textContent=count?`${count} update${count===1?'':'s'}`:'warming A4 ticker';state.lastCount=count;state.source=source||state.source;}
+  function updateAgeLabel(){
+    const label=document.getElementById('keyInfoState'),count=currentRows.length;
+    const age=Date.now()-Date.parse(state.checkedAt||state.generatedAt);
+    state.stale=age>60*60*1000;
+    if(!label)return;
+    label.textContent=count?(state.stale?'Feed delayed':`${count} update${count===1?'':'s'}`):(state.lastError||state.stale?'Awaiting news':'Loading…');
+    label.title=Number.isFinite(age)?`Sources checked ${new Date(state.checkedAt||state.generatedAt).toLocaleString()}`:'';
+  }
+  function expireOldStories(){
+    if(currentRows.length&&state.generatedAt){
+      const active=validStamp(state.checkedAt||state.generatedAt)?freshRows(currentRows):[];
+      if(active.length!==currentRows.length)renderOwned(active,currentSource,{restart:true});
+    }
+    updateAgeLabel();
+  }
+  function setState(count,source=''){installUi();state.lastCount=count;state.source=source||state.source;updateAgeLabel();}
 
   function makeItem(row,{duplicate=false}={}){
     const btn=document.createElement('button');btn.type='button';btn.className=`key-info-item ${categoryClass(row)}`;btn.dataset.sbbTickerKey=rowKey(row);
     if(duplicate){btn.tabIndex=-1;btn.setAttribute('aria-hidden','true');}
     const type=category(row).replace(/_/g,' '),source=clean(row?.sourceLabel||row?.source||'Sports Ticker A4'),league=clean(row?.league||'SPORT');
     btn.innerHTML='<span class="key-info-type"></span><strong></strong><small></small>';btn.querySelector('.key-info-type').textContent=type;btn.querySelector('strong').textContent=rowTitle(row);btn.querySelector('small').textContent=`${league} • ${source}`;btn.title=`${type} • ${league} • ${source}\n${rowTitle(row)}`;
-    const href=clean(row?.externalUrl||row?.sourceUrl);if(href&&!duplicate)btn.addEventListener('click',()=>window.open(href,'_blank','noopener'));
+    const href=clean(row?.externalUrl||row?.sourceUrl);if(/^https?:\/\//i.test(href)&&!duplicate)btn.addEventListener('click',()=>window.open(href,'_blank','noopener'));
     return btn;
   }
 
@@ -194,7 +221,7 @@
   }
   function renderOwned(rows,source='',{newRows=[],restart=true,progress=0}={}){
     rows=dedupe(rows);const track=document.getElementById('keyInfoTrack');if(!track){currentRows=rows;setState(rows.length,source);return rows;}
-    if(!rows.length){stopAnimation();conveyorGroup=null;cycleGroup=null;cycleWidth=0;currentRows=[];track.innerHTML='<div class="key-info-empty">Sports Ticker is waiting for the next A4 JSON edition.</div>';setState(0,source);return [];}
+    if(!rows.length){stopAnimation();conveyorGroup=null;cycleGroup=null;cycleWidth=0;currentRows=[];track.innerHTML='<div class="key-info-empty">Waiting for current sports news.</div>';setState(0,source);return [];}
     currentRows=rows;currentSource=source||currentSource;stopAnimation();const group=document.createElement('div');group.className='sbb-sports-ticker-conveyor';group.dataset.sbbSportsTickerOwner=VERSION;const cycle=document.createElement('div');cycle.className='sbb-sports-ticker-cycle';for(const row of rows)cycle.appendChild(makeItem(row));group.appendChild(cycle);track.replaceChildren(group);conveyorGroup=group;cycleGroup=cycle;cycleWidth=0;state.renders++;state.newItemsPrepended+=newRows.length;setState(rows.length,source);requestAnimationFrame(()=>requestAnimationFrame(()=>buildGeometryAndStart(restart?0:progress)));return rows;
   }
 
@@ -229,7 +256,7 @@
     };
   }
   function normalizeA4Payload(payload){
-    if(!payload||typeof payload!=='object')throw new Error('sports-ticker.json did not return a JSON object');const schema=Number(payload.schemaVersion||0);if(schema<MIN_SCHEMA_VERSION)throw new Error(`Unsupported Sports Ticker schema ${schema||'unknown'}; expected ${MIN_SCHEMA_VERSION}+`);
+    if(!payload||typeof payload!=='object')throw new Error('sports-ticker.json did not return a JSON object');const schema=Number(payload.schemaVersion||0);if(!Number.isInteger(schema)||schema<MIN_SCHEMA_VERSION)throw new Error(`Unsupported Sports Ticker schema ${schema||'unknown'}; expected ${MIN_SCHEMA_VERSION}+`);
     const rows=[];for(const group of Array.isArray(payload.leagues)?payload.leagues:[]){for(const item of Array.isArray(group?.items)?group.items:[]){const row=normalizeA4Item(item,{league:group?.league,sport:group?.league,specialEvent:false});if(row)rows.push(row);}}
     for(const event of Array.isArray(payload.specialEvents)?payload.specialEvents:[]){for(const item of Array.isArray(event?.items)?event.items:[]){const row=normalizeA4Item(item,{league:event?.name||event?.sport,name:event?.name,sport:event?.sport,specialEvent:true});if(row)rows.push(row);}}
     rows.sort((a,b)=>{const af=Number.isFinite(a.feedRank)?a.feedRank:Number.MAX_SAFE_INTEGER,bf=Number.isFinite(b.feedRank)?b.feedRank:Number.MAX_SAFE_INTEGER;if(af!==bf)return af-bf;if(b.priority!==a.priority)return b.priority-a.priority;const bt=Date.parse(b.occurredAt)||0,at=Date.parse(a.occurredAt)||0;if(bt!==at)return bt-at;return a.rank-b.rank;});
@@ -238,11 +265,28 @@
 
   async function fetchJsonUrl(baseUrl,{timeoutMs=6500,force=false}={}){
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);const sep=baseUrl.includes('?')?'&':'?';const url=`${baseUrl}${sep}sbbTicker=${force?Date.now():Math.floor(Date.now()/60000)}`;
-    try{const r=await fetch(url,{cache:'no-store',signal:controller.signal,headers:{Accept:'application/json'}});if(!r.ok)throw new Error(`HTTP ${r.status}`);const payload=await r.json();return {payload,url:baseUrl};}finally{clearTimeout(timer);}
+    try{const r=await fetch(url,{cache:'no-store',signal:controller.signal,headers:{Accept:baseUrl===CONTENTS_URL?'application/vnd.github.raw+json':'application/json'}});if(!r.ok)throw new Error(`HTTP ${r.status}`);const payload=await r.json();return {payload,url:baseUrl};}finally{clearTimeout(timer);}
   }
   async function readA4Edition({force=false}={}){
-    let primaryError='';try{const result=await fetchJsonUrl(PRIMARY_JSON_URL,{force,timeoutMs:6500});state.jsonReads++;return {...result,source:'A4_JSON_GITHUB'};}catch(err){primaryError=String(err?.message||err);}
-    try{const result=await fetchJsonUrl(LOCAL_JSON_URL,{force,timeoutMs:3000});state.jsonReads++;state.jsonFallbackReads++;return {...result,source:'A4_JSON_LOCAL_FALLBACK'};}catch(err){throw new Error(`A4 JSON unavailable (GitHub: ${primaryError||'failed'}; local: ${String(err?.message||err)})`);}
+    const options=[[PRIMARY_JSON_URL,'A4_JSON_GITHUB',6500],[CONTENTS_URL,'A4_JSON_CONTENTS',4000],[LOCAL_JSON_URL,'A4_JSON_LOCAL_FALLBACK',3000]];
+    let best=null;
+    for(const [url,source,timeoutMs] of options){
+      try{
+        const {payload}=await fetchJsonUrl(url,{force,timeoutMs});
+        state.jsonReads++;
+        if(url!==PRIMARY_JSON_URL)state.jsonFallbackReads++;
+        const verified=payload.checkedAt||payload.generatedAt;
+        if(!validStamp(verified)||!validStamp(payload.generatedAt))continue;
+        const stamp=Date.parse(verified);
+        if(stamp<Date.parse(state.checkedAt||state.generatedAt)||stamp<=best?.stamp)continue;
+        const incoming=freshRows(normalizeA4Payload(payload));
+        if(!incoming.length)continue;
+        best={payload,url,source,incoming,stamp};
+        if(Date.now()-stamp<=60*60*1000)break;
+      }catch(_){/* A malformed or unavailable edition must not erase a good cache. */}
+    }
+    if(!best)throw new Error('No current ticker edition available');
+    return best;
   }
 
   function mergeEdition(incoming,{replace=false}={}){
@@ -252,13 +296,37 @@
 
   async function refresh(force=false,{restart=false}={}){
     if(inflight)return inflight;if(!force&&Date.now()-state.lastRefreshAt<60_000)return currentRows.slice();state.refreshes++;state.lastRefreshAt=Date.now();
-    inflight=(async()=>{try{const edition=await readA4Edition({force}),payload=edition.payload,incoming=normalizeA4Payload(payload);if(!incoming.length)throw new Error('A4 JSON edition contains no active ticker headlines');const merged=mergeEdition(incoming,{replace:true});const generatedMs=Date.parse(payload.generatedAt)||Date.now(),source=`${edition.source}:${clean(payload.pipelineVersion||'A4')}`;state.schemaVersion=Number(payload.schemaVersion||0);state.pipelineVersion=clean(payload.pipelineVersion);state.generatedAt=clean(payload.generatedAt);state.sourceUrl=edition.url;state.lastError='';saveRows(merged.rows,source,generatedMs,{schemaVersion:state.schemaVersion,pipelineVersion:state.pipelineVersion,generatedAt:state.generatedAt,sourceUrl:edition.url});if(!currentRows.length||merged.changed||restart){renderOwned(merged.rows,source,{newRows:merged.newRows,restart:true});}else{state.noChangeRefreshes++;currentRows=merged.rows;currentSource=source;setState(merged.rows.length,currentSource);}syncSourceUi();return currentRows.slice();}catch(err){state.lastError=String(err?.message||err);return currentRows.slice();}finally{inflight=null;}})();return inflight;
+    inflight=(async()=>{
+      try{
+        const {payload,url,source:origin,incoming,stamp}=await readA4Edition({force});
+        const merged=mergeEdition(incoming,{replace:true});
+        const source=`${origin}:${clean(payload.pipelineVersion||'A4')}`;
+        const meta={schemaVersion:Number(payload.schemaVersion),pipelineVersion:clean(payload.pipelineVersion),
+          generatedAt:clean(payload.generatedAt),checkedAt:clean(payload.checkedAt||payload.generatedAt),sourceUrl:url};
+        Object.assign(state,meta,{lastError:''});
+        saveRows(merged.rows,source,stamp,meta);
+        if(!currentRows.length||merged.changed||restart){
+          renderOwned(merged.rows,source,{newRows:merged.newRows,restart:true});
+        }else{
+          state.noChangeRefreshes++;
+          currentRows=merged.rows;currentSource=source;
+          setState(merged.rows.length,currentSource);
+        }
+        syncSourceUi();
+      }catch(err){
+        state.lastError=String(err?.message||err);
+        expireOldStories();
+        if(!currentRows.length)renderOwned([],currentSource);
+      }finally{inflight=null;}
+      return currentRows.slice();
+    })();
+    return inflight;
   }
 
   function manualStatus(text,kind=''){ensureDevUtility();const el=document.getElementById('sportsTickerAiRefreshStatus');if(!el)return;el.textContent=text;el.classList.toggle('good',kind==='good');el.classList.toggle('bad',kind==='bad');}
   async function manualRefresh(){
     if(manualInflight)return manualInflight;ensureDevUtility();const btn=document.getElementById('sportsTickerAiRefreshBtn');state.manualRuns++;
-    manualInflight=(async()=>{const oldLabel=btn?.textContent||'RUN SPORTS TICKER AI';if(btn){btn.disabled=true;btn.textContent='REFRESHING TICKER JSON…';}manualStatus('Loading the latest committed A4 sports-ticker.json…');try{if(inflight){try{await inflight;}catch(_){}}const before=state.generatedAt;await refresh(true,{restart:false});if(state.lastError)throw new Error(state.lastError);const stamp=state.generatedAt?new Date(state.generatedAt).toLocaleString():'';manualStatus(`Loaded ${currentRows.length} A4 stories${stamp?` • generated ${stamp}`:''}${before&&before===state.generatedAt?' • no newer edition yet':''}`,'good');return currentRows.slice();}catch(err){state.manualErrors++;state.lastError=String(err?.message||err);manualStatus(`Refresh failed: ${state.lastError} • previous A4 ticker remains live`,'bad');throw err;}finally{if(btn){btn.disabled=false;btn.textContent=oldLabel;}manualInflight=null;syncSourceUi();}})();return manualInflight;
+    manualInflight=(async()=>{const oldLabel=btn?.textContent||'RUN SPORTS TICKER AI';if(btn){btn.disabled=true;btn.textContent='REFRESHING TICKER JSON…';}manualStatus('Loading the latest committed A4 sports-ticker.json…');try{if(inflight){try{await inflight;}catch(_){}}const before=state.generatedAt;await refresh(true,{restart:false});if(state.lastError)throw new Error(state.lastError);const stamp=state.generatedAt?new Date(state.generatedAt).toLocaleString():'';manualStatus(`Loaded ${currentRows.length} A4 stories${stamp?` • generated ${stamp}`:''}${before&&before===state.generatedAt?' • no newer edition yet':''}`,'good');return currentRows.slice();}catch(err){state.manualErrors++;state.lastError=String(err?.message||err);manualStatus(`Refresh failed: ${state.lastError}`,'bad');throw err;}finally{if(btn){btn.disabled=false;btn.textContent=oldLabel;}manualInflight=null;syncSourceUi();}})();return manualInflight;
   }
   function bindDevButton(){const btn=document.getElementById('sportsTickerAiRefreshBtn');if(!btn||btn.dataset.sbbTickerBound==='1')return;btn.dataset.sbbTickerBound='1';btn.addEventListener('click',()=>{void manualRefresh().catch(()=>{});});syncSourceUi();}
 
@@ -270,8 +338,10 @@
   }
 
   function install(){
-    installUi();const local=cachedSnapshot();if(local.data.length){state.cachePaints++;currentRows=local.data;currentSource=local.source||'A4_BROWSER_CACHE';state.schemaVersion=Number(local.meta?.schemaVersion||0);state.pipelineVersion=clean(local.meta?.pipelineVersion);state.generatedAt=clean(local.meta?.generatedAt);state.sourceUrl=clean(local.meta?.sourceUrl);renderOwned(currentRows,currentSource,{restart:true});}else setState(0,'');
-    isolateLegacyLane();clearInterval(refreshTimer);refreshTimer=setInterval(()=>{if(!document.hidden)void refresh(false);},REFRESH_MS);window.addEventListener('focus',()=>{if(Date.now()-state.lastRefreshAt>REFRESH_MS)void refresh(false);},{passive:true});window.addEventListener('sbb:dev-mode',ev=>{if(ev?.detail?.enabled)ensureDevUtility();});
+    installUi();const local=cachedSnapshot();if(local.data.length){state.cachePaints++;currentRows=local.data;currentSource=local.source||'A4_BROWSER_CACHE';state.schemaVersion=Number(local.meta?.schemaVersion||0);state.pipelineVersion=clean(local.meta?.pipelineVersion);state.generatedAt=clean(local.meta?.generatedAt);state.checkedAt=clean(local.meta?.checkedAt||local.meta?.generatedAt);state.sourceUrl=clean(local.meta?.sourceUrl);renderOwned(currentRows,currentSource,{restart:true});}else setState(0,'');
+    const refreshVisible=()=>{if(!document.hidden){expireOldStories();if(Date.now()-state.lastRefreshAt>=REFRESH_MS)void refresh(false);}};
+    document.addEventListener('visibilitychange',refreshVisible);
+    isolateLegacyLane();clearInterval(refreshTimer);refreshTimer=setInterval(refreshVisible,60000);window.addEventListener('focus',refreshVisible,{passive:true});window.addEventListener('sbb:dev-mode',ev=>{if(ev?.detail?.enabled)ensureDevUtility();});
     let guards=0;const ownership=setInterval(()=>{guards++;isolateLegacyLane();ensureDevUtility();try{window.SBB_DATE_TRANSITIONS?.install?.();}catch(_){}if(guards>=16)clearInterval(ownership);},500);state.installed=true;void refresh(false);return true;
   }
 

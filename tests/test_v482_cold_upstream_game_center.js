@@ -69,8 +69,13 @@ assert.strictEqual(window.SBB_SITE_CERTIFICATION.gameCenterSupport('WC2026').sup
 
 // NBA/NHL resolution is installed as a bounded backend runtime patch using the
 // existing ESPN scoreboard authority, not a new provider or hard-coded event.
-assert(init.includes('game_center_runtime_v482'));
-assert(init.includes('_install_game_center_runtime_v482()'));
+// Current runtime uses the startup registry and durable event fingerprints.
+assert(init.includes('bootstrap()'));
+const registry=read('sbb/startup.py');
+assert(registry.includes('StartupRegistration("game-center-identity-v5122", "game_center_identity_v5122")'));
+assert(registry.includes('StartupRegistration("game-center-multisport", "game_center_multisport")'));
+const identity=read('sbb/game_center_identity_v5122.py');
+assert(identity.includes('game_center_fingerprints')&&identity.includes('_game_center_record_matches_hints'));
 for(const token of ['_TARGETS = frozenset({"NBA", "NHL"})','_espn_scoreboard','_same_team_pair','_resolve_game_center_event_id','date + away/home']){
   assert(runtime.includes(token),`missing Game Center runtime token: ${token}`);
 }
@@ -78,10 +83,10 @@ for(const forbidden of ['401864494','San José State Spartans @ #14 USC Trojans'
   assert(!app.includes(forbidden),`app contains named-regression exception: ${forbidden}`);
   assert(!runtime.includes(forbidden),`runtime contains named-regression exception: ${forbidden}`);
 }
-assert.strictEqual(manifest.release,version);
+assert.strictEqual(read('architecture/VERSION').trim(),version);
 assert(manifest.requiredFiles.includes('sbb/game_center_runtime_v482.py'));
 assert(manifest.requiredFiles.includes('tests/test_v482_cold_upstream_game_center.js'));
 assert(verify.includes('node tests/test_v482_cold_upstream_game_center.js'));
-assert(verify.includes('python3 -m unittest tests.test_v482_game_center_runtime'));
+assert(verify.includes('python3 tests/test_v482_game_center_runtime.py'));
 
 console.log(`PASS: ${version} retains v4.8.2 cold-upstream gate + Game Center support/identity contracts`);

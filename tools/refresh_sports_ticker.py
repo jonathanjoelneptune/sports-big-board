@@ -1643,6 +1643,13 @@ def build_highlightly_url(cfg: dict[str, Any], date_text: str) -> str:
     return f"https://sports.highlightly.net{cfg['path']}?{params}"
 
 
+def highlightly_blocked(run_log):
+    # This key is shared with core discovery. Stop all endpoint and enrichment
+    # attempts immediately on an account-wide rejection.
+    return any(s.get("provider") == "Highlightly" and s.get("httpStatus") in (401, 403, 429)
+               for s in run_log["sourceFetches"])
+
+
 def parse_highlightly_sport(
     cfg: dict[str, Any],
     generated_at: datetime,
@@ -1669,6 +1676,8 @@ def parse_highlightly_sport(
     dates = [eastern_now.date(), (eastern_now - timedelta(days=1)).date()]
 
     for day in dates:
+        if highlightly_blocked(run_log):
+            break
         source_id = f"{cfg['id']}-{day.isoformat()}"
         url = build_highlightly_url(cfg, day.isoformat())
         entry = make_source_log(
@@ -3515,6 +3524,8 @@ def _fetch_enrichment_json(
     kind: str,
     url: str,
 ) -> Any:
+    if highlightly_blocked(run_log):
+        return None
     entry = make_source_log(
         source_id=source_id,
         provider="Highlightly",
@@ -4465,7 +4476,7 @@ def call_openai(
                 raise last_error
 
             if (
-                exc.code not in {408, 409, 429, 500, 502, 503, 504}
+                exc.code not in {408, 409, 500, 502, 503, 504}
                 or attempt_number == 2
             ):
                 raise last_error
@@ -5626,6 +5637,7 @@ def main() -> int:
         default=os.environ.get("SPORTS_TICKER_EDITOR_MODEL", DEFAULT_MODEL),
     )
     parser.add_argument("--force-model", action="store_true")
+    parser.add_argument("--source-only", action="store_true", help="Collect validated candidates for the source selector")
     args = parser.parse_args()
 
     generated_at = utc_now()
@@ -5740,6 +5752,11 @@ def main() -> int:
             run_log["output"]["tickerPreserved"] = True
             run_log["output"]["tickerChanged"] = False
             print("Candidate set unchanged; skipping OpenAI and preserving ticker.")
+            return 0
+
+        if args.source_only:
+            run_log["status"] = "source-only"
+            run_log["openai"]["skipReason"] = "deterministic source selection"
             return 0
 
         api_key = os.environ.get("OPENAI_API_KEY", "").strip()

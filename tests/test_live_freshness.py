@@ -204,7 +204,8 @@ class LiveFreshnessTests(unittest.TestCase):
         pages['https://www.nfl.com/videos/jets-vs-steelers-highlights-preseason-week-2']=detail
         def fake_page(url,timeout=9): return pages.get(url,'')
         with patch.object(server,'_nfl_fetch_page_text',side_effect=fake_page), patch.object(server,'HISTORY_SHARED_CATALOG_CACHE',{}):
-            rows=server._nfl_game_highlights_results('2026-08-21','New York Jets','Pittsburgh Steelers',validate_native=False)
+            # The fixture is historical, regardless of which day the suite runs.
+            rows=server._nfl_game_highlights_results('2026-08-21','New York Jets','Pittsburgh Steelers',validate_native=False,allow_historical=True)
         self.assertEqual(len(rows),1)
         row=rows[0]
         self.assertEqual(row['provider'],'NFL.COM')
@@ -735,7 +736,15 @@ class LiveFreshnessTests(unittest.TestCase):
         self.assertEqual(epl['epl-youtube-pl-quick'],6)
         self.assertEqual(epl['epl-youtube-pl-extended'],6)
         self.assertEqual(epl['epl-youtube-nbc-extended'],6)
-        self.assertEqual({x['key']:x['version'] for x in server.HISTORY_OFFICIAL_CATCHUP_SOURCES['NFL']}['nfl-youtube-playlist-extended'],2)
+        # Apply the same NFL migration deterministically, without racing its
+        # import-time thread or reinstating the retired league playlist.
+        from sbb.nfl_audit_migration import configure_audit_sources
+        with patch.dict(server.HISTORY_OFFICIAL_CATCHUP_SOURCES):
+            self.assertTrue(configure_audit_sources(server))
+            nfl={x['key']:x['version'] for x in server.HISTORY_OFFICIAL_CATCHUP_SOURCES['NFL']}
+            self.assertEqual(nfl, {'nfl-team-video-quick':2, 'nfl-public-video-quick':2,
+                                   'nfl-team-video-extended':2, 'nfl-public-video-extended':2})
+            self.assertEqual(epl, {x['key']:x['version'] for x in server.HISTORY_OFFICIAL_CATCHUP_SOURCES['EPL']})
 
 
 if __name__=='__main__': unittest.main()

@@ -159,12 +159,16 @@ def backup_health(now):
             if 0 < stamp <= now:
                 result[field] = now - stamp
         age, remote = result["ageSec"], result["remoteAgeSec"]
-        running = result["status"] == "running" and 0 <= now - int(data["checkedAt"]) <= 3600
+        running = result["status"] == "running" and 0 <= now - int(data["checkedAt"]) <= 90 * 60
         result["ok"] = (age is not None and age <= MAX_BACKUP_AGE and
                         ((data.get("ok") is True and result["status"] in ("verified", "local_only")) or running)
                         and (not data.get("remoteConfigured") or
                              (remote is not None and remote <= MAX_BACKUP_AGE and
                               (data.get("remoteVerified") is True or running))))
+        # During a long backup the previous, still-fresh remote set remains
+        # restorable. Never grant this grace period after a failed run.
+        result["offsiteVerified"] = bool(result["ok"] and data.get("remoteConfigured") and
+                                         (running or result["status"] == "verified"))
     except (OSError, ValueError, KeyError, TypeError, OverflowError, RecursionError):
         pass
     return result

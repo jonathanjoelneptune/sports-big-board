@@ -256,6 +256,23 @@ def _special_method(item):
     return ""
 
 
+def _recovery_batches(repo, columns, source, batch_size=32):
+    """Find candidates without the shared writer lock, then re-read each batch.
+
+    The asset JSON search may read gigabytes. Only the short, indexed follow-up
+    queries and local repairs should exclude other repository writers. Eligibility
+    is rechecked because source metadata can change during candidate selection.
+    """
+    with closing(repo._read_connect()) as reader:
+        keys = [row[0] for row in reader.execute("SELECT DISTINCT s.asset_key " + source)]
+    for offset in range(0, len(keys), batch_size):
+        batch = keys[offset:offset + batch_size]
+        marks = ','.join('?' for _ in batch)
+        sql = f"SELECT {columns} {source} AND s.asset_key IN ({marks})"
+        with repo._lock, closing(repo._connect()) as conn:
+            yield conn, conn.execute(sql, batch).fetchall()
+
+
 def restore_special_event_links(repo):
     """Restore canonical special-event links that generic title repair cannot prove.
 
@@ -269,17 +286,15 @@ def restore_special_event_links(repo):
              "scopeRejected": 0, "conflicts": 0, "days": []}
     affected = set()
     now = time.time()
-    with repo._lock, closing(repo._connect()) as conn:
-        rows = conn.execute(
-            """SELECT s.asset_key,s.scope,s.asset_json,s.catalog_state,s.validation_state,s.runtime_state,
-                      em.canonical_event_key relationship_key,em.association_method relationship_method,
-                      em.association_evidence relationship_evidence,em.association_confidence relationship_confidence,
-                      em.association_state relationship_state
-               FROM history_source_media s
-               LEFT JOIN history_event_media em ON em.asset_key=s.asset_key
-               WHERE s.asset_json LIKE '%SPECIAL_EVENT_%'
-                  OR UPPER(COALESCE(em.association_method,'')) LIKE 'SPECIAL_EVENT_%'"""
-        ).fetchall()
+    columns = """s.asset_key,s.scope,s.asset_json,s.catalog_state,s.validation_state,s.runtime_state,
+        em.canonical_event_key relationship_key,em.association_method relationship_method,
+        em.association_evidence relationship_evidence,em.association_confidence relationship_confidence,
+        em.association_state relationship_state"""
+    source = """FROM history_source_media s
+        LEFT JOIN history_event_media em ON em.asset_key=s.asset_key
+        WHERE (s.asset_json LIKE '%SPECIAL_EVENT_%'
+            OR UPPER(COALESCE(em.association_method,'')) LIKE 'SPECIAL_EVENT_%')"""
+    for conn, rows in _recovery_batches(repo, columns, source):
         seen = set()
         for row in rows:
             item = repo._load_obj(row["asset_json"])
@@ -375,9 +390,9 @@ def restore_silver_collection_links(repo):
     """
     stats={"checked":0,"restored":0,"alreadyLinked":0,"rejected":0,"days":[]}
     affected=set();now=time.time()
-    with repo._lock, closing(repo._connect()) as conn:
-        rows=conn.execute("""SELECT asset_key,scope,catalog_state,validation_state,runtime_state,asset_json,provider,provider_media_id,canonical_url
-          FROM history_source_media WHERE scope='DAY_LEAGUE'""").fetchall()
+    columns = "asset_key,scope,catalog_state,validation_state,runtime_state,asset_json,provider,provider_media_id,canonical_url"
+    source = "FROM history_source_media s WHERE scope='DAY_LEAGUE'"
+    for conn, rows in _recovery_batches(repo, columns, source):
         for row in rows:
             item=repo._load_obj(row["asset_json"])
             tier=str(item.get("collectionTier") or item.get("displayTier") or "").lower()

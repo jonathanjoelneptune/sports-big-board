@@ -12,13 +12,19 @@ def _startup_without_cfb(runtime):
         time.sleep(.2)
     repo=getattr(server,'HISTORY_REPOSITORY',None) if server else None
     if repo is None:return
+    # Do not let replay jobs take the repository writer lock before the
+    # listener is bound or run in parallel with another full catalog scan.
+    server.HISTORY_HTTP_READY.wait()
     # Preserve deterministic tournament/Silver recovery only. There is deliberately
     # no import of cfb_trusted_youtube and no USC/CFB polling loop.
     for name in ('restore_special_event_links','restore_silver_collection_links'):
         fn=getattr(runtime,name,None)
         if callable(fn):
-            try:fn(repo)
-            except Exception:pass
+            try:
+                with repo.background_scan:
+                    fn(repo)
+            except Exception as exc:
+                print(f"[SBB] Deferred {name}: {type(exc).__name__}", flush=True)
 
 def install():
     global _INSTALLED
