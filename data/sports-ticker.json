@@ -1,11 +1,11 @@
 {
   "schemaVersion": 11,
-  "pipelineVersion": "A4.15-resilient-editor-fallback",
-  "generatedAt": "2026-12-03T17:31:32Z",
+  "pipelineVersion": "A4.16-verified-source-refresh",
+  "generatedAt": "2026-12-31T23:18:40Z",
   "freshnessHours": 24.0,
-  "discoveryMode": "Highlightly + decisive parsing + result-story promotion + final relevance gate + game-event fusion + validated special events + hardened FBS identity + bounded ESPN football summary fallback + ESPN JSON news + ESPN FBS scoreboard context + official league pages; no OpenAI web search; A4 global 30-35 headline budget + conditional editor refill + compact-headline diversity selection",
+  "discoveryMode": "Validated direct-source news and results",
   "model": "deterministic-source-fallback",
-  "sourceCandidateHash": "634b6e6cf67104e72c5e9cee04800a3f01b84e9ac228b8624e4363fc3ae289e4",
+  "sourceCandidateHash": "aba84ff2bfe6e86e00befa484a38cf9610ceda3f48e853cb6e1b1bdccd8615cc",
   "leagues": [
     {
       "league": "MLB",
@@ -14,118 +14,31 @@
         {
           "rank": 1,
           "candidateIds": [
-            "cand-dd0ddf22bc7a38da"
+            "cand-c9aee892d39c4cea"
           ],
-          "type": "TRADE",
-          "priority": 78,
-          "headline": "MLB commissioner Rob Manfred and the players union traded barbs over the implementation of a salary cap shortly before the current CBA expired at midnight.",
-          "text": "MLB commissioner Rob Manfred and the players union traded barbs over the implementation of a salary cap shortly before the current CBA expired at midnight.",
+          "type": "MILESTONE",
+          "priority": 82,
+          "headline": "We're revisiting the moments, milestones and trends that generated buzz across the sports world in 2026.",
+          "text": "We're revisiting the moments, milestones and trends that generated buzz across the sports world in 2026.",
           "entities": [],
-          "occurredAt": "2026-12-03T12:35:35Z",
+          "occurredAt": "2026-12-31T14:14:25Z",
           "timePrecision": "exact",
-          "ageHours": 4.93,
-          "freshnessBasis": "MLB commissioner Rob Manfred and the players union traded barbs over the implementation of a salary cap shortly before the current CBA expired at midnight.",
+          "ageHours": 9.07,
+          "freshnessBasis": "We're revisiting the moments, milestones and trends that generated buzz across the sports world in 2026.",
           "status": "active",
           "sourceUrls": [
-            "https://www.espn.com/mlb/story/_/id/50657752/mlb-lock-players-reaching-impasse-salary-cap"
+            "https://www.espn.com/espn/story/_/id/50921183/2026-sports-biggest-topics"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-mlb",
-              "url": "https://www.espn.com/mlb/story/_/id/50657752/mlb-lock-players-reaching-impasse-salary-cap"
+              "url": "https://www.espn.com/espn/story/_/id/50921183/2026-sports-biggest-topics"
             }
           ],
-          "id": "a415-56ef5507c660487c",
+          "id": "a415-477595f2ec644c02",
           "feedRank": 1,
-          "compactHeadline": "MLB locks out players after reaching deadlock over salary cap"
-        },
-        {
-          "rank": 2,
-          "candidateIds": [
-            "cand-2d058f818046c805"
-          ],
-          "type": "LEAGUE_NEWS",
-          "priority": 64,
-          "headline": "We tackle the toughest questions and burning issues as the owners and players negotiate on a new CBA.",
-          "text": "We tackle the toughest questions and burning issues as the owners and players negotiate on a new CBA.",
-          "entities": [],
-          "occurredAt": "2026-12-03T17:02:10Z",
-          "timePrecision": "exact",
-          "ageHours": 0.49,
-          "freshnessBasis": "We tackle the toughest questions and burning issues as the owners and players negotiate on a new CBA.",
-          "status": "active",
-          "sourceUrls": [
-            "https://www.espn.com/mlb/story/_/id/49425027/mlb-labor-cba-owners-players-union-salary-cap-draft-proposals-mlbpa-negotiations-latest-updates"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-mlb",
-              "url": "https://www.espn.com/mlb/story/_/id/49425027/mlb-labor-cba-owners-players-union-salary-cap-draft-proposals-mlbpa-negotiations-latest-updates"
-            }
-          ],
-          "id": "a415-d8a155d009be22f9",
-          "feedRank": 2,
-          "compactHeadline": "MLB labor battle: Latest updates, full coverage on CBA, salary cap, more"
-        },
-        {
-          "rank": 3,
-          "candidateIds": [
-            "cand-1368547de7cede14"
-          ],
-          "type": "NEWS",
-          "priority": 64,
-          "headline": "Didn't sign by Dec. 1? Here's what could be in store whenever baseball returns.",
-          "text": "Didn't sign by Dec. 1? Here's what could be in store whenever baseball returns.",
-          "entities": [],
-          "occurredAt": "2026-12-03T17:00:40Z",
-          "timePrecision": "exact",
-          "ageHours": 0.51,
-          "freshnessBasis": "Didn't sign by Dec. 1? Here's what could be in store whenever baseball returns.",
-          "status": "active",
-          "sourceUrls": [
-            "https://www.espn.com/mlb/story/_/id/50647164/lockout-impact-remaining-free-agents-market"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-mlb",
-              "url": "https://www.espn.com/mlb/story/_/id/50647164/lockout-impact-remaining-free-agents-market"
-            }
-          ],
-          "id": "a415-dff5ccdf293f7ea5",
-          "feedRank": 3,
-          "compactHeadline": "What the MLB lockout means for the free agents left on the market"
-        },
-        {
-          "rank": 4,
-          "candidateIds": [
-            "cand-d2c05f610f6e009c"
-          ],
-          "type": "NEWS",
-          "priority": 64,
-          "headline": "Bobby Bonilla, Cecil Fielder and Tom Glavine talked to a group of 40 current MLB players, recounting their experiences from the strike-shortened 1994 season.",
-          "text": "Bobby Bonilla, Cecil Fielder and Tom Glavine talked to a group of 40 current MLB players, recounting their experiences from the strike-shortened 1994 season.",
-          "entities": [],
-          "occurredAt": "2026-12-02T21:00:48Z",
-          "timePrecision": "exact",
-          "ageHours": 20.51,
-          "freshnessBasis": "Bobby Bonilla, Cecil Fielder and Tom Glavine talked to a group of 40 current MLB players, recounting their experiences from the strike-shortened 1994 season.",
-          "status": "active",
-          "sourceUrls": [
-            "https://www.espn.com/mlb/story/_/id/50666972/veterans-94-mlb-strike-impart-wisdom-current-players"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-mlb",
-              "url": "https://www.espn.com/mlb/story/_/id/50666972/veterans-94-mlb-strike-impart-wisdom-current-players"
-            }
-          ],
-          "id": "a415-ab1f58e1622bb019",
-          "feedRank": 4,
-          "compactHeadline": "Veterans of '94 MLB strike impart wisdom to current players"
+          "compactHeadline": "Mike Tomlin's Minecraft city, LeBron's hole-in-one and the top moments of 2026"
         }
       ]
     },
@@ -136,176 +49,147 @@
         {
           "rank": 1,
           "candidateIds": [
-            "cand-9bc2a0de860cb608"
+            "cand-829bcdc6f2a650a8"
           ],
           "type": "INJURY",
           "priority": 78,
-          "headline": "Chiefs running back Kenneth Walker doesn't have an injury status for Thursday night's game against the Rams and is set to return after missing the past 3 games.",
-          "text": "Chiefs running back Kenneth Walker doesn't have an injury status for Thursday night's game against the Rams and is set to return after missing the past 3 games.",
+          "headline": "For the first time this season, the Chiefs will be without receiver Xavier Worthy, who was listed Thursday as out for Saturday's game against the Los Angeles Chargers.",
+          "text": "For the first time this season, the Chiefs will be without receiver Xavier Worthy, who was listed Thursday as out for Saturday's game against the Los Angeles Chargers.",
           "entities": [],
-          "occurredAt": "2026-12-03T11:47:17Z",
+          "occurredAt": "2026-12-31T21:40:48Z",
           "timePrecision": "exact",
-          "ageHours": 5.74,
-          "freshnessBasis": "Chiefs running back Kenneth Walker doesn't have an injury status for Thursday night's game against the Rams and is set to return after missing the past 3 games.",
+          "ageHours": 1.63,
+          "freshnessBasis": "For the first time this season, the Chiefs will be without receiver Xavier Worthy, who was listed Thursday as out for Saturday's game against the Los Angeles Chargers.",
           "status": "active",
           "sourceUrls": [
-            "https://www.espn.com/nfl/story/_/id/50665918/chiefs-rb-kenneth-walker-return-rams"
+            "https://www.espn.com/nfl/story/_/id/50931954/chiefs-wr-worthy-shoulder-chargers"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-nfl",
-              "url": "https://www.espn.com/nfl/story/_/id/50665918/chiefs-rb-kenneth-walker-return-rams"
+              "url": "https://www.espn.com/nfl/story/_/id/50931954/chiefs-wr-worthy-shoulder-chargers"
             }
           ],
-          "id": "a415-4287d891892cf14c",
-          "feedRank": 5,
-          "compactHeadline": "Chiefs RB Kenneth Walker to return against Rams after missing past three games"
+          "id": "a415-a1349ca7b28950a4",
+          "feedRank": 2,
+          "compactHeadline": "Chiefs WR Worthy (shoulder) out vs. Chargers, missing first game of season"
         },
         {
           "rank": 2,
           "candidateIds": [
-            "cand-038113702f999278"
+            "cand-e6186382de0a5795"
           ],
-          "type": "RANKING",
-          "priority": 72,
-          "headline": "How does Fernando Mendoza stack up among rookies after his third start? Does Arvell Reese have the edge over David Bailey on defense? Here's our top-10 rookie list.",
-          "text": "How does Fernando Mendoza stack up among rookies after his third start? Does Arvell Reese have the edge over David Bailey on defense? Here's our top-10 rookie list.",
+          "type": "PLAYOFF",
+          "priority": 76,
+          "headline": "Pittsburgh coach Mike McCarthy is putting the Steelers' playoff hopes in the hands of a",
+          "text": "Pittsburgh coach Mike McCarthy is putting the Steelers' playoff hopes in the hands of a",
           "entities": [],
-          "occurredAt": "2026-12-03T12:41:05Z",
+          "occurredAt": "2026-12-31T23:01:34Z",
           "timePrecision": "exact",
-          "ageHours": 4.84,
-          "freshnessBasis": "How does Fernando Mendoza stack up among rookies after his third start? Does Arvell Reese have the edge over David Bailey on defense? Here's our top-10 rookie list.",
+          "ageHours": 0.28,
+          "freshnessBasis": "— Pittsburgh coach Mike McCarthy is putting the Steelers' playoff hopes in the hands of a",
           "status": "active",
           "sourceUrls": [
-            "https://www.espn.com/nfl/story/_/id/50664405/2026-rookies-ranking-top-10-reese-bailey-styles-mendoza"
+            "http://www.espn.com/nfl/preview?gameId=401873166"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-nfl",
-              "url": "https://www.espn.com/nfl/story/_/id/50664405/2026-rookies-ranking-top-10-reese-bailey-styles-mendoza"
+              "url": "http://www.espn.com/nfl/preview?gameId=401873166"
             }
           ],
-          "id": "a415-094edfa497d1d174",
-          "feedRank": 6,
-          "compactHeadline": "Ranking top 2026 NFL rookies: Arvell Reese, Fernando Mendoza, others in top 10"
+          "id": "a415-cd7e36b84971511b",
+          "feedRank": 3,
+          "compactHeadline": "Steelers' playoff hopes rest on rookie QB Drew Allar starting with trip to Tennessee"
         },
         {
           "rank": 3,
           "candidateIds": [
-            "cand-67722529c4c45b66"
+            "cand-7332a52e944e360f"
           ],
-          "type": "RANKING",
-          "priority": 72,
-          "headline": "Now that we're through 12 weeks of play, who were the best free agent signings from the 2026 NFL offseason? What about the worst? We stacked 165 deals.",
-          "text": "Now that we're through 12 weeks of play, who were the best free agent signings from the 2026 NFL offseason? What about the worst? We stacked 165 deals.",
+          "type": "PLAYOFF",
+          "priority": 76,
+          "headline": "We're following the NFL playoff picture and tight races, plus the projected draft order. Which teams will make the postseason field?",
+          "text": "We're following the NFL playoff picture and tight races, plus the projected draft order. Which teams will make the postseason field?",
           "entities": [],
-          "occurredAt": "2026-12-03T11:20:03Z",
+          "occurredAt": "2026-12-31T21:37:25Z",
           "timePrecision": "exact",
-          "ageHours": 6.19,
-          "freshnessBasis": "Now that we're through 12 weeks of play, who were the best free agent signings from the 2026 NFL offseason? What about the worst? We stacked 165 deals.",
+          "ageHours": 1.69,
+          "freshnessBasis": "We're following the NFL playoff picture and tight races, plus the projected draft order. Which teams will make the postseason field?",
           "status": "active",
           "sourceUrls": [
-            "https://www.espn.com/nfl/story/_/id/50664398/ranking-free-agent-signings-impact-2026-offseason-week-12"
+            "https://www.espn.com/espn/feature/story/_/id/50725352/2026-nfl-playoff-live-bracket-projections-seed-chances"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-nfl",
-              "url": "https://www.espn.com/nfl/story/_/id/50664398/ranking-free-agent-signings-impact-2026-offseason-week-12"
+              "url": "https://www.espn.com/espn/feature/story/_/id/50725352/2026-nfl-playoff-live-bracket-projections-seed-chances"
             }
           ],
-          "id": "a415-12043b64d9bb10df",
-          "feedRank": 7,
-          "compactHeadline": "Ranking the best NFL free agent signings from the 2026 offseason through Week 12"
+          "id": "a415-471909bc281f2831",
+          "feedRank": 4,
+          "compactHeadline": "Live tracking 2026 NFL playoff picture in Week 17: Bracket, seeds, draft order"
         },
         {
           "rank": 4,
           "candidateIds": [
-            "cand-d967bf2553b9784b"
+            "cand-8af4cb3a2fdf798d"
           ],
-          "type": "DISCIPLINE",
-          "priority": 64,
-          "headline": "Myles Garrett's torrid pace up the all-time sack list paces active players making their moves among the greats.",
-          "text": "Myles Garrett's torrid pace up the all-time sack list paces active players making their moves among the greats.",
+          "type": "PLAYOFF",
+          "priority": 76,
+          "headline": "The Los Angeles Rams are clinging to slim playoff hopes after starting the season as prohibitive favorites to win the Super Bowl.",
+          "text": "The Los Angeles Rams are clinging to slim playoff hopes after starting the season as prohibitive favorites to win the Super Bowl.",
           "entities": [],
-          "occurredAt": "2026-12-03T16:50:22Z",
+          "occurredAt": "2026-12-31T20:42:33Z",
           "timePrecision": "exact",
-          "ageHours": 0.69,
-          "freshnessBasis": "Myles Garrett's torrid pace up the all-time sack list paces active players making their moves among the greats.",
+          "ageHours": 2.6,
+          "freshnessBasis": "— The Los Angeles Rams are clinging to slim playoff hopes after starting the season as prohibitive favorites to win the Super Bowl.",
           "status": "active",
           "sourceUrls": [
-            "https://www.espn.com/nfl/story/_/id/49545945/all-sack-list-tracker-myles-garrett-von-miller-aaron-donald"
+            "http://www.espn.com/nfl/preview?gameId=401873159"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-nfl",
-              "url": "https://www.espn.com/nfl/story/_/id/49545945/all-sack-list-tracker-myles-garrett-von-miller-aaron-donald"
+              "url": "http://www.espn.com/nfl/preview?gameId=401873159"
             }
           ],
-          "id": "a415-48a2d6da5397694a",
-          "feedRank": 8,
-          "compactHeadline": "How active NFL players continue to redefine all-time sack list"
+          "id": "a415-c7f085771a1d8d46",
+          "feedRank": 5,
+          "compactHeadline": "Rams are still clinging to slim playoff hopes entering Sunday's game at Tampa Bay"
         },
         {
           "rank": 5,
           "candidateIds": [
-            "cand-383b9ab879db10c7"
+            "cand-d1589cecd7ed6ed1"
           ],
-          "type": "INJURY",
-          "priority": 78,
-          "headline": "Kellen Moore said the Saints won't put QB Tyler Shough on injured reserve as he recovers from a shoulder injury.",
-          "text": "Kellen Moore said the Saints won't put QB Tyler Shough on injured reserve as he recovers from a shoulder injury.",
+          "type": "PLAYOFF",
+          "priority": 76,
+          "headline": "The surging Seattle Seahawks are chasing a playoff spot.",
+          "text": "The surging Seattle Seahawks are chasing a playoff spot.",
           "entities": [],
-          "occurredAt": "2026-12-03T00:04:49Z",
+          "occurredAt": "2026-12-31T19:35:49Z",
           "timePrecision": "exact",
-          "ageHours": 17.45,
-          "freshnessBasis": "Kellen Moore said the Saints won't put QB Tyler Shough on injured reserve as he recovers from a shoulder injury.",
+          "ageHours": 3.71,
+          "freshnessBasis": "— The surging Seattle Seahawks are chasing a playoff spot.",
           "status": "active",
           "sourceUrls": [
-            "https://www.espn.com/nfl/story/_/id/50668765/saints-plan-put-tyler-shough-shoulder-ir"
+            "http://www.espn.com/nfl/preview?gameId=401873167"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-nfl",
-              "url": "https://www.espn.com/nfl/story/_/id/50668765/saints-plan-put-tyler-shough-shoulder-ir"
+              "url": "http://www.espn.com/nfl/preview?gameId=401873167"
             }
           ],
-          "id": "a415-6a1295267a1f8477",
-          "feedRank": 9,
-          "compactHeadline": "Saints don't plan to put Tyler Shough on IR due to shoulder injury"
-        },
-        {
-          "rank": 6,
-          "candidateIds": [
-            "cand-019f43da906e2444"
-          ],
-          "type": "INJURY",
-          "priority": 78,
-          "headline": "Houston's Will Anderson will play on Sunday night against Pittsburgh after recovering from an eye injury that caused double vision.",
-          "text": "Houston's Will Anderson will play on Sunday night against Pittsburgh after recovering from an eye injury that caused double vision.",
-          "entities": [],
-          "occurredAt": "2026-12-02T21:57:57Z",
-          "timePrecision": "exact",
-          "ageHours": 19.56,
-          "freshnessBasis": "Houston's Will Anderson will play on Sunday night against Pittsburgh after recovering from an eye injury that caused double vision.",
-          "status": "active",
-          "sourceUrls": [
-            "https://www.espn.com/nfl/story/_/id/50667512/texans-anderson-jr-back-vs-steelers-eye-injury"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-nfl",
-              "url": "https://www.espn.com/nfl/story/_/id/50667512/texans-anderson-jr-back-vs-steelers-eye-injury"
-            }
-          ],
-          "id": "a415-8c0a590c744b4a8b",
-          "feedRank": 10,
-          "compactHeadline": "Texans star DE Will Anderson Jr. to play vs. Steelers after serious eye injury"
+          "id": "a415-4d0f50cc423bda80",
+          "feedRank": 7,
+          "compactHeadline": "Jaxon Smith-Njigba chasing history as surging Seahawks look to clinch playoff spot against Panthers"
         }
       ]
     },
@@ -316,176 +200,147 @@
         {
           "rank": 1,
           "candidateIds": [
-            "cand-be15df01294cef44"
+            "cand-a3b06832cfddc2b5"
           ],
-          "type": "RECORD",
-          "priority": 82,
-          "headline": "The Kings, who have the NBA's worst record at 2-19, have fired head coach Doug Christie, sources told ESPN. Mike Woodson will serve as interim head coach.",
-          "text": "The Kings, who have the NBA's worst record at 2-19, have fired head coach Doug Christie, sources told ESPN. Mike Woodson will serve as interim head coach.",
+          "type": "SIGNING",
+          "priority": 76,
+          "headline": "Businessmen Josh Kushner and Bob Iger have signed a definitive purchase agreement of the Lakers with outgoing owner Mark Walter, sources told ESPN.",
+          "text": "Businessmen Josh Kushner and Bob Iger have signed a definitive purchase agreement of the Lakers with outgoing owner Mark Walter, sources told ESPN.",
           "entities": [],
-          "occurredAt": "2026-12-03T17:28:04Z",
+          "occurredAt": "2026-12-31T20:50:58Z",
           "timePrecision": "exact",
-          "ageHours": 0.06,
-          "freshnessBasis": "The Kings, who have the NBA's worst record at 2-19, have fired head coach Doug Christie, sources told ESPN. Mike Woodson will serve as interim head coach.",
+          "ageHours": 2.46,
+          "freshnessBasis": "Businessmen Josh Kushner and Bob Iger have signed a definitive purchase agreement of the Lakers with outgoing owner Mark Walter, sources told ESPN.",
           "status": "active",
           "sourceUrls": [
-            "https://www.espn.com/nba/story/_/id/50676360/sources-kings-fire-doug-christie-2-19-start-season"
+            "https://www.espn.com/nba/story/_/id/50930925/kushner-iger-sign-purchase-agreement-lakers"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-nba",
-              "url": "https://www.espn.com/nba/story/_/id/50676360/sources-kings-fire-doug-christie-2-19-start-season"
+              "url": "https://www.espn.com/nba/story/_/id/50930925/kushner-iger-sign-purchase-agreement-lakers"
             }
           ],
-          "id": "a415-eb27c69d1b39f792",
-          "feedRank": 11,
-          "compactHeadline": "Sources: Kings fire Doug Christie after NBA-worst 2-19 start to season"
+          "id": "a415-487bb53030deefd2",
+          "feedRank": 8,
+          "compactHeadline": "Sources: Kushner, Iger sign definitive $12.5B purchase agreement for Lakers"
         },
         {
           "rank": 2,
           "candidateIds": [
-            "cand-885c473c34d332bb"
+            "cand-1d6bbe8663d181ce"
           ],
-          "type": "TRADE",
-          "priority": 78,
-          "headline": "ESPN Analytics is unveiling the NBA Trade Lab, an interactive web application for fans to build, save and vote on mock trades.",
-          "text": "ESPN Analytics is unveiling the NBA Trade Lab, an interactive web application for fans to build, save and vote on mock trades.",
+          "type": "RESULT",
+          "priority": 70,
+          "headline": "Desmond Bane scored 22 points to lead six Orlando players in double figures as the Magic beat the Indiana Pacers 135-110 on Thursday.",
+          "text": "Desmond Bane scored 22 points to lead six Orlando players in double figures as the Magic beat the Indiana Pacers 135-110 on Thursday.",
           "entities": [],
-          "occurredAt": "2026-12-03T13:19:23Z",
+          "occurredAt": "2026-12-31T22:45:38Z",
           "timePrecision": "exact",
-          "ageHours": 4.2,
-          "freshnessBasis": "ESPN Analytics is unveiling the NBA Trade Lab, an interactive web application for fans to build, save and vote on mock trades.",
+          "ageHours": 0.55,
+          "freshnessBasis": "— Desmond Bane scored 22 points to lead six Orlando players in double figures as the Magic beat the Indiana Pacers 135-110 on Thursday.",
           "status": "active",
           "sourceUrls": [
-            "https://www.espn.com/nba/story/_/id/50220458/nba-trade-builder-lab-analytics-deals"
+            "http://www.espn.com/nba/recap?gameId=401910229"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-nba",
-              "url": "https://www.espn.com/nba/story/_/id/50220458/nba-trade-builder-lab-analytics-deals"
+              "url": "http://www.espn.com/nba/recap?gameId=401910229"
             }
           ],
-          "id": "a415-6cfb6e9945b31b09",
-          "feedRank": 12,
-          "compactHeadline": "Try the NBA trade builder: ESPN Analytics' new tool for mock deals"
+          "id": "a415-814ff4a56508d19b",
+          "feedRank": 10,
+          "compactHeadline": "Magic beat the Pacers 135-110 as Desmond Bane leads 6 players in double figures"
         },
         {
           "rank": 3,
           "candidateIds": [
-            "cand-af055fccd97def2e"
+            "cand-2c2b2df5db3fe3fc"
           ],
-          "type": "TRADE",
-          "priority": 78,
-          "headline": "Here's every trade of the 2026-27 season ahead of the Feb. 11 trade deadline.",
-          "text": "Here's every trade of the 2026-27 season ahead of the Feb. 11 trade deadline.",
+          "type": "RESULT",
+          "priority": 70,
+          "headline": "Donovan Mitchell scored a season-high 42 points and added nine assists, and the Cleveland Cavaliers beat the Los Angeles Clippers 135-123 on Thursday.",
+          "text": "Donovan Mitchell scored a season-high 42 points and added nine assists, and the Cleveland Cavaliers beat the Los Angeles Clippers 135-123 on Thursday.",
           "entities": [],
-          "occurredAt": "2026-12-03T06:06:49Z",
+          "occurredAt": "2026-12-31T22:36:33Z",
           "timePrecision": "exact",
-          "ageHours": 11.41,
-          "freshnessBasis": "Here's every trade of the 2026-27 season ahead of the Feb. 11 trade deadline.",
+          "ageHours": 0.7,
+          "freshnessBasis": "— Donovan Mitchell scored a season-high 42 points and added nine assists, and the Cleveland Cavaliers beat the Los Angeles Clippers 135-123 on Thursday.",
           "status": "active",
           "sourceUrls": [
-            "https://www.espn.com/nba/story/_/id/50433531/nba-trade-tracker-deal-details-2026-27-season"
+            "http://www.espn.com/nba/recap?gameId=401910228"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-nba",
-              "url": "https://www.espn.com/nba/story/_/id/50433531/nba-trade-tracker-deal-details-2026-27-season"
+              "url": "http://www.espn.com/nba/recap?gameId=401910228"
             }
           ],
-          "id": "a415-31d49edcdeadb447",
-          "feedRank": 13,
-          "compactHeadline": "NBA trade tracker: Every deal of the 2026-27 season"
+          "id": "a415-ed037e034362d9e7",
+          "feedRank": 11,
+          "compactHeadline": "Donovan Mitchell scores a season-high 42 points as the Cavaliers beat the Clippers 135-123"
         },
         {
           "rank": 4,
           "candidateIds": [
-            "cand-7c5aeb1d58486120"
+            "cand-96d8aa436bfc77a4"
           ],
           "type": "RESULT",
           "priority": 70,
-          "headline": "Bones Hyland hit a fallaway jumper with 0.6 seconds remaining and finished with 32 points as the Minnesota Timberwolves rallied from a 23-point halftime deficit to beat the Los Angeles Clippers 124-122 on Wednesday night.",
-          "text": "Bones Hyland hit a fallaway jumper with 0.6 seconds remaining and finished with 32 points as the Minnesota Timberwolves rallied from a 23-point halftime deficit to beat the Los Angeles Clippers 124-122 on Wednesday night.",
+          "headline": "Nickeil Alexander-Walker shot 6 for 7 from 3-point distance and led eight Hawks in double figures with 32 points as Atlanta beat the Milwaukee Bucks 128-111 on Thursday.",
+          "text": "Nickeil Alexander-Walker shot 6 for 7 from 3-point distance and led eight Hawks in double figures with 32 points as Atlanta beat the Milwaukee Bucks 128-111 on Thursday.",
           "entities": [],
-          "occurredAt": "2026-12-03T06:38:35Z",
+          "occurredAt": "2026-12-31T22:30:33Z",
           "timePrecision": "exact",
-          "ageHours": 10.88,
-          "freshnessBasis": "— Bones Hyland hit a fallaway jumper with 0.6 seconds remaining and finished with 32 points as the Minnesota Timberwolves rallied from a 23-point halftime deficit to beat the Los Angeles Clippers 124-122 on Wednesday night.",
+          "ageHours": 0.8,
+          "freshnessBasis": "— Nickeil Alexander-Walker shot 6 for 7 from 3-point distance and led eight Hawks in double figures with 32 points as Atlanta beat the Milwaukee Bucks 128-111 on Thursday.",
           "status": "active",
           "sourceUrls": [
-            "http://www.espn.com/nba/recap?gameId=401910084"
+            "http://www.espn.com/nba/recap?gameId=401910227"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-nba",
-              "url": "http://www.espn.com/nba/recap?gameId=401910084"
+              "url": "http://www.espn.com/nba/recap?gameId=401910227"
             }
           ],
-          "id": "a415-5dd6db85c649d7c5",
-          "feedRank": 14,
-          "compactHeadline": "Hyland hits winning jumper as Timberwolves rally past Clippers 124-122 after trailing by 23 at half"
+          "id": "a415-cea24d7fa0e227a7",
+          "feedRank": 12,
+          "compactHeadline": "Hawks get double-digit scoring from 8 players, send the Bucks to their 12th straight loss"
         },
         {
           "rank": 5,
           "candidateIds": [
-            "cand-3b29dc120ac2cd3d"
+            "cand-80428d145eeaf232"
           ],
           "type": "RESULT",
           "priority": 70,
-          "headline": "Devin Booker scored 31 points, Collin Gillespie added 17 in his first starf of the season and the Phoenix Suns snapped a four-game losing streak by beating the Sacramento Kings 116-101 on Wednesday night.",
-          "text": "Devin Booker scored 31 points, Collin Gillespie added 17 in his first starf of the season and the Phoenix Suns snapped a four-game losing streak by beating the Sacramento Kings 116-101 on Wednesday night.",
+          "headline": "Victor Wembanyama had 31 points, 13 rebounds and four blocks, Stephon Castle added 28 points and tied a career high with 14 assists, and the San Antonio Spurs beat the Charlotte Hornets 115-93 on Thursday for their seventh straight win.",
+          "text": "Victor Wembanyama had 31 points, 13 rebounds and four blocks, Stephon Castle added 28 points and tied a career high with 14 assists, and the San Antonio Spurs beat the Charlotte Hornets 115-93 on Thursday for their seventh straight win.",
           "entities": [],
-          "occurredAt": "2026-12-03T04:30:32Z",
+          "occurredAt": "2026-12-31T21:06:32Z",
           "timePrecision": "exact",
-          "ageHours": 13.02,
-          "freshnessBasis": "— Devin Booker scored 31 points, Collin Gillespie added 17 in his first starf of the season and the Phoenix Suns snapped a four-game losing streak by beating the Sacramento Kings 116-101 on Wednesday night.",
+          "ageHours": 2.2,
+          "freshnessBasis": "— Victor Wembanyama had 31 points, 13 rebounds and four blocks, Stephon Castle added 28 points and tied a career high with 14 assists, and the San Antonio Spurs beat the Charlotte Hornets 115-93 on Thursday for their seventh straight win.",
           "status": "active",
           "sourceUrls": [
-            "http://www.espn.com/nba/recap?gameId=401910083"
+            "http://www.espn.com/nba/recap?gameId=401910226"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-nba",
-              "url": "http://www.espn.com/nba/recap?gameId=401910083"
+              "url": "http://www.espn.com/nba/recap?gameId=401910226"
             }
           ],
-          "id": "a415-2b2422a8a18c04de",
-          "feedRank": 15,
-          "compactHeadline": "Devin Booker scores 31 points, Suns beat Kings 116-101 to snap 4-game losing streak"
-        },
-        {
-          "rank": 6,
-          "candidateIds": [
-            "cand-40bd32d1c928af82"
-          ],
-          "type": "RESULT",
-          "priority": 70,
-          "headline": "Luka Doncic scored 45 points in his first triple-double of the season, and the Los Angeles Lakers beat the New Orleans Pelicans 129-123 on Wednesday night.",
-          "text": "Luka Doncic scored 45 points in his first triple-double of the season, and the Los Angeles Lakers beat the New Orleans Pelicans 129-123 on Wednesday night.",
-          "entities": [],
-          "occurredAt": "2026-12-03T04:08:32Z",
-          "timePrecision": "exact",
-          "ageHours": 13.38,
-          "freshnessBasis": "— Luka Doncic scored 45 points in his first triple-double of the season, and the Los Angeles Lakers beat the New Orleans Pelicans 129-123 on Wednesday night.",
-          "status": "active",
-          "sourceUrls": [
-            "http://www.espn.com/nba/recap?gameId=401910081"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-nba",
-              "url": "http://www.espn.com/nba/recap?gameId=401910081"
-            }
-          ],
-          "id": "a415-db7b15dd14cf7383",
-          "feedRank": 16,
-          "compactHeadline": "Luka Doncic has 45 points and his first triple-double of the season as Lakers beat Pelicans 129-123"
+          "id": "a415-9d7de51da972269a",
+          "feedRank": 13,
+          "compactHeadline": "Victor Wembanyama scores 31 as Spurs beat Hornets 115-93 for 7th straight win"
         }
       ]
     },
@@ -496,147 +351,176 @@
         {
           "rank": 1,
           "candidateIds": [
-            "cand-8e6399429c652f2b"
+            "cand-02b15c65431b42cc"
           ],
-          "type": "RECORD",
-          "priority": 82,
-          "headline": "Sidney Crosby, Evgeni Malkin and Kris Letang played in their 1,040th game together Wednesday night, equaling an NHL record.",
-          "text": "Sidney Crosby, Evgeni Malkin and Kris Letang played in their 1,040th game together Wednesday night, equaling an NHL record.",
+          "type": "RESULT",
+          "priority": 70,
+          "headline": "Dylan Holloway had a goal and an assist, and the St. Louis Blues defeated the Vegas Golden Knights 4-2 on Thursday.",
+          "text": "Dylan Holloway had a goal and an assist, and the St. Louis Blues defeated the Vegas Golden Knights 4-2 on Thursday.",
           "entities": [],
-          "occurredAt": "2026-12-03T04:42:36Z",
+          "occurredAt": "2026-12-31T22:55:33Z",
           "timePrecision": "exact",
-          "ageHours": 12.82,
-          "freshnessBasis": "Sidney Crosby, Evgeni Malkin and Kris Letang played in their 1,040th game together Wednesday night, equaling an NHL record.",
+          "ageHours": 0.39,
+          "freshnessBasis": "— Dylan Holloway had a goal and an assist, and the St. Louis Blues defeated the Vegas Golden Knights 4-2 on Thursday.",
           "status": "active",
           "sourceUrls": [
-            "https://www.espn.com/nhl/story/_/id/50669754/penguins-crosby-malkin-letang-match-nhl-record"
+            "http://www.espn.com/nhl/recap?gameId=401893039"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-nhl",
-              "url": "https://www.espn.com/nhl/story/_/id/50669754/penguins-crosby-malkin-letang-match-nhl-record"
+              "url": "http://www.espn.com/nhl/recap?gameId=401893039"
             }
           ],
-          "id": "a415-9aad672ea527f0e1",
-          "feedRank": 17,
-          "compactHeadline": "Penguins' Crosby, Malkin, Letang play in record-tying 1,040th game together"
+          "id": "a415-e61fca9d7196dee2",
+          "feedRank": 14,
+          "compactHeadline": "Dylan Holloway's 3-point game helps Blues to a 4-2 win over the Golden Knights"
         },
         {
           "rank": 2,
           "candidateIds": [
-            "cand-f7d0f4e27cf47a17"
+            "cand-e0fc22f71c0eecfe"
           ],
           "type": "RESULT",
           "priority": 70,
-          "headline": "Dylan Guenther beat Stuart Skinner between the legs for the lone shootout goal and the Utah Mammoth outlasted the Winnipeg Jets 6-5 on Wednesday night.",
-          "text": "Dylan Guenther beat Stuart Skinner between the legs for the lone shootout goal and the Utah Mammoth outlasted the Winnipeg Jets 6-5 on Wednesday night.",
+          "headline": "Claude Giroux scored twice and the Ottawa Senators beat the Pittsburgh Penguins 6-3 on Thursday.",
+          "text": "Claude Giroux scored twice and the Ottawa Senators beat the Pittsburgh Penguins 6-3 on Thursday.",
           "entities": [],
-          "occurredAt": "2026-12-03T05:39:33Z",
+          "occurredAt": "2026-12-31T22:12:32Z",
           "timePrecision": "exact",
-          "ageHours": 11.87,
-          "freshnessBasis": "— Dylan Guenther beat Stuart Skinner between the legs for the lone shootout goal and the Utah Mammoth outlasted the Winnipeg Jets 6-5 on Wednesday night.",
+          "ageHours": 1.1,
+          "freshnessBasis": "— Claude Giroux scored twice and the Ottawa Senators beat the Pittsburgh Penguins 6-3 on Thursday.",
           "status": "active",
           "sourceUrls": [
-            "http://www.espn.com/nhl/recap?gameId=401892842"
+            "http://www.espn.com/nhl/recap?gameId=401893035"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-nhl",
-              "url": "http://www.espn.com/nhl/recap?gameId=401892842"
+              "url": "http://www.espn.com/nhl/recap?gameId=401893035"
             }
           ],
-          "id": "a415-ab368538090b3340",
-          "feedRank": 18,
-          "compactHeadline": "Guenther has lone shootout goal to lift the Mammoth past the Jets, 6-5"
+          "id": "a415-422246db2e3f49a3",
+          "feedRank": 15,
+          "compactHeadline": "Claude Giroux scores twice as the Senators beat the Penguins 6-3"
         },
         {
           "rank": 3,
           "candidateIds": [
-            "cand-aca22d5fda73caa2"
+            "cand-201a014519b44683"
           ],
           "type": "RESULT",
           "priority": 70,
-          "headline": "Sam O’Reilly scored the go-ahead goal midway through the third period, Andrei Vasilevskiy stopped 21 shots and the injury-depleted Tampa Bay Lightning beat the slumping Montreal Canadiens 2-1 on Wednesday night.",
-          "text": "Sam O’Reilly scored the go-ahead goal midway through the third period, Andrei Vasilevskiy stopped 21 shots and the injury-depleted Tampa Bay Lightning beat the slumping Montreal Canadiens 2-1 on Wednesday night.",
+          "headline": "Aliaksei Protas and Dylan Strome both had two goals and an assist, Alex Ovechkin added a goal and an assist, and the Washington Capitals beat the Columbus Blue Jackets 8-3 on Thursday.",
+          "text": "Aliaksei Protas and Dylan Strome both had two goals and an assist, Alex Ovechkin added a goal and an assist, and the Washington Capitals beat the Columbus Blue Jackets 8-3 on Thursday.",
           "entities": [],
-          "occurredAt": "2026-12-03T04:02:33Z",
+          "occurredAt": "2026-12-31T22:07:34Z",
           "timePrecision": "exact",
-          "ageHours": 13.48,
-          "freshnessBasis": "— Sam O’Reilly scored the go-ahead goal midway through the third period, Andrei Vasilevskiy stopped 21 shots and the injury-depleted Tampa Bay Lightning beat the slumping Montreal Canadiens 2-1 on Wednesday night.",
+          "ageHours": 1.19,
+          "freshnessBasis": "— Aliaksei Protas and Dylan Strome both had two goals and an assist, Alex Ovechkin added a goal and an assist, and the Washington Capitals beat the Columbus Blue Jackets 8-3 on Thursday.",
           "status": "active",
           "sourceUrls": [
-            "http://www.espn.com/nhl/recap?gameId=401892840"
+            "http://www.espn.com/nhl/recap?gameId=401893038"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-nhl",
-              "url": "http://www.espn.com/nhl/recap?gameId=401892840"
+              "url": "http://www.espn.com/nhl/recap?gameId=401893038"
             }
           ],
-          "id": "a415-7fdc45c43cdf7500",
-          "feedRank": 19,
-          "compactHeadline": "Sam O’Reilly breaks 3rd-period tie, injury-depleted Lightning beat Canadiens 2-1"
+          "id": "a415-6a7c5b8e619a0bbd",
+          "feedRank": 16,
+          "compactHeadline": "Protas and Strome both have 2 goals, Ovechkin has 1 as Capitals beat Blue Jackets 8-3"
         },
         {
           "rank": 4,
           "candidateIds": [
-            "cand-b01949cba0eb0c54"
+            "cand-c7e543209ec7b2fe"
           ],
           "type": "RESULT",
           "priority": 70,
-          "headline": "Ben Kindel broke a tie with 2:54 left and the Pittsburgh Penguins beat the St. Louis Blues 3-2 on Wednesday night to escape the Eastern Conference cellar.",
-          "text": "Ben Kindel broke a tie with 2:54 left and the Pittsburgh Penguins beat the St. Louis Blues 3-2 on Wednesday night to escape the Eastern Conference cellar.",
+          "headline": "William Carrier was one of five Carolina Hurricanes players to score in a 5-3 win over the Detroit Red Wings on Thursday.",
+          "text": "William Carrier was one of five Carolina Hurricanes players to score in a 5-3 win over the Detroit Red Wings on Thursday.",
           "entities": [],
-          "occurredAt": "2026-12-03T03:51:32Z",
+          "occurredAt": "2026-12-31T22:07:32Z",
           "timePrecision": "exact",
-          "ageHours": 13.67,
-          "freshnessBasis": "— Ben Kindel broke a tie with 2:54 left and the Pittsburgh Penguins beat the St. Louis Blues 3-2 on Wednesday night to escape the Eastern Conference cellar.",
+          "ageHours": 1.19,
+          "freshnessBasis": "— William Carrier was one of five Carolina Hurricanes players to score in a 5-3 win over the Detroit Red Wings on Thursday.",
           "status": "active",
           "sourceUrls": [
-            "http://www.espn.com/nhl/recap?gameId=401892841"
+            "http://www.espn.com/nhl/recap?gameId=401893036"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-nhl",
-              "url": "http://www.espn.com/nhl/recap?gameId=401892841"
+              "url": "http://www.espn.com/nhl/recap?gameId=401893036"
             }
           ],
-          "id": "a415-86fd25c24943e906",
-          "feedRank": 20,
-          "compactHeadline": "Penguins beat the Blues 3-2 to escape the Eastern Conference cellar"
+          "id": "a415-76e4908346336d1a",
+          "feedRank": 17,
+          "compactHeadline": "Hurricanes beat Red Wings 5-3 and extend their winning streak to four games"
         },
         {
           "rank": 5,
           "candidateIds": [
-            "cand-57d0b5a5c43648ef"
+            "cand-89e333eb0e9411e4"
           ],
-          "type": "NEWS",
-          "priority": 64,
-          "headline": "Michkov is a Rorschach test on skates. Here's how situations like this have been navigated, and what comes next.",
-          "text": "Michkov is a Rorschach test on skates. Here's how situations like this have been navigated, and what comes next.",
+          "type": "RESULT",
+          "priority": 70,
+          "headline": "David Reinbacher scored his first career goal, Cole Caufield and Lane Hutson both had a goal and an assist, and the Montreal Canadiens beat the Tampa Bay Lightning 4-1 on Thursday.",
+          "text": "David Reinbacher scored his first career goal, Cole Caufield and Lane Hutson both had a goal and an assist, and the Montreal Canadiens beat the Tampa Bay Lightning 4-1 on Thursday.",
           "entities": [],
-          "occurredAt": "2026-12-03T15:57:31Z",
+          "occurredAt": "2026-12-31T21:51:32Z",
           "timePrecision": "exact",
-          "ageHours": 1.57,
-          "freshnessBasis": "Michkov is a Rorschach test on skates. Here's how situations like this have been navigated, and what comes next.",
+          "ageHours": 1.45,
+          "freshnessBasis": "— David Reinbacher scored his first career goal, Cole Caufield and Lane Hutson both had a goal and an assist, and the Montreal Canadiens beat the Tampa Bay Lightning 4-1 on Thursday.",
           "status": "active",
           "sourceUrls": [
-            "https://www.espn.com/nhl/story/_/id/50669146/nhl-2026-27-wysh-list-matvei-michkov-flyers-chaos-turmoil-trade"
+            "http://www.espn.com/nhl/recap?gameId=401893037"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-nhl",
-              "url": "https://www.espn.com/nhl/story/_/id/50669146/nhl-2026-27-wysh-list-matvei-michkov-flyers-chaos-turmoil-trade"
+              "url": "http://www.espn.com/nhl/recap?gameId=401893037"
             }
           ],
-          "id": "a415-049965ef0879da95",
-          "feedRank": 21,
-          "compactHeadline": "Wysh List: On Matvei Michkov and 'bad NHL teammates'"
+          "id": "a415-b64470583780a2b2",
+          "feedRank": 18,
+          "compactHeadline": "Canadiens beat Lightning 4-1 in Tampa Bay's first game since suspending Kucherov"
+        },
+        {
+          "rank": 6,
+          "candidateIds": [
+            "cand-2c8ba22d5cd6f6d0"
+          ],
+          "type": "SUSPENSION",
+          "priority": 64,
+          "headline": "Tampa Bay has suspended its star winger until it can trade him. Here's what a deal could look like.",
+          "text": "Tampa Bay has suspended its star winger until it can trade him. Here's what a deal could look like.",
+          "entities": [],
+          "occurredAt": "2026-12-31T19:57:01Z",
+          "timePrecision": "exact",
+          "ageHours": 3.36,
+          "freshnessBasis": "Tampa Bay has suspended its star winger until it can trade him. Here's what a deal could look like.",
+          "status": "active",
+          "sourceUrls": [
+            "https://www.espn.com/nhl/story/_/id/50928947/nhl-2026-27-nikita-kucherov-trade-teams-lightning-prospects-draft-picks-rumors-buzz"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-nhl",
+              "url": "https://www.espn.com/nhl/story/_/id/50928947/nhl-2026-27-nikita-kucherov-trade-teams-lightning-prospects-draft-picks-rumors-buzz"
+            }
+          ],
+          "id": "a415-815e2cda2fd79527",
+          "feedRank": 19,
+          "compactHeadline": "Nikita Kucherov matchmaker: 8 possible trades for the reigning NHL MVP"
         }
       ]
     },
@@ -647,118 +531,176 @@
         {
           "rank": 1,
           "candidateIds": [
-            "cand-b57981e26ee4f373"
+            "cand-6b50758ab0d43285"
           ],
-          "type": "RESULT",
-          "priority": 70,
-          "headline": "Aston Villa boss Unai Emery believes Brian Madjo has taken a step forward after becoming the club's youngest ever Premier League goalscorer to earn a 2-1 win over Everton.",
-          "text": "Aston Villa boss Unai Emery believes Brian Madjo has taken a step forward after becoming the club's youngest ever Premier League goalscorer to earn a 2-1 win over Everton.",
+          "type": "SIGNING",
+          "priority": 76,
+          "headline": "Leeds United manager Daniel Farke has signed a new contract until the summer of 2029.",
+          "text": "Leeds United manager Daniel Farke has signed a new contract until the summer of 2029.",
           "entities": [],
-          "occurredAt": "2026-12-03T08:03:16Z",
+          "occurredAt": "2026-12-31T14:11:10Z",
           "timePrecision": "exact",
-          "ageHours": 9.47,
-          "freshnessBasis": "Aston Villa boss Unai Emery believes Brian Madjo has taken a step forward after becoming the club's youngest ever Premier League goalscorer to earn a 2-1 win over Everton.",
+          "ageHours": 9.12,
+          "freshnessBasis": "Leeds United manager Daniel Farke has signed a new contract until the summer of 2029.",
           "status": "active",
           "sourceUrls": [
-            "https://www.espn.com/soccer/story/_/id/50673117/unai-emery-brian-madjo-aston-villa"
+            "https://www.espn.com/soccer/story/_/id/50929049/daniel-farke-new-contract-leeds-united"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-epl",
-              "url": "https://www.espn.com/soccer/story/_/id/50673117/unai-emery-brian-madjo-aston-villa"
+              "url": "https://www.espn.com/soccer/story/_/id/50929049/daniel-farke-new-contract-leeds-united"
             }
           ],
-          "id": "a415-61b6a77debfc4c21",
-          "feedRank": 22,
-          "compactHeadline": "Aston Villa's Unai Emery hails Brian Madjo after record-breaking Everton winner"
+          "id": "a415-8426c9539fdb4811",
+          "feedRank": 20,
+          "compactHeadline": "Daniel Farke signs new contract at high-flying Leeds United"
         },
         {
           "rank": 2,
           "candidateIds": [
-            "cand-4070824d33afd49d"
+            "cand-4360590e3ffa2e18"
           ],
-          "type": "SIGNING",
+          "type": "CONTRACT",
           "priority": 76,
-          "headline": "Mauricio Pochettino said he will tell the Manchester United hierarchy they must be \"clinical\" in the January transfer market after a third straight league loss.",
-          "text": "Mauricio Pochettino said he will tell the Manchester United hierarchy they must be \"clinical\" in the January transfer market after a third straight league loss.",
+          "headline": "Max Dowman celebrated his 17th birthday on Thursday by signing his first professional contract with Arsenal, the club have confirmed.",
+          "text": "Max Dowman celebrated his 17th birthday on Thursday by signing his first professional contract with Arsenal, the club have confirmed.",
           "entities": [],
-          "occurredAt": "2026-12-03T04:44:37Z",
+          "occurredAt": "2026-12-31T12:02:59Z",
           "timePrecision": "exact",
-          "ageHours": 12.78,
-          "freshnessBasis": "Mauricio Pochettino said he will tell the Manchester United hierarchy they must be \"clinical\" in the January transfer market after a third straight league loss.",
+          "ageHours": 11.26,
+          "freshnessBasis": "Max Dowman celebrated his 17th birthday on Thursday by signing his first professional contract with Arsenal, the club have confirmed.",
           "status": "active",
           "sourceUrls": [
-            "https://www.espn.com/soccer/story/_/id/50668339/mauricio-pochettino-man-united-transfers-january-newcastle"
+            "https://www.espn.com/soccer/story/_/id/50928361/arsenal-max-dowman-contract"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-epl",
-              "url": "https://www.espn.com/soccer/story/_/id/50668339/mauricio-pochettino-man-united-transfers-january-newcastle"
+              "url": "https://www.espn.com/soccer/story/_/id/50928361/arsenal-max-dowman-contract"
             }
           ],
-          "id": "a415-4ca227f199a59457",
-          "feedRank": 23,
-          "compactHeadline": "Pochettino targets signings after making worst Man United start in 105 years"
+          "id": "a415-70f813ce14260c2f",
+          "feedRank": 21,
+          "compactHeadline": "Arsenal wonderkid Max Dowman celebrates 17th birthday with first pro deal"
         },
         {
           "rank": 3,
           "candidateIds": [
-            "cand-48a65fe7c15055ba"
+            "cand-60135e037fff5060"
           ],
-          "type": "NEWS",
-          "priority": 64,
-          "headline": "Bradley Barcola has been challenged to find the consistency required from Liverpool forwards after finally scoring his first Premier League goal.",
-          "text": "Bradley Barcola has been challenged to find the consistency required from Liverpool forwards after finally scoring his first Premier League goal.",
+          "type": "SIGNING",
+          "priority": 76,
+          "headline": "Nottingham Forest are working on a deal to bring in Sporting CP and Uruguay full back Maxi Araújo, sources have told ESPN.",
+          "text": "Nottingham Forest are working on a deal to bring in Sporting CP and Uruguay full back Maxi Araújo, sources have told ESPN.",
           "entities": [],
-          "occurredAt": "2026-12-03T16:10:38Z",
+          "occurredAt": "2026-12-31T11:05:13Z",
           "timePrecision": "exact",
-          "ageHours": 1.35,
-          "freshnessBasis": "Bradley Barcola has been challenged to find the consistency required from Liverpool forwards after finally scoring his first Premier League goal.",
+          "ageHours": 12.22,
+          "freshnessBasis": "Nottingham Forest are working on a deal to bring in Sporting CP and Uruguay full back Maxi Araújo, sources have told ESPN.",
           "status": "active",
           "sourceUrls": [
-            "https://www.espn.com/soccer/story/_/id/50675960/bradley-barcola-liverpool-virgil-van-dijk"
+            "https://www.espn.com/soccer/story/_/id/50928259/nottingham-forest-transfer-maxi-araujo"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-epl",
-              "url": "https://www.espn.com/soccer/story/_/id/50675960/bradley-barcola-liverpool-virgil-van-dijk"
+              "url": "https://www.espn.com/soccer/story/_/id/50928259/nottingham-forest-transfer-maxi-araujo"
             }
           ],
-          "id": "a415-769c441839a3f4a0",
-          "feedRank": 24,
-          "compactHeadline": "Virgil van Dijk urges Bradley Barcola to find consistency after hero moment"
+          "id": "a415-b096ff394b60b50d",
+          "feedRank": 22,
+          "compactHeadline": "Nottingham Forest in talks to sign Sporting's Maxi Araújo - sources"
         },
         {
           "rank": 4,
           "candidateIds": [
-            "cand-369354755f324e1f"
+            "cand-1d5aba36493ae46c"
           ],
           "type": "NEWS",
           "priority": 64,
-          "headline": "Mauricio Pochettino is giving Manchester United players a crash course of \"micro-doses\" of preseason training to halt their slide towards relegation.",
-          "text": "Mauricio Pochettino is giving Manchester United players a crash course of \"micro-doses\" of preseason training to halt their slide towards relegation.",
+          "headline": "Everton hope to have new owners before next season as current incumbent The Friedkin Group has been encouraged by the quality and interest of prospective candidates.",
+          "text": "Everton hope to have new owners before next season as current incumbent The Friedkin Group has been encouraged by the quality and interest of prospective candidates.",
           "entities": [],
-          "occurredAt": "2026-12-03T13:44:00Z",
+          "occurredAt": "2026-12-31T22:07:15Z",
           "timePrecision": "exact",
-          "ageHours": 3.79,
-          "freshnessBasis": "Mauricio Pochettino is giving Manchester United players a crash course of \"micro-doses\" of preseason training to halt their slide towards relegation.",
+          "ageHours": 1.19,
+          "freshnessBasis": "Everton hope to have new owners before next season as current incumbent The Friedkin Group has been encouraged by the quality and interest of prospective candidates.",
           "status": "active",
           "sourceUrls": [
-            "https://www.espn.com/soccer/story/_/id/50674792/mauricio-pochettino-man-united-premier-league-relegation"
+            "https://www.espn.com/soccer/story/_/id/50931535/everton-premier-league-ownership-takeover"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-epl",
-              "url": "https://www.espn.com/soccer/story/_/id/50674792/mauricio-pochettino-man-united-premier-league-relegation"
+              "url": "https://www.espn.com/soccer/story/_/id/50931535/everton-premier-league-ownership-takeover"
             }
           ],
-          "id": "a415-2009d330f5916d95",
+          "id": "a415-1468f194297c9582",
+          "feedRank": 23,
+          "compactHeadline": "Everton hope to have new owners in place before 2027/28 season - reports"
+        },
+        {
+          "rank": 5,
+          "candidateIds": [
+            "cand-dcdc01c043f690f1"
+          ],
+          "type": "RESULT",
+          "priority": 70,
+          "headline": "Frank Lampard fumes about 'human side of VAR' after Coventry succumb to Brentford defeat",
+          "text": "Frank Lampard fumes about 'human side of VAR' after Coventry succumb to Brentford defeat",
+          "entities": [],
+          "occurredAt": "2026-12-31T08:24:42Z",
+          "timePrecision": "exact",
+          "ageHours": 14.9,
+          "freshnessBasis": "Coventry boss Frank Lampard fumed about the \"human side of VAR\" after a penalty decision went against his side in a 3-1 defeat to Brentford.",
+          "status": "active",
+          "sourceUrls": [
+            "https://www.espn.com/soccer/story/_/id/50924155/frank-lampard-human-side-var-coventry-brentford"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-epl",
+              "url": "https://www.espn.com/soccer/story/_/id/50924155/frank-lampard-human-side-var-coventry-brentford"
+            }
+          ],
+          "id": "a415-51048caa621b419e",
+          "feedRank": 24,
+          "compactHeadline": "Frank Lampard fumes about 'human side of VAR' after Coventry succumb to Brentford defeat"
+        },
+        {
+          "rank": 6,
+          "candidateIds": [
+            "cand-f6be489dba83435b"
+          ],
+          "type": "NEWS",
+          "priority": 64,
+          "headline": "With Man United in a relegation scrap, it really has been a Premier League season like no other. So who's thriving, who's flopping and who's rewriting expectations? Bill Connelly hands out ESPN's midseason awards.",
+          "text": "With Man United in a relegation scrap, it really has been a Premier League season like no other. So who's thriving, who's flopping and who's rewriting expectations? Bill Connelly hands out ESPN's midseason awards.",
+          "entities": [],
+          "occurredAt": "2026-12-31T16:34:03Z",
+          "timePrecision": "exact",
+          "ageHours": 6.74,
+          "freshnessBasis": "With Man United in a relegation scrap, it really has been a Premier League season like no other. So who's thriving, who's flopping and who's rewriting expectations? Bill Connelly hands out ESPN's midseason awards.",
+          "status": "active",
+          "sourceUrls": [
+            "https://www.espn.com/soccer/story/_/id/50926349/premier-league-midseason-awards-2026-27-best-team-players"
+          ],
+          "sources": [
+            {
+              "provider": "ESPN",
+              "sourceId": "espn-epl",
+              "url": "https://www.espn.com/soccer/story/_/id/50926349/premier-league-midseason-awards-2026-27-best-team-players"
+            }
+          ],
+          "id": "a415-c7b825875b36941e",
           "feedRank": 25,
-          "compactHeadline": "Mauricio Pochettino: Man United players getting 'microdoses' of preseason training"
+          "compactHeadline": "ESPN's Premier League midseason awards: Best players, worst signings, more"
         }
       ]
     },
@@ -769,118 +711,31 @@
         {
           "rank": 1,
           "candidateIds": [
-            "cand-97367f0d10c03e8e"
+            "cand-f7a65a64abcad45a"
           ],
-          "type": "PLAYOFF",
-          "priority": 76,
-          "headline": "After every team in MLS is eliminated from postseason contention, ESPN details the best and worst of their seasons, and their priorities for 2027.",
-          "text": "After every team in MLS is eliminated from postseason contention, ESPN details the best and worst of their seasons, and their priorities for 2027.",
+          "type": "NEWS",
+          "priority": 64,
+          "headline": "Erling Haaland has revealed that he met David Beckham and presented him with a Manchester City shirt -- but that it wasn't welcomed by the Manchester United legend.",
+          "text": "Erling Haaland has revealed that he met David Beckham and presented him with a Manchester City shirt -- but that it wasn't welcomed by the Manchester United legend.",
           "entities": [],
-          "occurredAt": "2026-12-03T15:33:32Z",
+          "occurredAt": "2026-12-31T16:22:17Z",
           "timePrecision": "exact",
-          "ageHours": 1.97,
-          "freshnessBasis": "After every team in MLS is eliminated from postseason contention, ESPN details the best and worst of their seasons, and their priorities for 2027.",
+          "ageHours": 6.94,
+          "freshnessBasis": "Erling Haaland has revealed that he met David Beckham and presented him with a Manchester City shirt -- but that it wasn't welcomed by the Manchester United legend.",
           "status": "active",
           "sourceUrls": [
-            "https://www.espn.com/soccer/story/_/id/50388883/every-eliminated-mls-team-worked-didnt-2026-needs-improving-2027"
+            "https://www.espn.com/soccer/story/_/id/50929948/erling-haaland-david-beckham-man-city"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-mls",
-              "url": "https://www.espn.com/soccer/story/_/id/50388883/every-eliminated-mls-team-worked-didnt-2026-needs-improving-2027"
+              "url": "https://www.espn.com/soccer/story/_/id/50929948/erling-haaland-david-beckham-man-city"
             }
           ],
-          "id": "a415-bd285e093e7d9246",
+          "id": "a415-db4437cf04ec8cb5",
           "feedRank": 26,
-          "compactHeadline": "Every eliminated MLS team: What worked and what didn't in 2026, what needs improving in 2027?"
-        },
-        {
-          "rank": 2,
-          "candidateIds": [
-            "cand-f887d7c4393ce56e"
-          ],
-          "type": "PLAYOFF",
-          "priority": 76,
-          "headline": "The New England Revolution eliminated the Philadelphia Union from the MLS playoffs with a 2-1 victory on Wednesday night in Game 3 of the best-of-three first-round series.",
-          "text": "The New England Revolution eliminated the Philadelphia Union from the MLS playoffs with a 2-1 victory on Wednesday night in Game 3 of the best-of-three first-round series.",
-          "entities": [],
-          "occurredAt": "2026-12-03T07:11:59Z",
-          "timePrecision": "exact",
-          "ageHours": 10.33,
-          "freshnessBasis": "The New England Revolution eliminated the Philadelphia Union from the MLS playoffs with a 2-1 victory on Wednesday night in Game 3 of the best-of-three first-round series.",
-          "status": "active",
-          "sourceUrls": [
-            "http://www.espn.com/soccer/report/_/gameId/401933719"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-mls",
-              "url": "http://www.espn.com/soccer/report/_/gameId/401933719"
-            }
-          ],
-          "id": "a415-33dd9edf332f37ea",
-          "feedRank": 27,
-          "compactHeadline": "Revs knock Union, Cavan Sullivan out of playoffs in Game 3 win"
-        },
-        {
-          "rank": 3,
-          "candidateIds": [
-            "cand-85a93214fd52da2e"
-          ],
-          "type": "RESULT",
-          "priority": 70,
-          "headline": "Preston Judd scored a brace and Ousseni Bouda had a goal and an assist to spark the San Jose Earthquakes to a 3-1 victory over the Houston Dynamo in the rubber match of the first-round series.",
-          "text": "Preston Judd scored a brace and Ousseni Bouda had a goal and an assist to spark the San Jose Earthquakes to a 3-1 victory over the Houston Dynamo in the rubber match of the first-round series.",
-          "entities": [],
-          "occurredAt": "2026-12-03T05:48:40Z",
-          "timePrecision": "exact",
-          "ageHours": 11.71,
-          "freshnessBasis": "Preston Judd scored a brace and Ousseni Bouda had a goal and an assist to spark the San Jose Earthquakes to a 3-1 victory over the Houston Dynamo in the rubber match of the first-round series.",
-          "status": "active",
-          "sourceUrls": [
-            "http://www.espn.com/soccer/report/_/gameId/401933715"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-mls",
-              "url": "http://www.espn.com/soccer/report/_/gameId/401933715"
-            }
-          ],
-          "id": "a415-fd11db007de574d5",
-          "feedRank": 28,
-          "compactHeadline": "Earthquakes past Dynamo to set up semifinal clash with top-seeded Whitecaps"
-        },
-        {
-          "rank": 4,
-          "candidateIds": [
-            "cand-e63aa94257e384f2"
-          ],
-          "type": "PLAYOFF",
-          "priority": 76,
-          "headline": "Austin FC coach Jim Curtin took over the team Wednesday with a promise to turn a \"sleeping giant\" of a club into a playoff regular in Major League Soccer.",
-          "text": "Austin FC coach Jim Curtin took over the team Wednesday with a promise to turn a \"sleeping giant\" of a club into a playoff regular in Major League Soccer.",
-          "entities": [],
-          "occurredAt": "2026-12-02T19:29:14Z",
-          "timePrecision": "exact",
-          "ageHours": 22.04,
-          "freshnessBasis": "Austin FC coach Jim Curtin took over the team Wednesday with a promise to turn a \"sleeping giant\" of a club into a playoff regular in Major League Soccer.",
-          "status": "active",
-          "sourceUrls": [
-            "https://www.espn.com/soccer/story/_/id/50665976/austin-fc-jim-curtin-new-coach-mls"
-          ],
-          "sources": [
-            {
-              "provider": "ESPN",
-              "sourceId": "espn-mls",
-              "url": "https://www.espn.com/soccer/story/_/id/50665976/austin-fc-jim-curtin-new-coach-mls"
-            }
-          ],
-          "id": "a415-f69ca7bcb653aa6a",
-          "feedRank": 29,
-          "compactHeadline": "Jim Curtin says 'sleeping giant' Austin FC ready to 'explode' as he takes reins"
+          "compactHeadline": "Erling Haaland: I gave David Beckham a Man City shirt, 'he wasn't too happy'"
         }
       ]
     },
@@ -891,176 +746,176 @@
         {
           "rank": 1,
           "candidateIds": [
-            "cand-b0443312bbd30df2"
+            "cand-db5cc13bb42cead4"
           ],
-          "type": "SIGNING",
+          "type": "PLAYOFF",
           "priority": 76,
-          "headline": "Coach Mario Cristobal called it a \"historic day for us\" after Miami signed 28 high school prospects in the 2027 cycle, including eight of the top 100 recruits.",
-          "text": "Coach Mario Cristobal called it a \"historic day for us\" after Miami signed 28 high school prospects in the 2027 cycle, including eight of the top 100 recruits.",
+          "headline": "Our college football experts will pick MVPs from all 37 non-playoff bowl games.",
+          "text": "Our college football experts will pick MVPs from all 37 non-playoff bowl games.",
           "entities": [],
-          "occurredAt": "2026-12-03T14:49:48Z",
+          "occurredAt": "2026-12-31T22:43:59Z",
           "timePrecision": "exact",
-          "ageHours": 2.7,
-          "freshnessBasis": "Coach Mario Cristobal called it a \"historic day for us\" after Miami signed 28 high school prospects in the 2027 cycle, including eight of the top 100 recruits.",
+          "ageHours": 0.58,
+          "freshnessBasis": "Our college football experts will pick MVPs from all 37 non-playoff bowl games.",
           "status": "active",
           "sourceUrls": [
-            "https://www.espn.com/college-football/story/_/id/50669667/miami-top-ranked-recruiting-class-first-2008"
+            "https://www.espn.com/college-football/story/_/id/50755816/2026-bowls-mvps-every-game"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-ncaaf",
-              "url": "https://www.espn.com/college-football/story/_/id/50669667/miami-top-ranked-recruiting-class-first-2008"
+              "url": "https://www.espn.com/college-football/story/_/id/50755816/2026-bowls-mvps-every-game"
             }
           ],
-          "id": "a415-3f016997aa3a8e88",
-          "feedRank": 30,
-          "compactHeadline": "Miami has top-ranked recruiting class for first time since 2008"
+          "id": "a415-cd825b3d160e831b",
+          "feedRank": 27,
+          "compactHeadline": "Who are the top players from every bowl game?"
         },
         {
           "rank": 2,
           "candidateIds": [
-            "cand-68f26c8820edd451"
+            "cand-6050d7854cdd7cab"
           ],
           "type": "PLAYOFF",
           "priority": 76,
-          "headline": "No. 1 Georgia (11-1, 8-1 SEC, No. 1 CFP) vs. No. 5 Texas (10-2, 7-2, No. 3 CFP), Saturday, 4 p.m. ET (ABC)",
-          "text": "No. 1 Georgia (11-1, 8-1 SEC, No. 1 CFP) vs. No. 5 Texas (10-2, 7-2, No. 3 CFP), Saturday, 4 p.m. ET (ABC)",
+          "headline": "With the bowl schedule set, we tell you how every game will turn out, including the entire playoff.",
+          "text": "With the bowl schedule set, we tell you how every game will turn out, including the entire playoff.",
           "entities": [],
-          "occurredAt": "2026-12-03T14:05:32Z",
+          "occurredAt": "2026-12-31T22:33:41Z",
           "timePrecision": "exact",
-          "ageHours": 3.43,
-          "freshnessBasis": "No. 1 Georgia (11-1, 8-1 SEC, No. 1 CFP) vs. No. 5 Texas (10-2, 7-2, No. 3 CFP), Saturday, 4 p.m. ET (ABC)",
+          "ageHours": 0.75,
+          "freshnessBasis": "With the bowl schedule set, we tell you how every game will turn out, including the entire playoff.",
           "status": "active",
           "sourceUrls": [
-            "http://www.espn.com/ncf/preview?gameId=401869545"
+            "https://www.espn.com/college-football/story/_/id/50667330/2026-cfp-bowl-game-predictions"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-ncaaf",
-              "url": "http://www.espn.com/ncf/preview?gameId=401869545"
+              "url": "https://www.espn.com/college-football/story/_/id/50667330/2026-cfp-bowl-game-predictions"
             }
           ],
-          "id": "a415-159669d52e31d572",
-          "feedRank": 31,
-          "compactHeadline": "Georgia vs. Texas: High-stakes SEC title rematch with playoff seeding on the line"
+          "id": "a415-86129fd28aa3ce3e",
+          "feedRank": 28,
+          "compactHeadline": "2026 CFP, bowl game picks: We predicted the score of every game"
         },
         {
           "rank": 3,
           "candidateIds": [
-            "cand-6b91e7670634b312"
+            "cand-c593878b4695d72d"
           ],
-          "type": "RANKING",
-          "priority": 72,
-          "headline": "Where the top 75 classes stand as the early signing period opens.",
-          "text": "Where the top 75 classes stand as the early signing period opens.",
+          "type": "PLAYOFF",
+          "priority": 76,
+          "headline": "The official bowl schedule is here! Over the course of six weeks, 37 bowl games and 11 CFP games will be played.",
+          "text": "The official bowl schedule is here! Over the course of six weeks, 37 bowl games and 11 CFP games will be played.",
           "entities": [],
-          "occurredAt": "2026-12-03T17:14:38Z",
+          "occurredAt": "2026-12-31T22:32:45Z",
           "timePrecision": "exact",
-          "ageHours": 0.28,
-          "freshnessBasis": "Where the top 75 classes stand as the early signing period opens.",
+          "ageHours": 0.77,
+          "freshnessBasis": "The official bowl schedule is here! Over the course of six weeks, 37 bowl games and 11 CFP games will be played.",
           "status": "active",
           "sourceUrls": [
-            "https://www.espn.com/college-football/recruiting/story/_/id/48503376/2027-college-football-recruiting-class-rankings-top-teams-schools"
+            "https://www.espn.com/college-football/story/_/page/CFPBowls26/2026-college-football-playoff-bowl-schedule-48-games"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-ncaaf",
-              "url": "https://www.espn.com/college-football/recruiting/story/_/id/48503376/2027-college-football-recruiting-class-rankings-top-teams-schools"
+              "url": "https://www.espn.com/college-football/story/_/page/CFPBowls26/2026-college-football-playoff-bowl-schedule-48-games"
             }
           ],
-          "id": "a415-1d7420916a6b3a4f",
-          "feedRank": 32,
-          "compactHeadline": "Ranking the top 75 college football recruiting classes for 2027"
+          "id": "a415-63bfb87bbf44379b",
+          "feedRank": 29,
+          "compactHeadline": "2026 College Football Playoff and bowl game schedule: When and where to watch"
         },
         {
           "rank": 4,
           "candidateIds": [
-            "cand-eca2a3e54db5d4f2"
+            "cand-425019c63de9de0e"
           ],
-          "type": "RANKING",
-          "priority": 72,
-          "headline": "With the 24-team playoff ending the conference championship system next season, Bill Connelly looks back at the best title games ever played.",
-          "text": "With the 24-team playoff ending the conference championship system next season, Bill Connelly looks back at the best title games ever played.",
+          "type": "PLAYOFF",
+          "priority": 76,
+          "headline": "BYU coach Kalani Sitake isn't shying away from the challenge of playing Georgia in the quarterfinals of the College Football Playoff on Friday.",
+          "text": "BYU coach Kalani Sitake isn't shying away from the challenge of playing Georgia in the quarterfinals of the College Football Playoff on Friday.",
           "entities": [],
-          "occurredAt": "2026-12-03T13:04:32Z",
+          "occurredAt": "2026-12-31T20:21:10Z",
           "timePrecision": "exact",
-          "ageHours": 4.45,
-          "freshnessBasis": "With the 24-team playoff ending the conference championship system next season, Bill Connelly looks back at the best title games ever played.",
+          "ageHours": 2.96,
+          "freshnessBasis": "BYU coach Kalani Sitake isn't shying away from the challenge of playing Georgia in the quarterfinals of the College Football Playoff on Friday.",
           "status": "active",
           "sourceUrls": [
-            "https://www.espn.com/college-football/story/_/id/50665071/35-best-conference-championship-games"
+            "https://www.espn.com/college-football/story/_/id/50931469/byu-sitake-hoping-match-georgia-physicality-peach-bowl"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-ncaaf",
-              "url": "https://www.espn.com/college-football/story/_/id/50665071/35-best-conference-championship-games"
+              "url": "https://www.espn.com/college-football/story/_/id/50931469/byu-sitake-hoping-match-georgia-physicality-peach-bowl"
             }
           ],
-          "id": "a415-b21cf3a91655a74b",
-          "feedRank": 33,
-          "compactHeadline": "Ranking the 35 best conference championship games ever"
+          "id": "a415-52e4be078e0eb8ae",
+          "feedRank": 30,
+          "compactHeadline": "BYU's Sitake hoping to match Georgia's physicality in Peach Bowl"
         },
         {
           "rank": 5,
           "candidateIds": [
-            "cand-6de59cc52322d24e"
+            "cand-30a258bcc69d8a56"
           ],
-          "type": "DEPTH_CHART",
-          "priority": 64,
-          "headline": "The surefire QB1 seekers, the ones awaiting NFL decisions and the ones with complications.",
-          "text": "The surefire QB1 seekers, the ones awaiting NFL decisions and the ones with complications.",
+          "type": "PLAYOFF",
+          "priority": 76,
+          "headline": "After 33 days between games, Notre Dame finally is about to find out how it handled such a long layoff.",
+          "text": "After 33 days between games, Notre Dame finally is about to find out how it handled such a long layoff.",
           "entities": [],
-          "occurredAt": "2026-12-03T16:55:16Z",
+          "occurredAt": "2026-12-31T17:58:33Z",
           "timePrecision": "exact",
-          "ageHours": 0.6,
-          "freshnessBasis": "The surefire QB1 seekers, the ones awaiting NFL decisions and the ones with complications.",
+          "ageHours": 5.34,
+          "freshnessBasis": "— After 33 days between games, Notre Dame finally is about to find out how it handled such a long layoff.",
           "status": "active",
           "sourceUrls": [
-            "https://www.espn.com/college-football/story/_/id/50666103/transfer-portal-qb-shoppers"
+            "http://www.espn.com/ncf/preview?gameId=401874320"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-ncaaf",
-              "url": "https://www.espn.com/college-football/story/_/id/50666103/transfer-portal-qb-shoppers"
+              "url": "http://www.espn.com/ncf/preview?gameId=401874320"
             }
           ],
-          "id": "a415-a3140fd8317fced7",
-          "feedRank": 34,
-          "compactHeadline": "Twenty teams to watch in a 'weird' QB transfer portal market"
+          "id": "a415-e8cd867fabc697c1",
+          "feedRank": 31,
+          "compactHeadline": "After a 33-day layoff, Notre Dame faces streaking Iowa in a Cotton Bowl playoff quarterfinal"
         },
         {
           "rank": 6,
           "candidateIds": [
-            "cand-67150f5d209c1bd5"
+            "cand-475b51e6673356f6"
           ],
-          "type": "COACHING",
-          "priority": 64,
-          "headline": "Alabama AD Greg Byrne isn't entertaining the possibility of a coaching change in 2027, telling 95.3 The Bear that Kalen DeBoer will be back as coach of the Tide next season.",
-          "text": "Alabama AD Greg Byrne isn't entertaining the possibility of a coaching change in 2027, telling 95.3 The Bear that Kalen DeBoer will be back as coach of the Tide next season.",
+          "type": "RESULT",
+          "priority": 70,
+          "headline": "Anthony Colandrea threw a 35-yard touchdown pass to Quinn Clark with 1:16 remaining as Nebraska rallied for a 22-18 victory over Florida in the ReliaQuest Bowl.",
+          "text": "Anthony Colandrea threw a 35-yard touchdown pass to Quinn Clark with 1:16 remaining as Nebraska rallied for a 22-18 victory over Florida in the ReliaQuest Bowl.",
           "entities": [],
-          "occurredAt": "2026-12-03T15:22:38Z",
+          "occurredAt": "2026-12-31T21:50:43Z",
           "timePrecision": "exact",
-          "ageHours": 2.15,
-          "freshnessBasis": "Alabama AD Greg Byrne isn't entertaining the possibility of a coaching change in 2027, telling 95.3 The Bear that Kalen DeBoer will be back as coach of the Tide next season.",
+          "ageHours": 1.47,
+          "freshnessBasis": "Anthony Colandrea threw a 35-yard touchdown pass to Quinn Clark with 1:16 remaining as Nebraska rallied for a 22-18 victory over Florida in the ReliaQuest Bowl.",
           "status": "active",
           "sourceUrls": [
-            "https://www.espn.com/college-football/story/_/id/50675385/alabama-ad-course-deboer-return-coach-27"
+            "https://www.espn.com/college-football/story/_/id/50932218/cornhuskers-rally-late-top-gators-reliaquest-bowl"
           ],
           "sources": [
             {
               "provider": "ESPN",
               "sourceId": "espn-ncaaf",
-              "url": "https://www.espn.com/college-football/story/_/id/50675385/alabama-ad-course-deboer-return-coach-27"
+              "url": "https://www.espn.com/college-football/story/_/id/50932218/cornhuskers-rally-late-top-gators-reliaquest-bowl"
             }
           ],
-          "id": "a415-80340ff7df82c880",
-          "feedRank": 35,
-          "compactHeadline": "Alabama AD Byrne on DeBoer returning as coach in 2027: 'Of course he is'"
+          "id": "a415-b7d8e0ce63a54bb6",
+          "feedRank": 32,
+          "compactHeadline": "Cornhuskers rally late, top Gators in ReliaQuest Bowl"
         }
       ]
     }
@@ -1077,16 +932,18 @@
     "changedCount": 32,
     "policy": "mirror text -> headline at JSON serialization only"
   },
-  "headlineCount": 32,
+  "headlineCount": 30,
   "headlineTargetChars": 80,
   "headlineMaxChars": 96,
   "editorFallback": {
     "active": true,
-    "version": "A4.15",
+    "version": "A4.16",
     "mode": "deterministic-grounded-source-selection",
-    "reason": "openai_credit_balance_exhausted",
-    "freshCandidateCount": 128,
-    "publishedItemCount": 35,
+    "reason": "source_only",
+    "freshCandidateCount": 140,
+    "publishedItemCount": 30,
     "policy": "Use direct source candidates only; keep prior items only while still inside the 24-hour freshness window."
-  }
+  },
+  "checkedAt": "2026-12-31T23:18:40Z",
+  "trigger": "push"
 }
