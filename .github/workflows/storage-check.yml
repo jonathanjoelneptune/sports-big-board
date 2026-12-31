@@ -29,7 +29,7 @@ jobs:
       - name: Inspect only the approved VM and volumes
         run: |
           python3 -I - <<'PY'
-          import subprocess, json
+          import subprocess, json, urllib.request
           vm, zone = 'sports-big-board', 'us-west2-b'
           def describe(kind, name):
               args = ['gcloud', 'compute', kind, 'describe', name, '--project=sportsbigboard', '--format=json']
@@ -46,6 +46,18 @@ jobs:
           scopes = {s.rsplit('/',1)[-1] for acct in instance.get('serviceAccounts',[]) for s in acct.get('scopes',[])}
           print('[inspect] VM', instance.get('status'), 'storage write scope',
                 bool(scopes & {'devstorage.read_write','devstorage.full_control','cloud-platform'}))
+          # Query only deployment capabilities. Never emit a principal, token or policy.
+          requested = ['storage.buckets.create','storage.buckets.getIamPolicy','storage.buckets.setIamPolicy',
+                       'compute.instances.setServiceAccount','compute.instances.start','compute.instances.stop']
+          request = urllib.request.Request('https://cloudresourcemanager.googleapis.com/v1/projects/sportsbigboard:testIamPermissions',
+                      data=json.dumps({'permissions':requested}).encode(),headers={'Content-Type':'application/json'})
+          try:
+              request.add_header('Authorization','Bearer '+subprocess.check_output(['gcloud','auth','print-access-token'],text=True).strip())
+              with urllib.request.urlopen(request,timeout=15) as response:
+                  found = json.load(response).get('permissions', [])
+              print('[inspect] deployment capabilities', {p:p in found for p in requested})
+          except Exception as exc:
+              print('[inspect] capabilities unavailable',type(exc).__name__)
           attached = {row['source'] for row in instance['disks']}
           for name in (vm, vm+'-data', vm+'-media-cache'):
               disk = describe('disks', name)
@@ -96,7 +108,7 @@ jobs:
               print('[guest] preflight read MiB',int(vals['rchar'])//1048576,'physical MiB',int(vals['read_bytes'])//1048576)
           for pid in Path('/proc').glob('[0-9]*'):
               try:
-                  if (pid/'comm').read_text().strip().startswith('python') and b'storage_preflight.py' in (pid/'cmdline').read_bytes():
+                  if (pid/'comm').read_text().strip().startswith('python') and any(tag in (pid/'cmdline').read_bytes() for tag in [b'storage_preflight.py', b'ensure_history_v4.py']):
                       reads(pid)
                       time.sleep(5)
                       reads(pid)
