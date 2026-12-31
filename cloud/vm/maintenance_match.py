@@ -7,7 +7,7 @@ import sys
 EXCEPTIONS = {
     "VERIFY.sh", "cloud/gcp/DEPLOY-FROM-GITHUB.sh", "cloud/vm/backup_state.py",
     "cloud/vm/maintenance_match.py", "cloud/vm/storage_preflight.py",
-    "cloud/gcp/ENABLE-PRIVATE-BACKUP.sh",
+    "cloud/gcp/ENABLE-PRIVATE-BACKUP.sh", "cloud/vm/MOUNT-STORAGE.sh",
 }
 
 

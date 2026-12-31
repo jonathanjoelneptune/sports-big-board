@@ -262,8 +262,8 @@ PY
 if [[ -s "$PREVIOUS/VERSION" && "$(cat "$PREVIOUS/VERSION")" == "$VERSION" ]] &&
    [[ -f /etc/systemd/system/sports-big-board.service.d/90-media-cache.conf ]] &&
    systemctl is-active --quiet sports-big-board-health-guard.timer &&
-   curl -fsS --max-time 8 http://127.0.0.1:8080/api/status > "$WORK/main.json" &&
-   curl -fsS --max-time 8 http://127.0.0.1:8091/status > "$WORK/audit.json" &&
+   curl -fsS --max-time 25 --retry 2 --retry-all-errors http://127.0.0.1:8080/api/status > "$WORK/main.json" &&
+   curl -fsS --max-time 25 --retry 2 --retry-all-errors http://127.0.0.1:8091/status > "$WORK/audit.json" &&
    python3 -I "$RELEASE_DIR/cloud/vm/maintenance_match.py" "$PREVIOUS" "$RELEASE_DIR" "$WORK"; then
   echo "[deploy] Both services already match the verified runtime. Applying backup maintenance without restarting."
   install -D -m 0755 "$RELEASE_DIR/cloud/vm/backup_state.py" /usr/local/libexec/sbb-backup-next.py

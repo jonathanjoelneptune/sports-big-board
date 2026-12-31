@@ -21,7 +21,12 @@ done
 [[ -b "$cache" ]]
 (( $(blockdev --getsize64 "$data") >= 50*1024**3 && $(blockdev --getsize64 "$parent") >= 30*1024**3 ))
 if (( $(blockdev --getsize64 "$parent") - $(blockdev --getsize64 "$root") > 1024**3 )); then
-    growpart "$parent" 1
+    # Ubuntu also reserves space for EFI and boot partitions. On a replay
+    # growpart reports NOCHANGE with exit code 1 even after a successful grow.
+    if ! growth="$(growpart "$parent" 1 2>&1)"; then
+        [[ "$growth" == NOCHANGE:* ]] || { echo "Root partition growth failed"; exit 1; }
+    fi
+    (( $(blockdev --getsize64 "$root") >= 28*1024**3 ))
 fi
 resize2fs "$root"
 resize2fs "$data"
