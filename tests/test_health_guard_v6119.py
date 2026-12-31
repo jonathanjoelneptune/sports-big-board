@@ -124,6 +124,14 @@ class GuardTest(unittest.TestCase):
         self.tick(4)
         self.assertFalse(self.calls)
 
+    def test_cold_start_does_not_trigger_recovery(self):
+        self.services["main"].update(ok=False, starting=True)
+        self.tick(7)
+        self.assertFalse(self.calls)
+        self.services["main"]["starting"] = False
+        self.tick(3)
+        self.assertEqual(self.calls, [("--no-block", "try-restart", guard.UNITS["main"])])
+
     def test_command_failure_and_unpersisted_budget(self):
         self.services["main"].update(ok=False, activeState="failed")
         with patch.object(guard, "systemctl", return_value=None):
@@ -220,7 +228,7 @@ class LocalProbeTest(unittest.TestCase):
             response.read.return_value = b'{"ok":true,"browserError":"private","token":"sensitive"}'
             status = guard.service("audit")
             self.assertTrue(status["ok"] and status["browserError"])
-            conn.assert_called_with("127.0.0.1", 8091, timeout=3)
+            conn.assert_called_with("127.0.0.1", 8091, timeout=11)
             self.assertNotIn("private", json.dumps(status))
             self.assertNotIn("sensitive", json.dumps(status))
             response.status = 503

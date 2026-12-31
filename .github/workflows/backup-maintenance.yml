@@ -1,0 +1,40 @@
+name: Sports Big Board backup maintenance
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/backup-maintenance.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: sports-big-board-production
+  cancel-in-progress: false
+jobs:
+  backup:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.head_commit.message == '6.1.19 maintenance window for private backups')
+    runs-on: ubuntu-latest
+    timeout-minutes: 125
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify maintenance guards
+        run: |
+          bash -n cloud/gcp/ACTIVATE-BACKUP.sh
+          python3 tests/test_backup_scope_v6119.py
+          python3 tests/test_health_guard_v6119.py
+          python3 tests/test_enable_private_backup_v6119.py
+          python3 tests/test_backup_v6119.py
+      - uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v3
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+      - name: Confirm snapshots, reserved address and current scope
+        run: python3 cloud/gcp/backup_scope.py
+      - name: Activate write scope and verify both services
+        run: bash cloud/gcp/ACTIVATE-BACKUP.sh --apply

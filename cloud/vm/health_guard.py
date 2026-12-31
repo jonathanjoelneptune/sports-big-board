@@ -181,7 +181,7 @@ def systemctl(*args):
 
 
 def service(name):
-    fields = "ActiveState,MainPID,NRestarts,UnitFileState"
+    fields = "ActiveState,MainPID,NRestarts,UnitFileState,ExecMainStartTimestampMonotonic"
     raw = systemctl("show", "--property=" + fields, UNITS[name]) or ""
     meta = dict(line.split("=", 1) for line in raw.splitlines() if "=" in line)
     state = meta.get("ActiveState")
@@ -191,9 +191,14 @@ def service(name):
               "running": meta.get("MainPID", "0").isdigit() and int(meta.get("MainPID", "0")) > 0,
               "restarts": int(meta["NRestarts"]) if meta.get("NRestarts", "").isdigit() else None,
               "latencyMs": None}
+    # The production catalog can take three minutes before binding port 8080.
+    # Do not spend recovery attempts on a new process during its startup audit.
+    started = meta.get("ExecMainStartTimestampMonotonic", "")
+    if result["running"] and state == "active" and started.isdigit() and int(started):
+        result["starting"] = 0 <= time.monotonic() - int(started) / 1_000_000 < 480
     port, path = (8080, "/api/status") if name == "main" else (8091, "/status")
     start = time.monotonic()
-    conn = HTTPConnection("127.0.0.1", port, timeout=3)
+    conn = HTTPConnection("127.0.0.1", port, timeout=6 if name == "main" else 11)
     try:
         conn.request("GET", path)
         response = conn.getresponse()
@@ -221,7 +226,7 @@ def plan(now, prev, services, pressure, overloaded=False):
     history = {"checkedAt": now, "pausedAudit": prev.get("pausedAudit", False),
                "pressure": streak("pressure", pressure), "clear": streak("clear", not busy)}
     for name, s in services.items():
-        history[name] = streak(name, not s["ok"] and not busy and s["activeState"] in ("active", "failed"))
+        history[name] = streak(name, not s["ok"] and not s.get("starting") and not busy and s["activeState"] in ("active", "failed"))
     for key in ("mainTries", "auditTries", "stopTries"):
         history[key] = [t for t in prev.get(key, []) if now - t < 3600]
 
