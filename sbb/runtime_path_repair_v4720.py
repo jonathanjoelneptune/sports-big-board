@@ -263,14 +263,15 @@ def _recovery_batches(repo, columns, source, batch_size=32):
     queries and local repairs should exclude other repository writers. Eligibility
     is rechecked because source metadata can change during candidate selection.
     """
-    with closing(repo._read_connect()) as reader:
-        keys = [row[0] for row in reader.execute("SELECT DISTINCT s.asset_key " + source)]
-    for offset in range(0, len(keys), batch_size):
-        batch = keys[offset:offset + batch_size]
-        marks = ','.join('?' for _ in batch)
-        sql = f"SELECT {columns} {source} AND s.asset_key IN ({marks})"
-        with repo._lock, closing(repo._connect()) as conn:
-            yield conn, conn.execute(sql, batch).fetchall()
+    from .database_authority import _source_windows
+    for page in _source_windows(repo, "SELECT DISTINCT s.asset_key " + source):
+        keys = [row[0] for row in page]
+        for offset in range(0, len(keys), batch_size):
+            batch = keys[offset:offset + batch_size]
+            marks = ','.join('?' for _ in batch)
+            sql = f"SELECT {columns} {source} AND s.asset_key IN ({marks})"
+            with repo._lock, closing(repo._connect()) as conn:
+                yield conn, conn.execute(sql, batch).fetchall()
 
 
 def restore_special_event_links(repo):

@@ -21,8 +21,8 @@ def _startup_without_cfb(runtime):
         fn=getattr(runtime,name,None)
         if callable(fn):
             try:
-                with repo.background_scan:
-                    fn(repo)
+                # Legacy proof queries coordinate each read page separately.
+                fn(repo)
             except Exception as exc:
                 print(f"[SBB] Deferred {name}: {type(exc).__name__}", flush=True)
 

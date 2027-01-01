@@ -20,6 +20,8 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
+import time
 import sqlite3
 from contextlib import closing
 import sys
@@ -83,7 +85,7 @@ def _meta_value(conn, key, default=""):
         return default
 
 
-def inspect_catalog(path: Path):
+def inspect_catalog(path: Path, *, online=False):
     """Read-only structural inspection; never import/initialize HistoryRepository.
 
     Relationship quality is deliberately *not* a rebuild criterion. A normalized
@@ -97,7 +99,25 @@ def inspect_catalog(path: Path):
             "needsRebuild":False,"reason":"NEW_CATALOG","structuralOk":True,
         }
     try:
-        with closing(sqlite3.connect(path)) as conn:
+        with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=10)) as conn:
+            conn.execute("PRAGMA query_only=ON")
+            if online:
+                if conn.execute("PRAGMA journal_mode").fetchone()[0].lower() != "wal":
+                    raise RuntimeError("Online checks require an existing WAL catalog")
+                # Pin one consistent snapshot while allowing ordinary writes.
+                started = last_check = time.monotonic()
+                free_floor = max(1024**3, shutil.disk_usage(path.parent).total // 5)
+                wal = Path(str(path) + "-wal")
+                def abort_if_unsafe():
+                    nonlocal last_check
+                    now = time.monotonic()
+                    if now - last_check < 2:
+                        return False
+                    last_check = now
+                    return (now - started > 2700 or shutil.disk_usage(path.parent).free < free_floor
+                            or (wal.exists() and wal.stat().st_size > 2 * 1024**3))
+                conn.set_progress_handler(abort_if_unsafe, 10000)
+                conn.execute("BEGIN")
             version=0
             if _table_exists(conn,"history_catalog_meta"):
                 for meta_key in ("catalog_schema_version","catalogSchemaVersion","schemaVersion"):
@@ -282,11 +302,22 @@ def main():
     p.add_argument("--database",help="Override history.sqlite3 path")
     p.add_argument("--backup-dir",help="Directory for immutable backups and reconciliation reports")
     p.add_argument("--check-only",action="store_true",help="Inspect only; never rebuild/install or create a repair rollback snapshot")
+    p.add_argument("--online",action="store_true",help="Read one WAL snapshot without creating tables or invoking repairs")
     args=p.parse_args()
+    if args.online and not args.check_only:
+        p.error("--online requires --check-only")
 
     state=Path(args.state_dir).expanduser().resolve()
     db=Path(args.database).expanduser().resolve() if args.database else state/"cache"/"history.sqlite3"
     backup_dir=Path(args.backup_dir).expanduser().resolve() if args.backup_dir else state/"backups"
+    if args.online:
+        # Production owns schema creation separately. Check-only must never
+        # instantiate a repository, replay migrations, or create missing state.
+        before = inspect_catalog(db, online=True)
+        ok = (bool(before.get('exists')) and _structural_integrity_ok(before)
+              and before.get('sqliteOk') is True and before.get('foreignKeyViolations') == 0)
+        print(json.dumps(dict(ok=ok, before=before, structuralOk=ok, action='ONLINE_READ_ONLY')))
+        return 0 if ok else 2
     state.mkdir(parents=True,exist_ok=True)
     db.parent.mkdir(parents=True,exist_ok=True)
     backup_dir.mkdir(parents=True,exist_ok=True)

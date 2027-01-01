@@ -67,7 +67,7 @@ assert 'SBB_MEDIA_AUDIT_TIMEZONE' in service
 
 for token in ['google-chrome-stable','selenium==4.27.1','sports-big-board-media-audit.service','127.0.0.1:8091','handle_path /api/media-audit/*','media_audit_service.py','Canonical audit service is healthy']:
     assert token.lower() in installer.lower(),token
-for token in ['INSTALL-MEDIA-AUDIT.sh','sports-big-board-media-audit','/api/media-audit/status','canonical Media Audit API is public and server-owned']:
+for token in ['import selenium','google-chrome-stable','sports-big-board-media-audit','/api/media-audit/status','canonical Media Audit API is public and server-owned']:
     assert token in deploy,token
 
 # GitHub Pages publishes the operator console and the exact-origin probe page.
@@ -279,15 +279,16 @@ for token in ['preservedRecentPlayable','removedFalsePackages','RECOVERED_NONHAR
 assert "q.health='INCONCLUSIVE' OR q.state='DEFERRED'" in service
 
 
-# R11 deployment quiescence/readiness contract: the canonical audit service shares
-# SQLite with the main backend and must not remain active through catalog preflight.
-deploy=(root/'cloud/gcp/DEPLOY-FROM-GITHUB.sh').read_text()
-stop_audit='systemctl stop sports-big-board-media-audit >/dev/null 2>&1 || true'
-stop_backend='systemctl stop sports-big-board >/dev/null 2>&1 || true'
-assert stop_audit in deploy, 'deployment must stop canonical audit before backend/catalog restart'
-assert deploy.index(stop_audit) < deploy.index(stop_backend, deploy.index(stop_audit)), 'audit service must stop before main backend'
-assert 'LOCAL_HEALTH_ATTEMPTS="${SBB_LOCAL_HEALTH_ATTEMPTS:-180}"' in deploy, 'cold-start health window must be bounded and configurable at 180 attempts'
-assert deploy.index('systemctl restart sports-big-board') < deploy.index('Installing canonical Media Health Audit service'), 'main backend must be healthy before audit service restart'
+# Online deployments require a read-only WAL inspection before switching.
+# Keep audit serving until the healthy new main process has taken over.
+rollout = deploy.split('# Check an existing WAL snapshot',1)[1]
+assert 'systemctl stop sports-big-board' not in rollout.replace('systemctl stop sports-big-board-backup.timer', '')
+assert 'systemctl restart caddy' not in deploy
+assert rollout.index('--check-only --online') < rollout.index('systemctl restart sports-big-board\n')
+assert rollout.index('if [[ "$LOCAL_VERSION" != "$VERSION" ]]') < rollout.index('systemctl restart sports-big-board-media-audit')
+assert 'LOCAL_HEALTH_ATTEMPTS="${SBB_LOCAL_HEALTH_ATTEMPTS:-180}"' in rollout
+assert 'FileDescriptorStoreMax=1' in rollout
+assert 'PRAGMA query_only=ON' in (root/'tools/ensure_history_v4.py').read_text()
 
 
 # R20 playback-evidence corroboration: retain R18 transport hardening while recertifying viable known media before discovery.

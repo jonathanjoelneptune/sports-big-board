@@ -4120,7 +4120,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    server = ThreadingHTTPServer((HOST, PORT), Handler)
+    from sbb_http_handoff import listener
+    server = listener(ThreadingHTTPServer, (HOST, PORT), Handler)
     print(f"Sports Big Board canonical Media Audit {AUDIT_GENERATION} listening on http://{HOST}:{PORT}", flush=True)
     print(f"Probe origin: {PROBE_URL}", flush=True)
     stop = threading.Event()

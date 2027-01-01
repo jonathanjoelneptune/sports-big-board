@@ -900,6 +900,37 @@ def _history_worker_health_status(name, st, now=None, startup_grace=75):
         threshold=max(240.0,float(HISTORY_SCHEDULE_SYNC_INTERVAL)+90.0)
     return age<threshold
 
+# Publish a complete replacement. Health checks must never wait for a provider
+# lock, a filesystem read or a shared YouTube quota database transaction.
+_API_STATUS_TELEMETRY={'providerStatusAt':0,'youtubeSearchBudget':{'pending':True},
+                       'youtubeGateway':{},'youtubeCooldownSeconds':0,
+                       'highlightlyConfigured':False,'youtubeConfigured':False,'openaiConfigured':False}
+
+
+def _refresh_api_status():
+    global _API_STATUS_TELEMETRY
+    gateway=YOUTUBE_GATEWAY.status()
+    _API_STATUS_TELEMETRY={
+        'highlightlyConfigured':bool(read_key()),
+        'youtubeConfigured':bool(read_youtube_key()),
+        'openaiConfigured':bool(read_openai_key()),
+        'youtubeGateway':gateway,
+        'youtubeCooldownSeconds':max((x.get('cooldownSeconds',0) for x in gateway.values()), default=0),
+        'youtubeSearchBudget':YOUTUBE_GATEWAY.budget_status(),
+        'providerStatusAt':time.time(),
+    }
+
+
+def _api_status_worker():
+    while True:
+        try:
+            _refresh_api_status()
+        except Exception as exc:
+            # Keep the last timestamp visible so a failed sample cannot look fresh.
+            print(f"[SBB] Provider status unavailable: {type(exc).__name__}",flush=True)
+        time.sleep(15)
+
+
 def _history_threads_status():
     names={t.name:bool(t.is_alive()) for t in threading.enumerate()}
     expected=["sbb-history-backfill","sbb-history-rule-collections","sbb-history-database-audit","sbb-history-schedule-sync","sbb-media-playlist-crawler",*[f"sbb-history-green-gap-{i}" for i in range(1,HISTORY_GREEN_WORKERS+1)]]
@@ -2867,6 +2898,18 @@ def _espn_generic_soccer_event_matches(ev,league_key):
     return False
 
 
+def _scoreboard_freshness_rank(event):
+    status=event.get('status') or {}
+    if not isinstance(status,dict):
+        status={}
+    stage=status.get('type') or {}
+    if not isinstance(stage,dict):
+        stage={}
+    phase=str(stage.get('state') or status.get('state') or '').lower()
+    rank=2 if stage.get('completed') is True or phase=='post' else int(phase=='in')
+    return rank, len(json.dumps(event,default=str))
+
+
 def _espn_scoreboard(league,date,tz_value="",utc_offset_minutes=None):
     """Return one viewer-calendar day from a redundant ESPN transport set.
 
@@ -2904,7 +2947,11 @@ def _espn_scoreboard(league,date,tz_value="",utc_offset_minutes=None):
     # re-hit every time the browser refreshes the same ribbon face.
     cached,cache_age=_read_scoreboard_cache(league_key,date)
     viewer_today=datetime.now(_client_zoneinfo(tz_value,utc_offset_minutes)).date()
-    fresh_for=45 if target>=viewer_today else 12*3600
+    # A late game can still be live on yesterday's board after midnight.
+    from sbb.day_state import _event_status
+    yesterday_live = target == viewer_today - timedelta(days=1) and any(
+        _event_status(row) in ('LIVE', 'SCHEDULED') for row in (cached or []))
+    fresh_for=45 if target>=viewer_today or yesterday_live else 12*3600
     if cached and cache_age is not None and cache_age<fresh_for:
         return cached
     if sport=='soccer' or league_key=='NFL':
@@ -2970,9 +3017,10 @@ def _espn_scoreboard(league,date,tz_value="",utc_offset_minutes=None):
                     eid=str(ev.get('id') or '')
                     if not eid:
                         eid=hashlib.sha1(json.dumps({'d':ev.get('date'),'n':ev.get('name'),'s':ev.get('shortName')},sort_keys=True).encode()).hexdigest()[:18]
-                    # Prefer the richer envelope if two transports return the same id.
+                    # A verbose mid-game feed must not beat a confirmed final.
+                    # Keep the larger envelope only as a tie-break on phase.
                     prev=merged.get(eid)
-                    if prev is None or len(json.dumps(ev,default=str))>len(json.dumps(prev,default=str)):
+                    if prev is None or _scoreboard_freshness_rank(ev)>_scoreboard_freshness_rank(prev):
                         merged[eid]=ev
             except Exception as exc:
                 errors.append(f'{type(exc).__name__}: {exc}')
@@ -5241,7 +5289,19 @@ def _history_schedule_sync_today():
     except Exception: return _client_date_iso(0)
 
 
+_SCHEDULE_REFRESH_LOCK=threading.Lock()
+
+
 def _history_schedule_sync_once(full=False, *, startup_fast=False, worker='schedule-sync'):
+    if not _SCHEDULE_REFRESH_LOCK.acquire(blocking=False):
+        return dict(HISTORY_SCHEDULE_SYNC_STATE, coalesced=True)
+    try:
+        return _history_schedule_sync_run(full, startup_fast=startup_fast, worker=worker)
+    finally:
+        _SCHEDULE_REFRESH_LOCK.release()
+
+
+def _history_schedule_sync_run(full=False, *, startup_fast=False, worker='schedule-sync'):
     """Refresh persisted score schedules with heartbeat-visible progress.
 
     v4.2.2 intentionally does a small startup pass (yesterday through +2 days)
@@ -5254,7 +5314,7 @@ def _history_schedule_sync_once(full=False, *, startup_fast=False, worker='sched
     else:
         horizon=HISTORY_SCHEDULE_SYNC_FUTURE_DAYS if (full or now-last_full>=HISTORY_SCHEDULE_SYNC_FULL_INTERVAL) else 2
     dates=[]; base=datetime.strptime(today,'%Y-%m-%d').date()
-    for delta in range(-1,horizon+1): dates.append((base+timedelta(days=delta)).isoformat())
+    for delta in (0,-1,*range(1,horizon+1)): dates.append((base+timedelta(days=delta)).isoformat())
     events=0; errors=[]; tz=str(os.environ.get('SBB_SCHEDULE_TIMEZONE') or MEDIA_PREWARM_STATE.get('timezone') or 'America/Los_Angeles'); offset=MEDIA_PREWARM_STATE.get('utcOffsetMinutes')
     total_steps=len(dates)*len(HISTORY_LEAGUES); completed_steps=0
     HISTORY_SCHEDULE_SYNC_STATE.update(running=True,today=today,futureDays=HISTORY_SCHEDULE_SYNC_FUTURE_DAYS,current='',completedSteps=0,totalSteps=total_steps,startupFast=bool(startup_fast),lastError='')
@@ -5265,7 +5325,7 @@ def _history_schedule_sync_once(full=False, *, startup_fast=False, worker='sched
             _history_worker_beat(worker,phase='syncing',current=current,progress=True)
             try:
                 rows,source,cached,error=_history_get_league_scores(date,league,tz,offset,force=True); events+=len(rows or [])
-                if error and source=='UNAVAILABLE': errors.append(f'{league} {date}: {error}')
+                if error: errors.append(f'{league} {date}: {error}')
             except Exception as exc:
                 errors.append(f'{league} {date}: {type(exc).__name__}: {exc}')
             finally:
@@ -5275,6 +5335,46 @@ def _history_schedule_sync_once(full=False, *, startup_fast=False, worker='sched
     completed=time.time()
     HISTORY_SCHEDULE_SYNC_STATE.update(running=False,lastRun=completed,lastFullRun=(completed if horizon==HISTORY_SCHEDULE_SYNC_FUTURE_DAYS and not startup_fast else last_full),dates=len(dates),events=events,current='',completedSteps=completed_steps,totalSteps=total_steps,startupFast=False,errors=errors[-20:],lastError=(errors[-1] if errors else ''))
     return dict(HISTORY_SCHEDULE_SYNC_STATE)
+
+
+def _score_still_changing(row, now):
+    from sbb.day_state import _event_status
+    phase=_event_status(row)
+    if phase=='LIVE':
+        return True
+    if phase!='SCHEDULED':
+        return False
+    try:
+        start=datetime.fromisoformat(str(row.get('date') or '').replace('Z','+00:00'))
+        if not start.tzinfo:
+            return False
+        return -120 <= now-start.timestamp() <= 8*3600
+    except (ValueError,TypeError,OverflowError):
+        return False
+
+
+def _refresh_active_scores():
+    """Only check competitions near kickoff or in progress between schedule sweeps."""
+    if not _SCHEDULE_REFRESH_LOCK.acquire(blocking=False):
+        return
+    try:
+        now=time.time()
+        today=_history_schedule_sync_today()
+        tz=str(os.environ.get('SBB_SCHEDULE_TIMEZONE') or MEDIA_PREWARM_STATE.get('timezone') or 'America/Los_Angeles')
+        errors=[]
+        for day in fresh_discovery.recent_days(today):
+            for lg,state in HISTORY_REPOSITORY.scoreboards(day).items():
+                if lg not in HISTORY_LEAGUES or not any(_score_still_changing(e,now) for e in state['scores']):
+                    continue
+                _history_worker_beat('schedule-sync',phase='active-games',current=f'{lg} {day}')
+                try:
+                    _,_,_,error=_history_get_league_scores(day,lg,tz,MEDIA_PREWARM_STATE.get('utcOffsetMinutes'),force=True)
+                    if error: errors.append(f'{lg} {day}: {error}')
+                except Exception as exc:
+                    errors.append(f'{lg} {day}: {type(exc).__name__}')
+        HISTORY_SCHEDULE_SYNC_STATE.update(lastActiveRun=time.time(),activeErrors=errors[-12:])
+    finally:
+        _SCHEDULE_REFRESH_LOCK.release()
 
 
 def history_schedule_sync_worker():
@@ -5291,10 +5391,17 @@ def history_schedule_sync_worker():
             _history_worker_beat('schedule-sync',phase='error',current='',blocked=True)
         # Keep heartbeat truth fresh during the intentional long sleep. This does
         # not count as progress; it only proves the worker thread is alive.
-        wake=time.time()+HISTORY_SCHEDULE_SYNC_INTERVAL
-        while time.time()<wake:
+        wake=time.monotonic()+HISTORY_SCHEDULE_SYNC_INTERVAL
+        active_due=time.monotonic()+60
+        while time.monotonic()<wake:
+            if time.monotonic()>=active_due:
+                try:
+                    _refresh_active_scores()
+                except Exception as exc:
+                    HISTORY_SCHEDULE_SYNC_STATE['activeErrors']=[type(exc).__name__]
+                active_due=time.monotonic()+60
             _history_worker_beat('schedule-sync',phase='sleeping',current=HISTORY_SCHEDULE_SYNC_STATE.get('today') or '',progress=False)
-            time.sleep(min(30,max(1,wake-time.time())))
+            time.sleep(min(30,max(1,min(wake,active_due)-time.monotonic())))
 
 def _game_media_source_registry():
     """Operator-facing inventory of active GAME media sources and pinned playlists."""
@@ -8621,7 +8728,10 @@ def _game_center_prepare_job(competition,event_id,hints=None):
         competition,resolved_id=_game_center_validate_id(competition,resolved_id)
         # Persist the merged result under the id the browser will follow. Also keep
         # the official record warm separately when we used a cross-provider merge.
-        _game_center_store(competition,resolved_id,data)
+        # Official refresh already persisted its payload. Re-saving cache hits
+        # here used to extend their expiry indefinitely without any fetch.
+        if resolved_id!=official_id or competition not in HISTORY_LEAGUES:
+            _game_center_store(competition,resolved_id,data)
         if requested_id and requested_id!=resolved_id:
             GAME_CENTER_REPOSITORY.put_alias(competition,requested_id,resolved_id,hints.get("date") or "",hints.get("away") or "",hints.get("home") or "")
         state={"lastOk":time.time(),"lastError":"","retryAt":0.0,"resolvedEventId":resolved_id,"quality":_game_center_quality(data,competition)}
@@ -8632,8 +8742,11 @@ def _game_center_prepare_job(competition,event_id,hints=None):
         return "WARMED"
     except Exception as exc:
         provider_retry=_game_center_provider_note_failure(competition,exc,hints)
-        state={"lastOk":0.0,"lastError":f"{type(exc).__name__}: {exc}","retryAt":max(time.time()+5.0,provider_retry),"resolvedEventId":""}
         with GAME_CENTER_JOB_STATE_LOCK:
+            failures=int((GAME_CENTER_JOB_STATE.get(request_key) or {}).get("failures") or 0)+1
+            delay=min(300,5*2**min(failures-1,6))
+            state={"lastOk":0.0,"lastError":f"{type(exc).__name__}: {exc}","failures":failures,
+                   "retryAt":max(time.time()+delay,provider_retry),"resolvedEventId":""}
             GAME_CENTER_JOB_STATE[request_key]=state
             if requested_id: GAME_CENTER_JOB_STATE[f"{competition}:{requested_id}"]=state
         raise
@@ -8659,6 +8772,11 @@ def schedule_game_center_prepare(competition,event_id,priority,hints=None):
     cooldown,_=_game_center_background_cooldown(competition)
     if cooldown>0 and priority<=MEDIA_PRIORITY["NEARBY_SCORE"]: return None
     key=_game_center_request_key(competition,event_id,hints)
+    if priority<MEDIA_PRIORITY["TOUCH_INTENT"]:
+        with GAME_CENTER_JOB_STATE_LOCK:
+            failure=GAME_CENTER_JOB_STATE.get(key) or GAME_CENTER_JOB_STATE.get(f"{competition}:{event_id}") or {}
+            if float(failure.get('retryAt') or 0)>time.time():
+                return None
     return GAME_CENTER_WORK_SCHEDULER.submit(f"game-center:{key}",priority,_game_center_prepare_job,competition,event_id,hints)
 
 
@@ -8742,7 +8860,7 @@ def _game_center_open(competition,event_id,force=False,hints=None):
     if cached:
         fresh=now<float(cached.get("expiresAt") or 0)
         partial=_game_center_needs_enrichment(cached.get("data"),competition)
-        if force or not fresh or partial:
+        if force or ((not fresh or partial) and now>=float(job_state.get("retryAt") or 0)):
             schedule_game_center_prepare(competition,resolved_id,MEDIA_PRIORITY["TOUCH_INTENT"] if (force or partial) else MEDIA_PRIORITY["VISIBLE_SCORE"],hints=hints)
         state="PARTIAL" if partial else ("REPO-HIT" if fresh and not force else "STALE")
         return cached["data"],state,False,resolved_id
@@ -8980,7 +9098,7 @@ def _history_validate_existing_candidates(date,league,row,candidates):
         validated.append(item)
     decorated=_history_decorate_event_media(league,date,row,validated)
     if decorated:
-        event_id=_history_row_event_id(row); HISTORY_REPOSITORY.put_media(date,league,decorated,merge=True); HISTORY_REPOSITORY.put_event_media(date,league,event_id,decorated)
+        event_id=_history_row_event_id(row); HISTORY_REPOSITORY.put_media(date,league,decorated,merge=True,event_id=event_id)
     return [x for x in decorated if x.get('verifiedPlayable')]
 
 
@@ -9178,14 +9296,14 @@ def _history_get_league_scores(date,league,tz_value="",utc_offset_minutes=None,f
     if league not in HISTORY_LEAGUES: return [],'UNSUPPORTED',False,'unsupported league'
     lock=_history_score_lock(date,league)
     with lock:
-        state=HISTORY_REPOSITORY.get_league(date,league)
+        state=HISTORY_REPOSITORY.scoreboards(date,league).get(league,{})
         cached=list(state.get('scores') or [])
         if state.get('scoresSavedAt') and not force:
             return cached,'HISTORY_DB',True,''
         errors=[]
         try:
             data=_espn_scoreboard(league,date,tz_value,utc_offset_minutes)
-            HISTORY_REPOSITORY.put_scores(date,league,data)
+            if data!=cached or not state.get('scoresSavedAt'): HISTORY_REPOSITORY.put_scores(date,league,data)
             return data,'ESPN',False,''
         except Exception as exc:
             errors.append(f'ESPN {type(exc).__name__}: {exc}')
@@ -9194,7 +9312,7 @@ def _history_get_league_scores(date,league,tz_value="",utc_offset_minutes=None,f
         if league=='MLB':
             try:
                 data=normalized_stats_matches(date)
-                HISTORY_REPOSITORY.put_scores(date,league,data)
+                if data!=cached or not state.get('scoresSavedAt'): HISTORY_REPOSITORY.put_scores(date,league,data)
                 return data,'MLB Stats API',False,''
             except Exception as exc:
                 errors.append(f'MLB Stats {type(exc).__name__}: {exc}')
@@ -9254,10 +9372,11 @@ def _history_day_score_rows(date):
     """
     target=str(date or '')[:10]
     out={lg:[] for lg in HISTORY_LEAGUES}; seen={lg:set() for lg in HISTORY_LEAGUES}
+    scores=HISTORY_REPOSITORY.scoreboards(target)
     for lg in HISTORY_LEAGUES:
         # v4.2.2 score inventory must not hydrate catalog media.  The compact
         # endpoint bulk-loads exact media separately after the score slate is known.
-        state=HISTORY_REPOSITORY.get_league(target,lg,prefer_catalog=False)
+        state=scores.get(lg,{})
         for raw in state.get('scores') or []:
             if not isinstance(raw,dict): continue
             row=dict(raw); event_id=_history_row_event_id(row)
@@ -9410,7 +9529,7 @@ def _history_official_source_catchup_event(date,league,row,pending_sources):
             rows,waited=_history_provider_call(provider,lambda:_history_official_catchup_source_call(key,date,away,home)); rows=rows or []
             decorated=_history_decorate_event_media(league,date,row,rows)
             if decorated:
-                HISTORY_REPOSITORY.put_media(date,league,decorated,merge=True); HISTORY_REPOSITORY.put_event_media(date,league,event_id,decorated)
+                HISTORY_REPOSITORY.put_media(date,league,decorated,merge=True,event_id=event_id)
             persisted=HISTORY_REPOSITORY.event_media(date,league,event_id,include_failed=True)
             persisted_keys={str(x.get('assetKey') or '') for x in persisted if isinstance(x,dict)}
             normalized_verified=[x for x in decorated if x.get('verifiedPlayable') and (x.get('youtubeId') or x.get('mediaUrl'))]
@@ -9600,8 +9719,7 @@ def _history_discover_event(date,league,row,force=False,allow_search_rescue=True
         if fresh:
             rows=_history_decorate_event_media(league,date,row,fresh)
             if rows:
-                HISTORY_REPOSITORY.put_media(date,league,rows,merge=True)
-                HISTORY_REPOSITORY.put_event_media(date,league,event_id,rows)
+                HISTORY_REPOSITORY.put_media(date,league,rows,merge=True,event_id=event_id)
                 primary_decorated.extend(rows)
         _r,_m,pitems,_c=_history_event_catalog_state(date,league,row)
         primary_best=_history_best_tier([annotate_media_tier(x) for x in pitems])
@@ -9692,8 +9810,7 @@ def _history_discover_event(date,league,row,force=False,allow_search_rescue=True
             if fresh:
                 rows=_history_decorate_event_media(league,date,row,fresh)
                 if rows:
-                    HISTORY_REPOSITORY.put_media(date,league,rows,merge=True)
-                    HISTORY_REPOSITORY.put_event_media(date,league,event_id,rows)
+                    HISTORY_REPOSITORY.put_media(date,league,rows,merge=True,event_id=event_id)
                     decorated.extend(rows)
             _r,_m,pitems,_c=_history_event_catalog_state(date,league,row)
             fallback_best=_history_best_tier([annotate_media_tier(x) for x in pitems])
@@ -10423,12 +10540,12 @@ def history_operator_snapshot_worker():
     # deliberately staggered so they never all compete for SQLite/CPU at once.
     components=[
         ('eventClaims',5,lambda now:HISTORY_REPOSITORY.active_event_claims(now=now,limit=32)),
-        ('dbSummary',15,lambda now:HISTORY_REPOSITORY.summary(include_integrity=False)),
+        ('dbSummary',120,lambda now:HISTORY_REPOSITORY.summary(include_integrity=False)),
         ('associations',45,lambda now:HISTORY_REPOSITORY.association_integrity_summary()),
         ('silver',45,lambda now:HISTORY_REPOSITORY.silver_summary()),
-        ('greenGapQueue',60,lambda now:HISTORY_REPOSITORY.green_gap_summary(current_discovery_version=HISTORY_DISCOVERY_VERSION,now=now,recent_cutoff=_history_recent_cutoff())),
-        ('officialCatchup',60,lambda now:_history_official_catchup_snapshot(now)),
-        ('mediaObjectives',120,lambda now:HISTORY_REPOSITORY.media_objective_summary()),
+        ('greenGapQueue',180,lambda now:HISTORY_REPOSITORY.green_gap_summary(current_discovery_version=HISTORY_DISCOVERY_VERSION,now=now,recent_cutoff=_history_recent_cutoff())),
+        ('officialCatchup',240,lambda now:_history_official_catchup_snapshot(now)),
+        ('mediaObjectives',300,lambda now:HISTORY_REPOSITORY.media_objective_summary()),
         ('silverIdentity',120,lambda now:HISTORY_REPOSITORY.silver_identity_audit(league='EPL')),
         ('catalogIntegrity',120,lambda now:HISTORY_REPOSITORY.catalog_integrity()),
     ]
@@ -10609,10 +10726,16 @@ def game_center_refresh_worker():
     time.sleep(3)
     while True:
         try:
-            for row in GAME_CENTER_REPOSITORY.due(limit=24):
+            # Inspect extra headers, not payloads. Retry-delayed games at
+            # the front must not consume all 24 available work slots.
+            submitted=0
+            for row in GAME_CENTER_REPOSITORY.due(limit=96):
                 comp=str(row.get("competition") or ""); event=str(row.get("event_id") or "")
                 priority=MEDIA_PRIORITY["VISIBLE_SCORE"] if row.get("live") else MEDIA_PRIORITY["BACKGROUND_DISCOVERY"]
-                schedule_game_center_prepare(comp,event,priority)
+                future=schedule_game_center_prepare(comp,event,priority)
+                if future is not None and not future.cancelled():
+                    submitted+=1
+                    if submitted>=24: break
         except Exception as exc:
             print(f"[SBB game-center] refresh worker warning: {type(exc).__name__}: {exc}",flush=True)
             MILESTONE_CONSOLE.record('game-center-worker','WARN','game center refresh worker warning',{'error':f'{type(exc).__name__}: {exc}'})
@@ -11363,7 +11486,6 @@ class Handler(SimpleHTTPRequestHandler):
             return send_json(self, *readiness(STATE_DIR))
 
         if parsed.path == "/api/status":
-            key = read_key()
             return send_json(self, {
                 "ok": True,
                 "version": APP_VERSION,
@@ -11377,14 +11499,9 @@ class Handler(SimpleHTTPRequestHandler):
                 "rateLimit": {"remaining": RATE_LIMIT_STATE.get("remaining", ""), "limit": RATE_LIMIT_STATE.get("limit", ""), "limited": bool(HIGHLIGHTLY_GATE.seconds())},
                 "highlightlyRateLimited": bool(HIGHLIGHTLY_GATE.seconds()),
                 "highlightlyCooldownSeconds": HIGHLIGHTLY_GATE.seconds(),
-                "youtubeSearchBudget": YOUTUBE_GATEWAY.budget_status(),
+                **_API_STATUS_TELEMETRY,
                 "phase": f"V{APP_VERSION} MILESTONE 1 PLAYBACK + PLATFORM RELIABILITY",
                 "workMode":dict(HISTORY_WORK_MODE_STATE),
-                "highlightlyConfigured": bool(key),
-                "youtubeCooldownSeconds":max((row.get("cooldownSeconds",0) for row in YOUTUBE_GATEWAY.status().values()), default=0),
-                "youtubeGateway":YOUTUBE_GATEWAY.status(),
-                "youtubeConfigured": bool(read_youtube_key()),
-                "openaiConfigured": bool(read_openai_key()),
                 "domainModel": "SPORT>COMPETITION>EVENT>MEDIA_PACKAGE>MEDIA_ASSET>MOMENT",
                 "architecture": {"selectedEvent":True,"mediaManifest":True,"mediaResolver":True,"playbackTransports":True,"providerHealth":True,"gameCenterContract":"1.0","gameCenterBelowVideo":True,"gameCenterRepository":"sqlite","gameCenterServerPrewarm":True,"gameCenterAdapters":["MLB","NFL","NBA","NHL","MLS","EPL"],"stickyVideoPreference":True,"machineSecrets":True,"mediaWorkScheduler":True,"leagueEditorial":True,"historyCatalog":True,"historyBackfill":True},
                 "provider": "Competition registry + ESPN/official-league/club/Highlightly/YouTube media adapters + OpenAI Editorial",
@@ -11880,7 +11997,8 @@ def _bind_history_http():
     # operator worker publishes catalog integrity and association statistics.
     # Keep mandatory schema checks, not duplicate full scans, on the bind path.
     HISTORY_REPOSITORY.check_startup_schema()
-    return ThreadingHTTPServer((BIND_HOST, PORT), Handler)
+    from sbb_http_handoff import listener
+    return listener(ThreadingHTTPServer, (BIND_HOST, PORT), Handler)
 
 
 if __name__ == "__main__":
@@ -11912,6 +12030,7 @@ if __name__ == "__main__":
     print("Media prewarm: browser decoded-player HOT pool + persistent media/Game Center server caches • all-sports discovery remains active")
     print("Press Ctrl+C to stop.\n")
     listener = _bind_history_http()
+    threading.Thread(target=_api_status_worker, daemon=True, name='sbb-api-status').start()
     _history_console_log('server','INFO',f'backend v{APP_VERSION} started • discovery v{HISTORY_DISCOVERY_VERSION} • {DEPLOYMENT_MODE}')
     source_text=' • '.join(f"{lg}:{','.join(str(x.get('key'))+'@v'+str(x.get('version')) for x in specs)}" for lg,specs in HISTORY_OFFICIAL_CATCHUP_SOURCES.items())
     _history_console_log('server','INFO',f'rule catch-up v{HISTORY_RULE_CATCHUP_VERSION} • floor={HISTORY_OFFICIAL_CATCHUP_FLOOR_DATE} • priority NFL/MLS/EPL + curated NHL/MLB • newest-first • {source_text}')
@@ -11933,4 +12052,5 @@ if __name__ == "__main__":
     print(f"[SBB] HTTP listener ready in {HISTORY_STARTUP_MS} ms", flush=True)
     HISTORY_HTTP_READY.set()
     threading.Thread(target=_history_startup_maintenance, daemon=True, name="sbb-history-startup").start()
-    listener.serve_forever()
+    from sbb_http_handoff import serve
+    serve(listener)

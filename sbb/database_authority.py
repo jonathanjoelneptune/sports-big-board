@@ -7,7 +7,7 @@ provider searches.
 """
 from __future__ import annotations
 
-from contextlib import closing
+from contextlib import closing, nullcontext
 import json
 import re
 import sys
@@ -323,6 +323,30 @@ def recover(repo, *, force=False):
 
 
 
+def _source_windows(repo, query, size=192):
+    """Bound each legacy provenance scan and release the maintenance lane between pages.
+
+    A fixed high-water mark prevents a growing catalog from extending a boot
+    pass indefinitely. No read snapshot or lock spans a yield or a repair.
+    """
+    with closing(repo._read_connect()) as reader:
+        upper = reader.execute("SELECT MAX(rowid) FROM history_source_media").fetchone()[0] or 0
+        cursor = 0
+        while cursor < upper:
+            with getattr(repo, "background_scan", nullcontext()):
+                end = reader.execute("""SELECT MAX(rowid) FROM
+                    (SELECT rowid FROM history_source_media WHERE rowid>? AND rowid<=?
+                     ORDER BY rowid LIMIT ?)""", (cursor, upper, size)).fetchone()[0]
+                if end is None:
+                    return
+                rows = reader.execute(query + " AND s.rowid>? AND s.rowid<=?", (cursor, end)).fetchall()
+            cursor = end
+            if rows:
+                yield rows
+            if cursor < upper:
+                time.sleep(.01)
+
+
 def _llws_source_inventory(repo):
     """Return durable LLWS source media directly from the normalized database.
 
@@ -334,21 +358,23 @@ def _llws_source_inventory(repo):
     """
     items=[];seen=set()
     try:
-        with closing(repo._read_connect()) as conn:
-            rows=conn.execute("""
-                SELECT DISTINCT s.*
-                FROM history_source_media s
-                LEFT JOIN history_event_media em ON em.asset_key=s.asset_key
-                LEFT JOIN history_catalog_event e ON e.canonical_event_key=em.canonical_event_key
-                WHERE UPPER(COALESCE(e.league,''))='LLWS2026'
-                   OR UPPER(COALESCE(json_extract(s.asset_json,'$.competitionId'),''))='LLWS2026'
-                   OR UPPER(COALESCE(json_extract(s.asset_json,'$.__sbbLeague'),''))='LLWS2026'
-                   OR LOWER(COALESCE(s.channel_name,'')) LIKE '%little league%'
-                   OR LOWER(COALESCE(s.asset_json,'')) LIKE '%little league%'
-                   OR LOWER(COALESCE(s.asset_json,'')) LIKE '%littleleague%'
-                   OR UPPER(COALESCE(s.asset_json,'')) LIKE '%SPECIAL_EVENT_%'
-                ORDER BY s.updated_at DESC
-            """).fetchall()
+        # Use an indexed existence check for old relationships. DISTINCT s.*
+        # and ORDER BY over the full archive used to spill large payloads.
+        query = """
+            SELECT s.* FROM history_source_media s WHERE (
+                EXISTS(SELECT 1 FROM history_event_media em
+                       JOIN history_catalog_event e ON e.canonical_event_key=em.canonical_event_key
+                       WHERE em.asset_key=s.asset_key AND UPPER(e.league)='LLWS2026')
+                OR (CASE WHEN json_valid(s.asset_json) THEN
+                    UPPER(json_extract(s.asset_json,'$.competitionId'))='LLWS2026'
+                    OR UPPER(json_extract(s.asset_json,'$.__sbbLeague'))='LLWS2026' END)
+                OR s.channel_name LIKE '%little league%'
+                OR s.asset_json LIKE '%little league%'
+                OR s.asset_json LIKE '%littleleague%'
+                OR s.asset_json LIKE '%SPECIAL_EVENT_%'
+            )"""
+        rows=[row for page in _source_windows(repo, query) for row in page]
+        rows.sort(key=lambda r: float(r["updated_at"] or 0), reverse=True)
         for row in rows:
             if str(_row(row,'runtime_state','')).upper()=='FAILED':
                 continue
@@ -392,8 +418,7 @@ def _llws_recovery_worker(server,repo):
     last=None
     for attempt in range(24):
         try:
-            with repo.background_scan:
-                result=_recover_llws_owner(server,repo)
+            result=_recover_llws_owner(server,repo)
             durable=dict(result.get('durable') or {})
             snapshot=(int(durable.get('sourceAssets') or result.get('sourceItems') or 0),
                       int(durable.get('associatedAssets') or 0),

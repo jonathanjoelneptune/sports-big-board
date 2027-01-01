@@ -12,7 +12,7 @@ class CloudStage1Tests(unittest.TestCase):
         self.assertIn("input.startsWith('/api/')",js); self.assertIn('window.fetch = function',js); self.assertIn('window.SBB_API',js)
     def test_cloud_server_has_persistent_state_and_cors(self):
         server=(ROOT/'server.py').read_text(encoding='utf-8')
-        for token in ('SBB_STATE_DIR','SBB_CLOUD_MODE','SBB_ALLOWED_ORIGIN_SUFFIXES','Access-Control-Allow-Methods','CLOUD_SECRETS_SERVER_MANAGED','ThreadingHTTPServer((BIND_HOST, PORT)'):
+        for token in ('SBB_STATE_DIR','SBB_CLOUD_MODE','SBB_ALLOWED_ORIGIN_SUFFIXES','Access-Control-Allow-Methods','CLOUD_SECRETS_SERVER_MANAGED','listener(ThreadingHTTPServer, (BIND_HOST, PORT), Handler)'):
             self.assertIn(token,server)
     def test_pages_build_excludes_backend_and_injects_https_api(self):
         with tempfile.TemporaryDirectory() as td:

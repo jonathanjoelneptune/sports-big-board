@@ -74,20 +74,37 @@ def check(base, expected, now, read=fetch):
         if audit is not None and (audit.get("ok") is not True or audit.get("storageReadError") or audit.get("browserError")):
             alerts.append("AUDIT_UNHEALTHY")
 
-    ticker = probe("TICKER", TICKER)
-    if ticker is not None:
+    # Independent publishers share a freshness objective. Report the age of
+    # the newest verified source check, even when one publisher is unavailable.
+    ticker_error = "TICKER_UNAVAILABLE"
+    publisher = None
+    endpoints = [("github", TICKER)]
+    if base:
+        endpoints.append(("vm", base + "/api/ticker/edition"))
+    for name, url in endpoints:
+        try:
+            ticker = read(url)
+            if not isinstance(ticker, dict) or (name == "vm" and
+                    (ticker.get("ok") is not True or not ticker.get("headlineCount"))):
+                continue
+        except (OSError, http.client.HTTPException, ValueError, OverflowError, RecursionError, LookupError):
+            continue
         try:
             stamp = datetime.fromisoformat(str(ticker.get("checkedAt") or ticker.get("generatedAt", "")).replace("Z", "+00:00"))
             if stamp.tzinfo is None:
                 raise ValueError("timezone required")
-            age = now - int(stamp.timestamp())
-            if age > 3600:
-                alerts.append("TICKER_STALE")
-            elif age < -60:
-                alerts.append("TICKER_CLOCK_INVALID")
+            candidate = now - int(stamp.timestamp())
+            if candidate < -60:
+                ticker_error = "TICKER_CLOCK_INVALID"
+            elif age is None or candidate < age:
+                age, publisher = candidate, name
         except (ValueError, OSError, OverflowError):
-            alerts.append("TICKER_TIME_INVALID")
-    return {"ok": not alerts, "alerts": alerts, "tickerAgeSeconds": age}
+            ticker_error = "TICKER_TIME_INVALID"
+    if age is None:
+        alerts.append(ticker_error)
+    elif age > 3600:
+        alerts.append("TICKER_STALE")
+    return {"ok": not alerts, "alerts": alerts, "tickerAgeSeconds": age, "tickerPublisher": publisher}
 
 
 def main():

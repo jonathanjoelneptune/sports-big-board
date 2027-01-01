@@ -46,8 +46,8 @@ def game_center_coverage(data):
     scoring=[x for x in (data.get("scoringPlays") or []) if isinstance(x,dict) and str(x.get("description") or "").strip()]
     innings=[x for x in (board.get("innings") or []) if isinstance(x,dict)]
     status=str(event.get("status") or board.get("status") or "").lower()
-    final=bool(re.search(r"final|finished|game over|completed|complete|post",status))
-    live=bool(data.get("live")) or (bool(re.search(r"live|progress|inning|quarter|half|period|^in$",status)) and not final)
+    final=bool(re.search(r"\b(final|finished|game over|completed|complete|post|ft)\b",status.replace("_"," ")))
+    live=not final and (bool(data.get("live")) or bool(re.search(r"live|progress|inning|quarter|half|period|^in$",status)))
     scheduled=bool(re.search(r"scheduled|pre-game|pregame|preview|not started",status)) and not live and not final
     missing=[]
     if not identity: missing.append("identity")
@@ -141,9 +141,13 @@ def merge_game_centers(primary,secondary):
         return out
     if not isinstance(secondary,dict):
         out=copy.deepcopy(primary or {});_apply_coverage_fields(out);return out
-    # Start with the richer object, then fill holes from the other provider.
+    # The second payload is the new observation. An older snapshot may
+    # include a longer timeline while still showing halftime or a tied score.
+    # Keep the most advanced phase, then fill missing detail from the other.
     pa=game_center_coverage(primary); pb=game_center_coverage(secondary)
-    first,second=(primary,secondary) if pa["richness"]>=pb["richness"] else (secondary,primary)
+    def stage(coverage):
+        return (coverage["final"],coverage["live"],not coverage["scheduled"],coverage["score"])
+    first,second=(primary,secondary) if stage(pa)>stage(pb) else (secondary,primary)
     out=copy.deepcopy(first)
     def fill(dst,src):
         for k,v in (src or {}).items():
@@ -153,16 +157,15 @@ def merge_game_centers(primary,secondary):
             elif not _nonempty(dst.get(k)) and _nonempty(v): dst[k]=copy.deepcopy(v)
     fill(out.setdefault("event",{}),second.get("event") or {})
     fill(out.setdefault("scoreboard",{}),second.get("scoreboard") or {})
-    out["teamStats"]=_merge_stat_rows(primary.get("teamStats"),secondary.get("teamStats"))
-    out["playerStatSections"]=_merge_player_sections(primary.get("playerStatSections"),secondary.get("playerStatSections"))
-    out["timeline"]=_merge_sequence(primary.get("timeline"),secondary.get("timeline"))
-    out["scoringPlays"]=_merge_sequence(primary.get("scoringPlays"),secondary.get("scoringPlays"))
-    ob=out.setdefault("scoreboard",{}); a=(primary.get("scoreboard") or {}); b=(secondary.get("scoreboard") or {})
-    if len(b.get("innings") or [])>len(a.get("innings") or []): ob["innings"]=copy.deepcopy(b.get("innings") or [])
-    elif len(a.get("innings") or []): ob["innings"]=copy.deepcopy(a.get("innings") or [])
-    if not ob.get("totals"):
-        ob["totals"]=copy.deepcopy(a.get("totals") or b.get("totals") or {})
-    out["live"]=bool(primary.get("live") or secondary.get("live"))
+    out["teamStats"]=_merge_stat_rows(first.get("teamStats"),second.get("teamStats"))
+    out["playerStatSections"]=_merge_player_sections(first.get("playerStatSections"),second.get("playerStatSections"))
+    out["timeline"]=_merge_sequence(first.get("timeline"),second.get("timeline"))
+    out["scoringPlays"]=_merge_sequence(first.get("scoringPlays"),second.get("scoringPlays"))
+    ob=out["scoreboard"]
+    prior_innings=(second.get("scoreboard") or {}).get("innings") or []
+    if len(prior_innings)>len(ob.get("innings") or []):
+        ob["innings"]=copy.deepcopy(prior_innings)
+    out["live"]=bool(not (pa["final"] or pb["final"]) and (pa["live"] or pb["live"]))
     sources=[]
     for src in (primary.get("source"),secondary.get("source")):
         for part in str(src or "").split(" + "):

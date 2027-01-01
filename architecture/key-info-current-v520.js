@@ -22,6 +22,7 @@
   const PRIMARY_JSON_URL='https://raw.githubusercontent.com/jonathanjoelneptune/sports-big-board/main/data/sports-ticker.json';
   const CONTENTS_URL='https://api.github.com/repos/jonathanjoelneptune/sports-big-board/contents/data/sports-ticker.json?ref=main';
   const LOCAL_JSON_URL='data/sports-ticker.json';
+  const VM_JSON_URL='/api/ticker/edition';
   // v5.5.0 release-verifier compatibility: the browser no longer owns OpenAI
   // retries because A4 publishes a completed sidecar edition. Keep the former
   // bounded-backoff contract visible in diagnostics without re-enabling any
@@ -115,14 +116,14 @@
       </div>
       <code id="sportsTickerTuningSummary" class="sports-ticker-tuning-summary">height=40px | font=10.5px | lines=1 | speed=20px/s | gap=18px</code>
       <small class="sports-ticker-engine-status">ENGINE: GPU / COMPOSITOR • SOURCE: A4 JSON • PER-FRAME JS: 0 • FORCED LAYOUT READS/FRAME: 0</small>
-      <small id="sportsTickerAiRefreshStatus" class="sports-ticker-dev-status" aria-live="polite">REFRESH TICKER JSON reloads the latest committed A4 edition from main/data/sports-ticker.json.</small>`;
+      <small id="sportsTickerAiRefreshStatus" class="sports-ticker-dev-status" aria-live="polite">REFRESH TICKER JSON reloads the latest verified edition from GitHub or the board server.</small>`;
   }
 
   function syncSourceUi(){
     const btn=document.getElementById('sportsTickerAiRefreshBtn');
-    if(btn&&!btn.disabled){btn.textContent='REFRESH TICKER JSON';btn.title='Reload the latest A4 sports-ticker.json edition from GitHub main';}
+    if(btn&&!btn.disabled){btn.textContent='REFRESH TICKER JSON';btn.title='Reload the newest verified edition from GitHub or the board server';}
     const status=document.getElementById('sportsTickerAiRefreshStatus');
-    if(status&&!status.classList.contains('good')&&!status.classList.contains('bad'))status.textContent='SOURCE: main/data/sports-ticker.json • A4 smart editorial feed • refreshes automatically every 20 minutes.';
+    if(status&&!status.classList.contains('good')&&!status.classList.contains('bad'))status.textContent='Public ticker from GitHub and the board server • checked every 20 minutes.';
   }
 
   function ensureDevUtility(){
@@ -268,22 +269,30 @@
     try{const r=await fetch(url,{cache:'no-store',signal:controller.signal,headers:{Accept:baseUrl===CONTENTS_URL?'application/vnd.github.raw+json':'application/json'}});if(!r.ok)throw new Error(`HTTP ${r.status}`);const payload=await r.json();return {payload,url:baseUrl};}finally{clearTimeout(timer);}
   }
   async function readA4Edition({force=false}={}){
-    const options=[[PRIMARY_JSON_URL,'A4_JSON_GITHUB',6500],[CONTENTS_URL,'A4_JSON_CONTENTS',4000],[LOCAL_JSON_URL,'A4_JSON_LOCAL_FALLBACK',3000]];
-    let best=null;
-    for(const [url,source,timeoutMs] of options){
+    // Fetch the two independent publishers concurrently. The board server
+    // only returns its last verified file, never performing work on a click.
+    async function read(url,source,timeoutMs){
       try{
         const {payload}=await fetchJsonUrl(url,{force,timeoutMs});
         state.jsonReads++;
         if(url!==PRIMARY_JSON_URL)state.jsonFallbackReads++;
         const verified=payload.checkedAt||payload.generatedAt;
-        if(!validStamp(verified)||!validStamp(payload.generatedAt))continue;
+        if(!validStamp(verified)||!validStamp(payload.generatedAt))return null;
         const stamp=Date.parse(verified);
-        if(stamp<Date.parse(state.checkedAt||state.generatedAt)||stamp<=best?.stamp)continue;
+        if(stamp<Date.parse(state.checkedAt||state.generatedAt))return null;
         const incoming=freshRows(normalizeA4Payload(payload));
-        if(!incoming.length)continue;
-        best={payload,url,source,incoming,stamp};
-        if(Date.now()-stamp<=60*60*1000)break;
-      }catch(_){/* A malformed or unavailable edition must not erase a good cache. */}
+        if(incoming.length)return {payload,url,source,incoming,stamp};
+      }catch(_){/* Preserve the last verified edition through outages. */}
+      return null;
+    }
+    const publishers=[read(PRIMARY_JSON_URL,'A4_JSON_GITHUB',5500)];
+    if(window.SBB_API)publishers.push(read(VM_JSON_URL,'A4_JSON_VM',5500));
+    const valid=(await Promise.all(publishers)).filter(Boolean);
+    let best=valid.sort((a,b)=>b.stamp-a.stamp)[0];
+    for(const [url,source,timeout] of [[CONTENTS_URL,'A4_JSON_CONTENTS',4000],[LOCAL_JSON_URL,'A4_JSON_LOCAL_FALLBACK',3000]]){
+      if(best&&Date.now()-best.stamp<=REFRESH_MS)break;
+      const next=await read(url,source,timeout);
+      if(next&&(!best||next.stamp>best.stamp))best=next;
     }
     if(!best)throw new Error('No current ticker edition available');
     return best;
@@ -326,7 +335,7 @@
   function manualStatus(text,kind=''){ensureDevUtility();const el=document.getElementById('sportsTickerAiRefreshStatus');if(!el)return;el.textContent=text;el.classList.toggle('good',kind==='good');el.classList.toggle('bad',kind==='bad');}
   async function manualRefresh(){
     if(manualInflight)return manualInflight;ensureDevUtility();const btn=document.getElementById('sportsTickerAiRefreshBtn');state.manualRuns++;
-    manualInflight=(async()=>{const oldLabel=btn?.textContent||'RUN SPORTS TICKER AI';if(btn){btn.disabled=true;btn.textContent='REFRESHING TICKER JSON…';}manualStatus('Loading the latest committed A4 sports-ticker.json…');try{if(inflight){try{await inflight;}catch(_){}}const before=state.generatedAt;await refresh(true,{restart:false});if(state.lastError)throw new Error(state.lastError);const stamp=state.generatedAt?new Date(state.generatedAt).toLocaleString():'';manualStatus(`Loaded ${currentRows.length} A4 stories${stamp?` • generated ${stamp}`:''}${before&&before===state.generatedAt?' • no newer edition yet':''}`,'good');return currentRows.slice();}catch(err){state.manualErrors++;state.lastError=String(err?.message||err);manualStatus(`Refresh failed: ${state.lastError}`,'bad');throw err;}finally{if(btn){btn.disabled=false;btn.textContent=oldLabel;}manualInflight=null;syncSourceUi();}})();return manualInflight;
+    manualInflight=(async()=>{const oldLabel=btn?.textContent||'RUN SPORTS TICKER AI';if(btn){btn.disabled=true;btn.textContent='REFRESHING TICKER JSON…';}manualStatus('Checking for a newer edition…');try{if(inflight){try{await inflight;}catch(_){}}const before=state.generatedAt;await refresh(true,{restart:false});if(state.lastError)throw new Error(state.lastError);const stamp=state.generatedAt?new Date(state.generatedAt).toLocaleString():'';manualStatus(`Loaded ${currentRows.length} A4 stories${stamp?` • generated ${stamp}`:''}${before&&before===state.generatedAt?' • no newer edition yet':''}`,'good');return currentRows.slice();}catch(err){state.manualErrors++;state.lastError=String(err?.message||err);manualStatus(`Refresh failed: ${state.lastError}`,'bad');throw err;}finally{if(btn){btn.disabled=false;btn.textContent=oldLabel;}manualInflight=null;syncSourceUi();}})();return manualInflight;
   }
   function bindDevButton(){const btn=document.getElementById('sportsTickerAiRefreshBtn');if(!btn||btn.dataset.sbbTickerBound==='1')return;btn.dataset.sbbTickerBound='1';btn.addEventListener('click',()=>{void manualRefresh().catch(()=>{});});syncSourceUi();}
 
@@ -339,7 +348,14 @@
 
   function install(){
     installUi();const local=cachedSnapshot();if(local.data.length){state.cachePaints++;currentRows=local.data;currentSource=local.source||'A4_BROWSER_CACHE';state.schemaVersion=Number(local.meta?.schemaVersion||0);state.pipelineVersion=clean(local.meta?.pipelineVersion);state.generatedAt=clean(local.meta?.generatedAt);state.checkedAt=clean(local.meta?.checkedAt||local.meta?.generatedAt);state.sourceUrl=clean(local.meta?.sourceUrl);renderOwned(currentRows,currentSource,{restart:true});}else setState(0,'');
-    const refreshVisible=()=>{if(!document.hidden){expireOldStories();if(Date.now()-state.lastRefreshAt>=REFRESH_MS)void refresh(false);}};
+    const refreshVisible=()=>{
+      if(document.hidden)return;
+      expireOldStories();
+      const checked=Date.parse(state.checkedAt||state.generatedAt);
+      const overdue=!currentRows.length||!Number.isFinite(checked)||Date.now()-checked>=REFRESH_MS;
+      const retry=(overdue||state.lastError)?3*60*1000:REFRESH_MS;
+      if(Date.now()-state.lastRefreshAt>=retry)void refresh(false);
+    };
     document.addEventListener('visibilitychange',refreshVisible);
     isolateLegacyLane();clearInterval(refreshTimer);refreshTimer=setInterval(refreshVisible,60000);window.addEventListener('focus',refreshVisible,{passive:true});window.addEventListener('sbb:dev-mode',ev=>{if(ev?.detail?.enabled)ensureDevUtility();});
     let guards=0;const ownership=setInterval(()=>{guards++;isolateLegacyLane();ensureDevUtility();try{window.SBB_DATE_TRANSITIONS?.install?.();}catch(_){}if(guards>=16)clearInterval(ownership);},500);state.installed=true;void refresh(false);return true;

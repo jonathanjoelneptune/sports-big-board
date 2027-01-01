@@ -212,34 +212,46 @@ mountpoint -q /var/lib/sbb-media-cache
 RELEASE_DIR="$(mktemp -d "$APP_BASE/releases/v${VERSION}-${SHA}.XXXXXX")"
 chmod 755 "$RELEASE_DIR"
 WORK="$(mktemp -d /run/sbb-preflight.XXXXXX)"
-trap 'rm -f /run/sbb-deploying "$ARCHIVE"; rm -rf "$WORK"; systemctl start sports-big-board-backup.timer || true' EXIT
-touch /run/sbb-deploying
-systemctl stop sports-big-board-backup.timer
-rollback(){
-  trap - ERR
-  echo "[deploy] Rolling back application only. Preserving catalog, WAL, SHM and all backups."
-  systemctl stop sports-big-board-media-audit >/dev/null 2>&1 || true
-  systemctl stop sports-big-board >/dev/null 2>&1 || true
-  if [[ -n "$PREVIOUS" && -d "$PREVIOUS" ]]; then
-    ln -sfn "$PREVIOUS" "$CURRENT_LINK"
-    systemctl restart sports-big-board || true
-    if [[ -f "$PREVIOUS/media_audit_service.py" ]]; then
-      systemctl restart sports-big-board-media-audit || true
-    else
-      systemctl stop sports-big-board-media-audit >/dev/null 2>&1 || true
-      python3 - <<'PY_CADDY_ROLLBACK' || true
-from pathlib import Path
-p=Path('/etc/caddy/Caddyfile')
-if p.exists():
-    s=p.read_text(encoding='utf-8')
-    marker='    handle_path /api/media-audit/* {\n        reverse_proxy 127.0.0.1:8091\n    }\n'
-    if marker in s: p.write_text(s.replace(marker,'',1),encoding='utf-8')
-PY_CADDY_ROLLBACK
-      caddy validate --config /etc/caddy/Caddyfile >/dev/null 2>&1 && systemctl restart caddy || true
-    fi
+MONITOR=""
+finish_probes(){
+  if [[ -n "$MONITOR" ]]; then
+    touch "$WORK/done"
+    wait "$MONITOR" || echo "::warning::Review the HTTPS samples for missed responses."
+    MONITOR=""
+    cat "$WORK/probes.log"
   fi
-  [[ "$(readlink -f "$CURRENT_LINK")" == "$RELEASE_DIR" ]] || rm -rf "$RELEASE_DIR"
-  rm -f "$ARCHIVE"
+}
+cleanup(){
+  rm -f /run/sbb-deploying "$ARCHIVE"
+  finish_probes
+  systemctl start sports-big-board-backup.timer || true
+  rm -rf "$WORK"
+}
+trap cleanup EXIT
+switch_link(){
+  ln -sfn "$1" "$APP_BASE/.next-$SHA"
+  mv -Tf "$APP_BASE/.next-$SHA" "$CURRENT_LINK"
+}
+rollback(){
+  trap - ERR HUP TERM INT
+  set +e
+  echo "[deploy] Rolling back application only. Preserving catalog, WAL, SHM and all backups."
+  if [[ "$(readlink -f "$CURRENT_LINK")" == "$RELEASE_DIR" ]]; then
+    switch_link "$PREVIOUS"
+    # Older builds cannot adopt a saved listener. An explicit stop releases
+    # its file descriptor store. Caddy retries connection setup throughout.
+    if [[ ! -f "$PREVIOUS/sbb_http_handoff.py" ]]; then
+      systemctl stop sports-big-board-media-audit sports-big-board
+      for unit in sports-big-board sports-big-board-media-audit; do
+        rm -f "/etc/systemd/system/$unit.service.d/95-handoff.conf"
+      done
+      systemctl daemon-reload
+    fi
+    systemctl reset-failed sports-big-board sports-big-board-media-audit
+    systemctl restart sports-big-board sports-big-board-media-audit
+    curl --retry 8 --retry-delay 2 --retry-all-errors -fsS --max-time 8 http://127.0.0.1:8080/api/status >/dev/null
+  fi
+  exit 1
 }
 tar -xzf "$ARCHIVE" -C "$RELEASE_DIR"
 chown -R root:root "$RELEASE_DIR"
@@ -288,16 +300,29 @@ if systemctl is-active --quiet sports-big-board-backup; then
   echo "Backup in progress. Retry when complete."
   exit 1
 fi
-# Stop writers. Never rebuild on a failed check or create an empty replacement.
-systemctl stop sports-big-board-media-audit sports-big-board
-if ! runuser -u sportsbigboard -- /usr/bin/python3 -I "$RELEASE_DIR/cloud/vm/storage_preflight.py" --dedicated; then
-  echo "::error::Unsafe storage or database. Catalog writers remain stopped for operator review."
-  exit 1
-fi
+# Check an existing WAL snapshot while the old release continues to serve.
+# Preserve the watchdog during the long scan. Disallow overlap with the backup.
+systemctl stop sports-big-board-backup.timer
+if systemctl is-active --quiet sports-big-board-backup; then exit 1; fi
+PUBLIC_HOST="$(awk '/^[A-Za-z0-9.-]+[[:space:]]*\{/{print $1; exit}' /etc/caddy/Caddyfile)"
+[[ -n "$PUBLIC_HOST" ]]
+CHECKS="$RELEASE_DIR/cloud/vm/handoff_checks.py"
+python3 -I "$CHECKS" observe "$PUBLIC_HOST" "$WORK" 9>&- > "$WORK/probes.log" 2>&1 &
+MONITOR=$!
+DB_ID="$(stat -c '%d:%i' "$HISTORY_DB")"
+runuser -u sportsbigboard -- /usr/bin/python3 -I "$RELEASE_DIR/cloud/vm/storage_preflight.py" --online
 if ! runuser -u sportsbigboard -- env SBB_STATE_DIR="$STATE_DIR" \
-  /usr/bin/python3 "$RELEASE_DIR/tools/ensure_history_v4.py" --state-dir "$STATE_DIR" --check-only \
+  nice -n 10 ionice -c2 -n7 /usr/bin/python3 "$RELEASE_DIR/tools/ensure_history_v4.py" --state-dir "$STATE_DIR" --check-only --online \
   > "$WORK/catalog.json" 2> "$WORK/catalog.err"; then
-  echo "::error::Catalog check failed. No automatic rebuild. Writers remain stopped."
+  echo "::error::Catalog check failed. No automatic rebuild. Current release left online."
+  python3 - "$WORK/catalog.json" <<'CHECK_REASON'
+import json,sys
+try:
+    row=json.load(open(sys.argv[1])).get('before',{})
+    print('Structural check:',row.get('reason'),row.get('structuralIssues'),row.get('foreignKeyViolations'))
+except Exception:
+    print('Structural inspection did not produce a report')
+CHECK_REASON
   exit 1
 fi
 python3 - "$WORK/catalog.json" <<'CATALOG'
@@ -310,7 +335,29 @@ if d.get('ok') is not True or not before.get('exists') or before.get('needsRebui
     raise SystemExit('Existing catalog failed structural checks. No automatic rebuild.')
 print('[deploy] Structurally healthy normalized catalog preserved in place.')
 CATALOG
-trap rollback ERR
+# A different disk/database or an incompatible wire-up aborts before cutover.
+[[ "$DB_ID" == "$(stat -c '%d:%i' "$HISTORY_DB")" ]]
+runuser -u sportsbigboard -- /usr/bin/python3 -I "$RELEASE_DIR/cloud/vm/storage_preflight.py" --online
+[[ -x "$APP_BASE/media-audit-venv/bin/python" ]]
+"$APP_BASE/media-audit-venv/bin/python" -c 'import selenium'
+command -v google-chrome-stable >/dev/null
+systemctl is-active --quiet sports-big-board
+systemctl is-active --quiet sports-big-board-media-audit
+kill -0 "$MONITOR"
+[[ -f "$WORK/main-ready" && -f "$WORK/audit-ready" ]]
+# Retry connections during the one-time transition from non-inherited sockets.
+# Caddy reloads gracefully and maintains existing TLS connections.
+python3 -I "$CHECKS" configure /etc/caddy/Caddyfile "$WORK"
+if ! cmp -s "$WORK/Caddyfile" /etc/caddy/Caddyfile; then
+  caddy validate --config "$WORK/Caddyfile" --adapter caddyfile
+  cp -p /etc/caddy/Caddyfile "$WORK/previous-caddy"
+  cat "$WORK/Caddyfile" > /etc/caddy/Caddyfile
+  if ! systemctl reload caddy; then
+    cat "$WORK/previous-caddy" > /etc/caddy/Caddyfile
+    systemctl reload caddy || true
+    exit 1
+  fi
+fi
 bash "$RELEASE_DIR/cloud/vm/INSTALL-HEALTH-GUARD.sh"
 cat > /etc/sports-big-board/cache.env <<'CACHE'
 SBB_MEDIA_CACHE_DIR=/var/lib/sbb-media-cache
@@ -335,14 +382,37 @@ IOSchedulingClass=best-effort
 IOSchedulingPriority=6
 UNIT
 rm -f /etc/systemd/system/sports-big-board-backup.service.d/20-backup-runner.conf
+for unit in sports-big-board sports-big-board-media-audit; do
+  cat > "/etc/systemd/system/$unit.service.d/95-handoff.conf" <<'UNIT'
+[Service]
+NotifyAccess=main
+FileDescriptorStoreMax=1
+Environment=SBB_KEEP_LISTENER=1
+UNIT
+done
 systemctl daemon-reload
 systemctl reset-failed sports-big-board sports-big-board-media-audit || true
-ln -sfn "$RELEASE_DIR" "$CURRENT_LINK"
+# The first release has no inherited sockets. Drain active streams before
+# restarting it. Newer releases gracefully drain through server_close().
+if [[ ! -f "$PREVIOUS/sbb_http_handoff.py" ]]; then
+  python3 - <<'DRAIN'
+from pathlib import Path
+import time
+for _ in range(300):
+    if not any(line.split()[3]=='01' and int(line.split()[1].split(':')[1],16) in (8080,8091)
+               for line in Path('/proc/net/tcp').read_text().splitlines()[1:]):
+        break
+    time.sleep(.2)
+else:
+    raise SystemExit('Active stream did not drain. Leaving running version intact.')
+DRAIN
+fi
+touch "$WORK/switching" /run/sbb-deploying
+trap rollback ERR HUP TERM INT
+ln -sfn "$RELEASE_DIR" "$APP_BASE/.next-$SHA"
+mv -Tf "$APP_BASE/.next-$SHA" "$CURRENT_LINK"
+echo "[deploy] Moving the API to the verified release."
 systemctl restart sports-big-board
-# Normal startup should now be read-only with respect to relationship audit.
-# Cold database-authority audits on the growing normalized catalog can exceed
-# three minutes even when the process is healthy. The audit worker is stopped
-# above to remove SQLite contention; retain a bounded six-minute readiness guard.
 healthy=0
 LOCAL_HEALTH_ATTEMPTS="${SBB_LOCAL_HEALTH_ATTEMPTS:-180}"
 for ((attempt=1; attempt<=LOCAL_HEALTH_ATTEMPTS; attempt++)); do
@@ -366,12 +436,24 @@ if [[ "$LOCAL_VERSION" != "$VERSION" ]]; then
   false
 fi
 
-# v5.5.0 R9 canonical Media Health Audit is a separate backend-owned service.
-# It shares the normalized SQLite catalog and feeds canonical ASSIGNED/QUARANTINED
-# relationships directly back into the normal Sports Big Board playback engine.
-echo "[deploy] Installing canonical Media Health Audit service..."
-bash "$RELEASE_DIR/cloud/vm/INSTALL-MEDIA-AUDIT.sh"
-
+# Restart audit only once the API is healthy. The existing systemd unit
+# already runs the selected release. Never restart Caddy or reinstall Chrome
+# as a side effect of an ordinary code rollout.
+systemctl restart sports-big-board-media-audit
+curl -fsS --retry 10 --retry-delay 1 --retry-all-errors --max-time 10 http://127.0.0.1:8091/status > "$WORK/audit.json"
+python3 - "$VERSION" "$WORK/audit.json" <<'CHECK_AUDIT'
+import json,sys
+data=json.load(open(sys.argv[2]))
+if data.get("version")!=sys.argv[1] or not data.get('canonical') or not data.get("ok") or data.get('browserOwned') is not False:
+    raise SystemExit("Wrong Media Audit runtime")
+CHECK_AUDIT
+for unit in sports-big-board sports-big-board-media-audit; do
+  count="$(systemctl show "$unit" -p NFileDescriptorStore --value)"
+  echo "[deploy] $unit saved listeners: ${count:-unreported}"
+  if [[ -n "$count" && "$count" != 1 ]]; then
+    echo "::warning::Listener retention unavailable. Caddy retry remains active."
+  fi
+done
 
 # Validate the public Caddy/TLS route from the VM too. A failure here rolls the
 # symlink back before GitHub Pages can publish a frontend that points at a bad API.
@@ -405,10 +487,12 @@ assert x.get('browserOwned') is False
 print('PASS canonical Media Audit API is public and server-owned')
 PY_AUDIT
 fi
-trap - ERR
+trap - ERR HUP INT TERM
+finish_probes
 systemctl enable --now sports-big-board-backup.timer
 rm -f /run/sbb-deploying
 systemctl start sports-big-board-health-guard.service
+bash "$RELEASE_DIR/cloud/vm/INSTALL-TICKER.sh"
 if [[ "$SBB_OFFSITE_READY" == 1 ]]; then
   if ! SBB_PROJECT_ID=sportsbigboard bash "$RELEASE_DIR/cloud/gcp/ENABLE-PRIVATE-BACKUP.sh" --install-on-vm; then
     echo "::warning::Backup verification failed. Review backup-health.json."

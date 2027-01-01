@@ -60,7 +60,7 @@ class V421BackgroundCoordinationTests(unittest.TestCase):
     def test_operator_snapshot_is_staggered_and_includes_cached_diagnostics(self):
         server=(ROOT/'server.py').read_text(encoding='utf-8')
         block=server[server.index('def history_operator_snapshot_worker():'):server.index('def history_database_audit_worker():')]
-        for token in ("('eventClaims',5", "('dbSummary',15", "('greenGapQueue',60", "('mediaObjectives',120", "('catalogIntegrity',120", "componentTimings", "componentGeneratedAt"):
+        for token in ("('eventClaims',5", "('dbSummary',120", "('greenGapQueue',180", "('officialCatchup',240", "('mediaObjectives',300", "('catalogIntegrity',120", "componentTimings", "componentGeneratedAt"):
             self.assertIn(token,block)
         self.assertNotIn("payload={",block)
         self.assertIn("HISTORY_REPOSITORY.summary(include_integrity=False)",block)

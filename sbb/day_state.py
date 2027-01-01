@@ -43,18 +43,33 @@ def _clean_date(value):
 
 
 def _event_status(event):
-    raw = (event or {}).get("status")
-    if isinstance(raw, dict):
-        raw = raw.get("type") or raw.get("name") or raw.get("state") or raw.get("description")
-    value = str(raw or "").upper()
-    if any(token in value for token in ("FINAL","COMPLETED","FINISHED","FT")):
-        return "FINAL"
-    if any(token in value for token in ("LIVE","IN_PROGRESS","IN PROGRESS","HALFTIME","QTR","PERIOD")):
-        return "LIVE"
-    if "POSTPON" in value:
+    """Prefer provider state over labels such as Halftime and End of 1st."""
+    event = event or {}
+    state = event.get("state")
+    state = state if isinstance(state, dict) else {"status": state}
+    status = event.get("status")
+    status = status if isinstance(status, dict) else {"description": status}
+    kind = status.get("type")
+    detail = kind if isinstance(kind, dict) else {}
+    values = [state.get("status"), state.get("description"), state.get("report"),
+              status.get("state"), status.get("name"), status.get("description"),
+              detail.get("state"), detail.get("name"), detail.get("description"),
+              kind if isinstance(kind, str) else ""]
+    text = " ".join(str(x or "") for x in values).upper().replace("_", " ")
+    if "POSTPON" in text:
         return "POSTPONED"
-    if "CANCEL" in value:
+    if "CANCEL" in text:
         return "CANCELLED"
+    flags = {str(x or "").upper() for x in (state.get("status"), status.get("state"),
+                                            detail.get("state"), kind if isinstance(kind, str) else "")}
+    if "IN" in flags or re.search(r"\b(LIVE|IN PROGRESS|HALF ?TIME|QTR|PERIOD)\b", text):
+        return "LIVE"
+    if "PRE" in flags or re.search(r"\b(SCHEDULED|PREGAME|DELAYED)\b", text):
+        return "SCHEDULED"
+    # FT means full time only as a separate status, never within HALFTIME.
+    if ("POST" in flags or any(obj.get("completed") is True for obj in (event, state, status, detail))
+            or re.search(r"\b(FINAL|COMPLETED|FINISHED|FT)\b", text)):
+        return "FINAL"
     return "SCHEDULED"
 
 

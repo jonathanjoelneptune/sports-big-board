@@ -48,7 +48,7 @@ def collect(stage, args, trigger, blocked, prior):
     hidden = {}
     try:
         for name, provider in (("OPENAI_API_KEY", "editor"), ("HIGHLIGHTLY_API_KEY", "highlightly")):
-            if trigger in ("push", "schedule") or provider in blocked:
+            if trigger in ("push", "schedule", "vm_timer") or provider in blocked:
                 if name in os.environ:
                     hidden[name] = os.environ.pop(name)
         sys.argv = [saved[0], *args, "--data-dir", str(stage)]
@@ -117,7 +117,7 @@ def main():
     last_run = previous._read_json(data / LOG)
     trigger = os.environ.get("SBB_TICKER_TRIGGER", "local")
     now = core.utc_now()
-    if trigger in ("push", "schedule", "workflow_dispatch") and recent(prior, now, trigger):
+    if trigger in ("push", "schedule", "workflow_dispatch", "vm_timer") and recent(prior, now, trigger):
         print("A recent verified ticker is already published. No provider calls needed.")
         return 0
     blocked = cooldowns({"sourceFetches": []}, last_run, now)

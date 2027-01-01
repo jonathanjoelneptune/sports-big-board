@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Quiesced deploy only. Drop excess generated cache, check the existing DB in place."""
+"""Validate live storage without mutating it. Offline mode can also trim old caches."""
 import argparse
 from contextlib import closing
 import os
@@ -53,13 +53,15 @@ def check(db):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--dedicated', action='store_true')
+    ap.add_argument('--online', action='store_true')
     options = ap.parse_args()
-    for unit in ('sports-big-board', 'sports-big-board-media-audit', 'sports-big-board-backup'):
+    for unit in (() if options.online else ('sports-big-board', 'sports-big-board-media-audit', 'sports-big-board-backup')):
         result = subprocess.check_output(['systemctl', 'show', unit, '-p', 'ActiveState', '--value'], text=True)
         if result.strip() not in ('inactive', 'failed'):
             raise RuntimeError('A catalog writer is still running')
     db = verify_layout(STATE)
-    print('[storage] Disposable media bytes released', trim(STATE, options.dedicated), flush=True)
+    if not options.online:
+        print('[storage] Disposable media bytes released', trim(STATE, options.dedicated), flush=True)
     usage = shutil.disk_usage(STATE)
     needed = max(GIB, usage.total // 5, db.stat().st_size + GIB // 2)
     print('[storage] Available bytes', usage.free, 'required', needed, flush=True)

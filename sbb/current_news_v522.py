@@ -244,6 +244,9 @@ def _install_into_server():
         _STATS["lastError"] = "SERVER_INSTALL_TIMEOUT"
         return
     _SERVER = server
+    # v523 serves the same compatibility endpoints from the timer in cloud mode.
+    if getattr(server, "CLOUD_MODE", False):
+        return
     Handler = server.Handler
     if not getattr(Handler, "__sbbCurrentNewsV522", False):
         old_get = Handler.do_GET

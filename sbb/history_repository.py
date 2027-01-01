@@ -968,7 +968,7 @@ class HistoryRepository:
         key=self.canonical_event_key(league,event_id)
         with closing(self._read_connect()) as conn:
             rows=conn.execute("""SELECT s.*,em.association_confidence,em.association_method,em.association_evidence,em.matcher_version
-              FROM history_event_media em JOIN history_source_media s ON s.asset_key=em.asset_key
+              FROM history_event_media em INDEXED BY idx_event_media_event CROSS JOIN history_source_media s ON s.asset_key=em.asset_key
               WHERE em.canonical_event_key=? AND em.association_state='ASSIGNED' AND s.scope='GAME'
               ORDER BY s.verified_at DESC,s.updated_at DESC""",(key,)).fetchall()
         out=[]
@@ -999,9 +999,9 @@ class HistoryRepository:
             clauses.append("UPPER(COALESCE(s.runtime_state,''))<>'FAILED'")
         sql=f"""SELECT e.canonical_event_key,e.league,e.event_id,s.*,
               em.association_confidence,em.association_method,em.association_evidence,em.matcher_version
-              FROM history_catalog_event e
-              JOIN history_event_media em ON em.canonical_event_key=e.canonical_event_key
-              JOIN history_source_media s ON s.asset_key=em.asset_key
+              FROM history_catalog_event e INDEXED BY idx_catalog_event_date
+              CROSS JOIN history_event_media em INDEXED BY idx_event_media_event ON em.canonical_event_key=e.canonical_event_key
+              CROSS JOIN history_source_media s ON s.asset_key=em.asset_key
               WHERE {' AND '.join(clauses)}
               ORDER BY e.canonical_event_key,s.verified_at DESC,s.updated_at DESC"""
         with closing(self._read_connect()) as conn:
@@ -1167,31 +1167,42 @@ class HistoryRepository:
             out.append(item)
         return out
 
-    def put_media(self, date, league, rows, merge=True):
-        """Ingest source assets. Event association is deliberately separate.
+    def put_media(self, date, league, rows, merge=True, *, event_id=None):
+        """Retain the raw day cache. Normalize only the incoming assets.
 
-        For browser/backward compatibility, the raw day cache is retained, but it
-        is never read as playback authority when v4 normalized relationships exist.
+        Direct discovery already knows the event. One association call owns
+        source upsert, matching and quarantine in that case. A generic import
+        may replay only the incoming rows with explicit canonical evidence.
         """
-        date=str(date)[:10]; league=str(league).upper(); items=list(rows or [])
-        if merge:
-            current=self.get_league(date,league,prefer_catalog=False).get("media") or []; merged=[]; pos={}
-            for item in [*current,*items]:
-                if not isinstance(item,dict): continue
-                key=self.asset_key_for(item) or self._dump_obj(item)
-                if key in pos: merged[pos[key]].update(item)
-                else: pos[key]=len(merged); merged.append(dict(item))
-            items=merged
+        date=str(date)[:10]; league=str(league).upper(); incoming=list(rows or [])
         now=time.time()
         with self._lock, closing(self._connect()) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            if merge:
+                saved=conn.execute("SELECT media_json FROM history_day WHERE date=? AND league=?",(date,league)).fetchone()
+                current=self._load(saved[0]) if saved else []
+                items=[]; pos={}; touched={}
+                for collection in (current, incoming):
+                    for item in collection:
+                        if not isinstance(item,dict): continue
+                        key=self.asset_key_for(item) or self._dump_obj(item)
+                        if key in pos: items[pos[key]].update(item)
+                        else: pos[key]=len(items); items.append(dict(item))
+                        if collection is incoming: touched[key]=None
+                changed=[items[pos[key]] for key in touched]
+            else:
+                items=changed=incoming
             conn.execute("INSERT INTO history_day(date,league,media_json,media_saved_at) VALUES(?,?,?,?) ON CONFLICT(date,league) DO UPDATE SET media_json=excluded.media_json,media_saved_at=excluded.media_saved_at",(date,league,self._dump(items),now))
-            for item in items:
-                self._upsert_source_media_conn(conn,item,league=league,date=date)
+            if not event_id:
+                for item in changed:
+                    self._upsert_source_media_conn(conn,item,league=league,date=date)
             conn.commit()
-        # Only rows that already carry the post-match canonical key are eligible
-        # for an association replay. Generic source rows remain unassigned.
+        if event_id:
+            # Never infer a direct assignment from the merged day cache.
+            self.put_event_media(date,league,event_id,incoming)
+            return now
         grouped={}
-        for item in items:
+        for item in changed:
             ckey=str((item or {}).get("canonicalEventKey") or "")
             if ckey.startswith(league+":"):
                 grouped.setdefault(ckey.split(":",1)[1],[]).append(item)
@@ -1200,22 +1211,38 @@ class HistoryRepository:
 
     def put_discovery(self, date, league, state, merge=True):
         date=str(date)[:10]; league=str(league).upper(); value=dict(state or {})
-        if merge:
-            current=self.get_league(date,league,prefer_catalog=False).get("discovery") or {}; merged=dict(current); merged.update(value)
-            for key in ("deepSearchedEventIds","noQuotaSearchedEventIds"):
-                if key in current or key in value: merged[key]=list(dict.fromkeys([*(current.get(key) or []),*(value.get(key) or [])]))
-            value=merged
         now=time.time()
         with self._lock, closing(self._connect()) as conn:
-            conn.execute("INSERT INTO history_day(date,league,discovery_json,discovery_saved_at) VALUES(?,?,?,?) ON CONFLICT(date,league) DO UPDATE SET discovery_json=excluded.discovery_json,discovery_saved_at=excluded.discovery_saved_at",(date,league,self._dump_obj(value),now)); conn.commit()
+            if merge:
+                conn.execute("BEGIN IMMEDIATE")
+                row=conn.execute("SELECT discovery_json FROM history_day WHERE date=? AND league=?",(date,league)).fetchone()
+                current=self._load_obj(row[0]) if row else {}
+                merged=dict(current); merged.update(value)
+                for key in ("deepSearchedEventIds","noQuotaSearchedEventIds"):
+                    if key in current or key in value: merged[key]=list(dict.fromkeys([*(current.get(key) or []),*(value.get(key) or [])]))
+                value=merged
+            conn.execute("INSERT INTO history_day(date,league,discovery_json,discovery_saved_at) VALUES(?,?,?,?) ON CONFLICT(date,league) DO UPDATE SET discovery_json=excluded.discovery_json,discovery_saved_at=excluded.discovery_saved_at",(date,league,self._dump_obj(value),now))
+            conn.commit()
         return now
+
+    def scoreboards(self, date, league=None):
+        """One bounded day read. Never pull day-sized legacy media blobs into memory."""
+        params=[str(date)[:10]]
+        query="SELECT league,scores_json,scores_saved_at FROM history_day WHERE date=?"
+        if league:
+            query+=" AND league=?"
+            params.append(str(league).upper())
+        with closing(self._read_connect()) as conn:
+            return {r["league"]: {"scores":self._load(r["scores_json"]),
+                                  "scoresSavedAt":float(r["scores_saved_at"] or 0)}
+                    for r in conn.execute(query,params)}
 
     def _catalog_media_for_league(self, date, league):
         date=str(date)[:10]; league=str(league).upper()
         with closing(self._read_connect()) as conn:
             rows=conn.execute("""SELECT DISTINCT s.*,em.association_confidence,em.association_method,em.association_evidence,em.matcher_version,e.canonical_event_key
-              FROM history_catalog_event e JOIN history_event_media em ON em.canonical_event_key=e.canonical_event_key
-              JOIN history_source_media s ON s.asset_key=em.asset_key
+              FROM history_catalog_event e INDEXED BY idx_catalog_event_date CROSS JOIN history_event_media em INDEXED BY idx_event_media_event ON em.canonical_event_key=e.canonical_event_key
+              CROSS JOIN history_source_media s ON s.asset_key=em.asset_key
               WHERE e.event_date=? AND e.league=? AND em.association_state='ASSIGNED' AND s.scope='GAME' ORDER BY e.canonical_event_key,s.verified_at DESC""",(date,league)).fetchall()
         out=[]
         for row in rows:
@@ -1226,7 +1253,9 @@ class HistoryRepository:
     def get_league(self, date, league, prefer_catalog=True):
         date=str(date)[:10]; league=str(league).upper()
         with closing(self._read_connect()) as conn:
-            row=conn.execute("SELECT * FROM history_day WHERE date=? AND league=?",(date,league)).fetchone()
+            columns="date,league,scores_json,discovery_json,scores_saved_at,media_saved_at,discovery_saved_at"
+            columns+=",NULL AS media_json" if prefer_catalog else ",media_json"
+            row=conn.execute("SELECT "+columns+" FROM history_day WHERE date=? AND league=?",(date,league)).fetchone()
         if not row:
             base={"date":date,"league":league,"scores":[],"media":[],"discovery":{},"scoresSavedAt":0,"mediaSavedAt":0,"discoverySavedAt":0}
         else:
@@ -1615,12 +1644,7 @@ class HistoryRepository:
             total=int(conn.execute("SELECT COUNT(*) FROM history_catalog_event e"+where,params).fetchone()[0] or 0)
             events=conn.execute("SELECT e.* FROM history_catalog_event e"+where+" ORDER BY e.event_date DESC,e.league,e.event_id LIMIT ? OFFSET ?",[*params,limit,offset]).fetchall()
             keys=[str(r['canonical_event_key']) for r in events]
-            assets=[]
-            if keys:
-                marks=','.join('?' for _ in keys)
-                assets=conn.execute(f"""SELECT em.canonical_event_key,s.*,em.association_confidence,em.association_method,em.association_evidence,em.matcher_version
-                  FROM history_event_media em JOIN history_source_media s ON s.asset_key=em.asset_key
-                  WHERE em.association_state='ASSIGNED' AND s.scope='GAME' AND em.canonical_event_key IN ({marks})""",keys).fetchall()
+            assets=self._inspector_assets(conn, keys, True)
             # The background snapshot uses the header from its first page.
             # Repeating this full join for every page multiplies disk reads.
             join_where=(where.replace(' WHERE ',' AND ',1) if where else '')
@@ -1630,6 +1654,11 @@ class HistoryRepository:
               SUM(CASE WHEN s.runtime_state='FAILED' THEN 1 ELSE 0 END) runtimeFailedAssets
               FROM history_catalog_event e LEFT JOIN history_event_media em ON em.canonical_event_key=e.canonical_event_key AND em.association_state='ASSIGNED'
               LEFT JOIN history_source_media s ON s.asset_key=em.asset_key AND s.scope='GAME' WHERE 1=1 {join_where}""",params).fetchone() if include_global_summary else None
+        rows=self._project_audit_rows(events, assets, current_discovery_version, quality_target)
+        summary=self._audit_summary(rows, total, sums) if include_global_summary else None
+        return {'summary':summary if include_global_summary else None,'rows':rows,'total':total,'limit':limit,'offset':offset,'queryMode':'SQL_PAGE'}
+
+    def _project_audit_rows(self, events, assets, current_discovery_version, quality_target):
         by_event={}
         for row in assets:
             item=self._hydrate_asset(row); item['associationConfidence']=float(row['association_confidence'] or 0); item['associationMethod']=row['association_method']; item['associationEvidence']=row['association_evidence']
@@ -1638,7 +1667,6 @@ class HistoryRepository:
             item['verified']=bool(str(row['validation_state'] or '').upper()=='VERIFIED' and str(row['runtime_state'] or '').upper()!='FAILED' and (youtube_id or item.get('mediaUrl') or item.get('externalUrl')))
             by_event.setdefault(str(row['canonical_event_key']),[]).append(item)
         priority={'gold':4,'green':3,'extended':2,'blue':1,'':0}; rows=[]
-        summary={'games':total,'verifiedAssets':int((sums['verifiedAssets'] if sums else 0) or 0),'candidateAssets':int((sums['candidateAssets'] if sums else 0) or 0),'runtimeFailedAssets':int((sums['runtimeFailedAssets'] if sums else 0) or 0),'tiers':{'gold':0,'green':0,'extended':0,'blue':0},'best':{'gold':0,'green':0,'extended':0,'blue':0,'none':0},'effectiveStatuses':{},'upgradePendingGames':0,'qualityCompleteGames':0,'discoveryPendingGames':0,'noVerifiedMediaGames':0,'greenCoverageGames':0,'greenCoverageByLeague':{},'coverageCompleteGames':0,'coverageCompleteByLeague':{},'summaryMode':'SQL_FAST'}
         for erow in events:
             event=self._load_obj(erow['event_json']); disc=self._load_obj(erow['discovery_json']); event_assets=by_event.get(str(erow['canonical_event_key']),[]); tiers={'gold':[],'green':[],'extended':[],'blue':[]}
             for asset in event_assets: tiers[asset['tier']].append(asset)
@@ -1647,23 +1675,100 @@ class HistoryRepository:
             projected=self._audit_effective_status(erow['discovery_state'],disc,best_tier=best,verified_count=len(verified),current_discovery_version=current_discovery_version,quality_target=quality_target); eff=projected['effectiveStatus']
             catalog_coverage=('COVERAGE_COMPLETE' if projected.get('coverageComplete') else ('UNINDEXED' if projected['discoveryPending'] else ('SEARCHED_EMPTY' if eff=='SEARCHED_EMPTY' else ('CANDIDATE_ONLY' if eff=='CANDIDATE_ONLY' else ('PLAYABLE_PARTIAL' if verified else 'PROVIDER_DEGRADED')))))
             quality_gap='QUALITY_COMPLETE' if projected['qualityComplete'] else ('OPTIONAL_QUALITY_UPGRADE' if projected.get('coverageComplete') else ('REQUIRED_COVERAGE_UPGRADE' if verified else 'NO_PLAYABLE_MEDIA'))
-            # Page-derived semantic counters preserve the established audit contract.
+            rows.append({'date':erow['event_date'],'league':erow['league'],'eventId':erow['event_id'],'canonicalEventKey':erow['canonical_event_key'],'away':away,'home':home,'game':game,'discoveryState':projected['discoveryState'],'effectiveStatus':eff,'catalogCoverageStatus':catalog_coverage,'qualityGapStatus':quality_gap,'bestTier':best or 'none','coverageComplete':projected.get('coverageComplete',False),'qualityComplete':projected['qualityComplete'],'upgradeEligible':projected['upgradeEligible'],'catalogComplete':projected['catalogComplete'],'discoveryPending':projected['discoveryPending'],'discoveryVersion':projected['discoveryVersion'],'currentDiscoveryVersion':projected['currentDiscoveryVersion'],'versionCurrent':projected['versionCurrent'],'nextRetryAt':float(erow['next_retry_at'] or 0),'lastDiscoveryAt':float(erow['last_discovery_at'] or 0),'lastError':str(erow['last_error'] or ''),'tiers':tiers,'verifiedAssetCount':len(verified),'assetCount':len(event_assets)})
+        return rows
+
+    @staticmethod
+    def _audit_summary(rows, total, sums=None):
+        """Direct pages retain SQL totals. The snapshot counts every projected row once."""
+        summary={'games':total,'verifiedAssets':int((sums['verifiedAssets'] if sums else 0) or 0),'candidateAssets':int((sums['candidateAssets'] if sums else 0) or 0),'runtimeFailedAssets':int((sums['runtimeFailedAssets'] if sums else 0) or 0),'tiers':{'gold':0,'green':0,'extended':0,'blue':0},'best':{'gold':0,'green':0,'extended':0,'blue':0,'none':0},'effectiveStatuses':{},'upgradePendingGames':0,'qualityCompleteGames':0,'discoveryPendingGames':0,'noVerifiedMediaGames':0,'greenCoverageGames':0,'greenCoverageByLeague':{},'coverageCompleteGames':0,'coverageCompleteByLeague':{},'summaryMode':'SQL_FAST'}
+        for row in rows:
+            best=row['bestTier']
+            eff=row['effectiveStatus']
+            tiers=row['tiers']
+            verified=row['verifiedAssetCount']
+            if sums is None:
+                summary['verifiedAssets']+=verified
+                summary['candidateAssets']+=row['assetCount']-verified
+                summary['runtimeFailedAssets']+=sum(a.get('runtimeCatalogState')=='FAILED' for group in tiers.values() for a in group)
             for tier_name in summary['tiers']: summary['tiers'][tier_name]+=sum(1 for a in tiers[tier_name] if a.get('verified'))
             summary['best'][best or 'none']=summary['best'].get(best or 'none',0)+1
             summary['effectiveStatuses'][eff]=summary['effectiveStatuses'].get(eff,0)+1
-            if projected['upgradeEligible']: summary['upgradePendingGames']+=1
-            if projected['qualityComplete']: summary['qualityCompleteGames']+=1
-            if projected['discoveryPending']: summary['discoveryPendingGames']+=1
+            if row['upgradeEligible']: summary['upgradePendingGames']+=1
+            if row['qualityComplete']: summary['qualityCompleteGames']+=1
+            if row['discoveryPending']: summary['discoveryPendingGames']+=1
             if not verified: summary['noVerifiedMediaGames']+=1
-            cov=summary['greenCoverageByLeague'].setdefault(erow['league'],{'games':0,'greenGames':0,'greenOrGoldGames':0}); cov['games']+=1
+            cov=summary['greenCoverageByLeague'].setdefault(row['league'],{'games':0,'greenGames':0,'greenOrGoldGames':0}); cov['games']+=1
             if any(a.get('verified') for a in tiers['green']): summary['greenCoverageGames']+=1; cov['greenGames']+=1
             if any(a.get('verified') for a in tiers['green']+tiers['gold']): cov['greenOrGoldGames']+=1
-            cc=summary['coverageCompleteByLeague'].setdefault(erow['league'],{'games':0,'coverageCompleteGames':0}); cc['games']+=1
-            if projected.get('coverageComplete'): summary['coverageCompleteGames']+=1; cc['coverageCompleteGames']+=1
-            rows.append({'date':erow['event_date'],'league':erow['league'],'eventId':erow['event_id'],'canonicalEventKey':erow['canonical_event_key'],'away':away,'home':home,'game':game,'discoveryState':projected['discoveryState'],'effectiveStatus':eff,'catalogCoverageStatus':catalog_coverage,'qualityGapStatus':quality_gap,'bestTier':best or 'none','coverageComplete':projected.get('coverageComplete',False),'qualityComplete':projected['qualityComplete'],'upgradeEligible':projected['upgradeEligible'],'catalogComplete':projected['catalogComplete'],'discoveryPending':projected['discoveryPending'],'discoveryVersion':projected['discoveryVersion'],'currentDiscoveryVersion':projected['currentDiscoveryVersion'],'versionCurrent':projected['versionCurrent'],'nextRetryAt':float(erow['next_retry_at'] or 0),'lastDiscoveryAt':float(erow['last_discovery_at'] or 0),'lastError':str(erow['last_error'] or ''),'tiers':tiers,'verifiedAssetCount':len(verified),'assetCount':len(event_assets)})
-        return {'summary':summary if include_global_summary else None,'rows':rows,'total':total,'limit':limit,'offset':offset,'queryMode':'SQL_PAGE'}
+            cc=summary['coverageCompleteByLeague'].setdefault(row['league'],{'games':0,'coverageCompleteGames':0}); cc['games']+=1
+            if row.get('coverageComplete'): summary['coverageCompleteGames']+=1; cc['coverageCompleteGames']+=1
+        return summary
 
-    def _audit_catalog_fullscan(self, *, date_from="", date_to="", league="", best_tier="", status="", search="", limit=100, offset=0, current_discovery_version=0, quality_target="gold"):
+    @staticmethod
+    def _inspector_assets(conn, keys, hydrate):
+        if not keys:
+            return []
+        fields = ("s.*,em.association_confidence,em.association_method,em.association_evidence,em.matcher_version"
+                  if hydrate else "s.asset_key,s.updated_at,s.validation_state,s.runtime_state,s.verified_at")
+        marks = ','.join('?' for _ in keys)
+        # SQLite may scan every GAME asset for each IN-list page on a cold
+        # database. Force the small set of indexed event links to be the outer
+        # loop before looking up each matching source by primary key.
+        return conn.execute(f"""SELECT em.canonical_event_key,em.updated_at AS link_updated,{fields}
+            FROM history_event_media em INDEXED BY idx_event_media_event
+            CROSS JOIN history_source_media s ON s.asset_key=em.asset_key
+            WHERE em.canonical_event_key IN ({marks}) AND em.association_state='ASSIGNED' AND s.scope='GAME'
+            ORDER BY em.canonical_event_key,em.asset_key""", keys).fetchall()
+
+    def inspector_batch(self, after, upper, prior, *, current_discovery_version, quality_target,
+                        limit=96):
+        """Read one keyset page and hydrate only changed games.
+
+        All writers, including the separate audit service, update event, link or
+        source timestamps. Include explicit failure/validation states and exact
+        asset identities so deletion and replacement also invalidate a game.
+        The page owns a short read-only transaction. No schema migration, writer
+        lock, full-catalog join, deep OFFSET, or cross-page SQLite snapshot.
+        """
+        size=max(1,min(128,int(limit)))
+        full=not prior
+        fields = ("e.*" if full else "e.canonical_event_key,e.league,e.event_id,e.event_date,e.updated_at,"
+                  "e.last_discovery_at,e.next_retry_at,e.discovery_state,e.last_error")
+        with closing(self._read_connect()) as conn:
+            conn.execute("BEGIN")
+            if upper is None:
+                upper=conn.execute("SELECT MAX(rowid) FROM history_catalog_event").fetchone()[0] or 0
+            events=conn.execute(f"""SELECT e.rowid AS rid,{fields} FROM history_catalog_event e
+                WHERE e.rowid>? AND e.rowid<=? ORDER BY e.rowid LIMIT ?""",(after,upper,size)).fetchall()
+            if not events:
+                return upper, upper, {}, []
+            keys=[e['canonical_event_key'] for e in events]
+            assets=self._inspector_assets(conn, keys, full)
+            links={key:[] for key in keys}
+            for item in assets:
+                links[item['canonical_event_key']].append((item['asset_key'],item['link_updated'],item['updated_at'],
+                    item['validation_state'],item['runtime_state'],item['verified_at']))
+            stamps={}
+            changed=[]
+            for e in events:
+                key=e['canonical_event_key']
+                fields=(current_discovery_version,quality_target,e['event_date'],e['league'],e['event_id'],
+                        e['updated_at'],e['last_discovery_at'],e['next_retry_at'],e['discovery_state'],
+                        e['last_error'],links[key])
+                stamp=hashlib.sha256(self._dump(fields).encode('utf-8')).hexdigest()
+                stamps[key]=stamp
+                if stamp!=prior.get(key):
+                    changed.append(key)
+            cursor=events[-1]['rid']
+            if not full and changed:
+                marks=','.join('?' for _ in changed)
+                events=conn.execute(f"SELECT * FROM history_catalog_event WHERE canonical_event_key IN ({marks})",changed).fetchall()
+                assets=self._inspector_assets(conn, changed, True)
+        rows=self._project_audit_rows(events, assets, current_discovery_version, quality_target) if changed else []
+        return cursor, upper, stamps, rows
+
+    def _audit_catalog_fullscan(self, *, date_from="", date_to="", league="", best_tier="", status="", search="", limit=100, offset=0, current_discovery_version=0, quality_target="gold", export=False):
         league=str(league or "").upper(); search=str(search or "").lower(); status=str(status or "").lower(); best_tier=str(best_tier or "").lower(); limit=max(1,min(500,int(limit or 100))); offset=max(0,int(offset or 0))
         clauses=[]; params=[]
         if date_from: clauses.append("event_date>=?"); params.append(str(date_from)[:10])
@@ -1732,14 +1837,22 @@ class HistoryRepository:
               "discoveryState":projected["discoveryState"],"effectiveStatus":eff,"catalogCoverageStatus":catalog_coverage,"qualityGapStatus":quality_gap,"bestTier":best or "none","coverageComplete":projected.get("coverageComplete",False),"qualityComplete":projected["qualityComplete"],"upgradeEligible":projected["upgradeEligible"],"catalogComplete":projected["catalogComplete"],
               "discoveryPending":projected["discoveryPending"],"discoveryVersion":projected["discoveryVersion"],"currentDiscoveryVersion":projected["currentDiscoveryVersion"],"versionCurrent":projected["versionCurrent"],
               "nextRetryAt":float(erow["next_retry_at"] or 0),"lastDiscoveryAt":float(erow["last_discovery_at"] or 0),"lastError":str(erow["last_error"] or ""),"tiers":tiers,"verifiedAssetCount":len(verified),"assetCount":len(event_assets)})
-        total=len(rows); return {"summary":summary,"rows":rows[offset:offset+limit],"total":total,"limit":limit,"offset":offset}
+        total=len(rows); return {"summary":summary,"rows":rows if export else rows[offset:offset+limit],"total":total,"limit":limit,"offset":offset}
 
     def audit_export_rows(self, **filters):
-        filters=dict(filters); filters["limit"]=500; filters["offset"]=0; first=self.audit_catalog(**filters); games=list(first["rows"]); total=int(first["total"] or 0); off=len(games)
-        while off<total:
-            f=dict(filters); f["offset"]=off; chunk=self.audit_catalog(**f)["rows"]
-            if not chunk: break
-            games.extend(chunk); off+=len(chunk)
+        # The export consumes only rows. Skip redundant global aggregate
+        # joins, and never repeat a semantic full scan to slice its next page.
+        filters=dict(filters, limit=500, offset=0)
+        if any(filters.get(k) for k in ("best_tier", "status", "search")):
+            games=self._audit_catalog_fullscan(**filters, export=True)["rows"]
+        else:
+            games=[]
+            while True:
+                page=self.audit_catalog(**filters, include_global_summary=False)
+                games.extend(page["rows"])
+                if not page["rows"] or len(games)>=page["total"]:
+                    break
+                filters["offset"]=len(games)
         out=[]
         for game in games:
             common={"Best Tier":"purple" if game["bestTier"]=="extended" else game["bestTier"],"Audit Status":game["effectiveStatus"].replace("_"," "),"Catalog Coverage Status":game.get("catalogCoverageStatus") or "","Coverage Complete":game.get("coverageComplete",False),"Quality Gap Status":game.get("qualityGapStatus") or "","Discovery Pending":game["discoveryPending"],"Upgrade Pending":game["upgradeEligible"],"Catalog Complete":game["catalogComplete"],"Quality Complete":game["qualityComplete"],"Discovery Version":game["discoveryVersion"],"Current Discovery Version":game["currentDiscoveryVersion"],"Discovery State":game["discoveryState"]}

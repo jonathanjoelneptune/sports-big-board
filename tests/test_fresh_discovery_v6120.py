@@ -31,6 +31,28 @@ ROW = {'id': '401910226', 'espnEventId': '401910226', 'source': 'ESPN', 'date': 
        'league': 'NBA', 'state': {'description':'Final', 'status':'post'}, 'completed': True}
 
 
+class DayStateStatus(unittest.TestCase):
+    def test_provider_states_and_full_time_abbreviation(self):
+        from sbb.day_state import _event_status
+        for row, expected in [
+            ({"status": "Halftime"}, "LIVE"),
+            ({"status": "End of 1st", "state": {"status": "in", "completed": False}}, "LIVE"),
+            ({"status": {"type": {"state": "in", "description": "End of 3rd"}}}, "LIVE"),
+            ({"status": "Final", "state": {"status": "in"}}, "LIVE"),
+            ({"status": "12/31 - 8:15 PM EST", "state": {"status": "pre"}}, "SCHEDULED"),
+            ({"status": "FT"}, "FINAL"),
+            ({"status": "Final/OT"}, "FINAL"),
+            ({"status": {"type": "STATUS_FINAL"}}, "FINAL"),
+            ({"status": "Postponed", "completed": True}, "POSTPONED"),
+            ({"status": "Cancelled", "state": {"status": "post"}}, "CANCELLED"),
+            ({"state": {"status": "post", "completed": True}}, "FINAL"),
+        ]:
+            with self.subTest(row=row):
+                self.assertEqual(_event_status(row), expected)
+                if expected != "FINAL":
+                    self.assertFalse(fresh.final(row))
+
+
 class Finals(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()

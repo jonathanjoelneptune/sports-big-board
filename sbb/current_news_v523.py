@@ -1,7 +1,7 @@
 """Sports Big Board v5.2.11 — rate-limit-aware operator-refreshable Sports Ticker intelligence snapshot.
 
 The interactive board only reads a persisted last-good edition. Collection, rules,
-and the existing OpenAI editorial layer run in a background daemon every 20 minutes.
+and editing run outside the request path. The VM uses the public ticker timer.
 /api/current-news remains as a backwards-compatible alias; /api/sports-ticker is the
 canonical endpoint.
 """
@@ -13,6 +13,8 @@ import json
 import os
 import re
 import sys
+import stat
+from datetime import datetime
 import threading
 import time
 import random
@@ -28,6 +30,7 @@ _STATE_DIR = Path(os.environ.get("SBB_STATE_DIR") or (Path.home() / ".sports-big
 _STATE_PATH = _STATE_DIR / "sports-ticker.json"
 _MIGRATION_PATHS = (_STATE_DIR / "sports-ticker-v524.json", _STATE_DIR / "key-info-intelligence-v523.json")
 _REFRESH_SECONDS = 20 * 60
+_VM_EDITION = Path("/var/cache/sbb-ticker/sports-ticker.json")
 _MAX_ROWS = 180
 _OPENAI_BATCH_SIZE = 20
 _OPENAI_MAX_CANDIDATES_AUTO = 20
@@ -477,16 +480,87 @@ def _start_manual_refresh(server):
         threading.Thread(target=_manual_refresh_worker,args=(server,requested),daemon=True,name="sbb-sports-ticker-manual-v5211").start()
         return True,requested
 
+def _verified_time(value, now):
+    stamp = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    if stamp.tzinfo is None or not -60 <= now - stamp.timestamp() <= 86400:
+        raise ValueError("Invalid ticker timestamp")
+    return stamp.timestamp()
+
+
+def _vm_edition():
+    """Serve just the timer's public document. Never run discovery from an HTTP request."""
+    try:
+        fd = os.open(_VM_EDITION, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
+        with os.fdopen(fd, "rb") as f:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_size > 1024 * 1024:
+                return None
+            edition = json.loads(f.read(1024 * 1024))
+        if not isinstance(edition, dict) or edition.get("trigger") != "vm_timer" or int(edition["schemaVersion"]) < 11:
+            return None
+        now = time.time()
+        _verified_time(edition["checkedAt"], now)
+        _verified_time(edition["generatedAt"], now)
+        count = 0
+        for group in edition["leagues"] + edition.get("specialEvents", []):
+            current = []
+            for row in group["items"]:
+                try:
+                    _verified_time(row["occurredAt"], now)
+                except (ValueError, KeyError):
+                    continue
+                if row.get("headline") and any(str(src.get("url", "")).startswith(("https://", "http://"))
+                                               for src in row.get("sources", []) if isinstance(src, dict)):
+                    current.append(row)
+            group["items"] = current
+            count += len(current)
+        if 0 < count <= 150:
+            return dict(edition, ok=True, headlineCount=count)
+    except (ValueError, OSError, OverflowError, KeyError, TypeError, AttributeError, RecursionError):
+        pass
+    return None
+
+
+def _sync_vm_ticker():
+    """Keep older clients in sync with the timer without querying providers or SQLite."""
+    edition = _vm_edition()
+    if not edition:
+        _STATE["lastError"] = "Waiting for a verified public ticker edition"
+        return
+    checked = _verified_time(edition["checkedAt"], time.time())
+    rows = [dict(item, league=group.get("league") or group.get("name"), title=item["headline"],
+                 publishedAt=item["occurredAt"], eventType=item.get("type", "UPDATE"),
+                 source="VM_PUBLIC_TICKER", verifiedPlayable=False, contextOnly=True)
+            for group in edition["leagues"] + edition.get("specialEvents", []) for item in group["items"]]
+    with _CACHE_LOCK:
+        if checked >= float(_CACHE.get("savedAt") or 0):
+            if checked > float(_CACHE.get("savedAt") or 0):
+                _STATE["revision"] += 1
+            _CACHE.update(data=rows, source="VM_PUBLIC_TICKER", savedAt=checked,
+                          sourceSignature=edition.get("sourceCandidateHash", ""))
+    _STATE.update(lastRefreshAt=checked, lastError="")
+
+
 def _worker():
     if _STOP.wait(3.0): return
+    next_refresh = 0
     while not _STOP.is_set():
         if _SERVER:
             try:
-                if hasattr(_SERVER,"_history_worker_beat"): _SERVER._history_worker_beat("integrity-sports-ticker","integrity:sports-ticker")
-                _refresh(_SERVER,force=False)
-                if hasattr(_SERVER,"_history_worker_beat"): _SERVER._history_worker_beat("integrity-sports-ticker","integrity:idle",progress=True)
-            except Exception as exc: _STATE["lastError"]=f"worker: {type(exc).__name__}: {exc}"[:300]
-        _STOP.wait(_REFRESH_SECONDS)
+                beat = getattr(_SERVER, "_history_worker_beat", None)
+                due = time.monotonic() >= next_refresh
+                if due:
+                    if beat: beat("integrity-sports-ticker", "integrity:sports-ticker")
+                    if getattr(_SERVER, "CLOUD_MODE", False):
+                        _sync_vm_ticker()
+                    else:
+                        _refresh(_SERVER, force=False)
+                        next_refresh = time.monotonic() + _REFRESH_SECONDS
+                if beat: beat("integrity-sports-ticker", "integrity:idle", progress=due)
+            except Exception as exc:
+                _STATE["lastError"] = f"worker: {type(exc).__name__}"
+        # A real heartbeat is separate from the source verification timestamp.
+        if _STOP.wait(60): return
 
 def _response():
     with _CACHE_LOCK:
@@ -505,7 +579,7 @@ def _install_into_server():
         time.sleep(.2)
     if not server: return
     _SERVER=server
-    if not _CACHE.get("data"):
+    if not getattr(server, "CLOUD_MODE", False) and not _CACHE.get("data"):
         try:
             seeded=_normalize(_raw_rows(server),"RULES_SPORTS_TICKER")
             if seeded:_persist(seeded,"RULES_SPORTS_TICKER",_signature(seeded))
@@ -515,6 +589,10 @@ def _install_into_server():
         old_get=Handler.do_GET;old_post=getattr(Handler,"do_POST",None)
         def do_GET(self):
             parsed=urlparse(self.path)
+            if parsed.path == "/api/ticker/edition":
+                public = _vm_edition()
+                return server.send_json(self, public or {"ok": False, "error": "TICKER_PENDING"},
+                                        200 if public else 503, {"Cache-Control": "no-store"})
             if parsed.path in {"/api/sports-ticker","/api/current-news"}:
                 _STATE["served"]+=1;payload=_response()
                 return server.send_json(self,payload,200,{"Cache-Control":"no-store","X-SBB-Sports-Ticker":payload.get("source","SPORTS_TICKER")})

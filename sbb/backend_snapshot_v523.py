@@ -27,7 +27,7 @@ _BUILD_LOCK = threading.Lock()
 _INSTALLED = False
 _SERVER = None
 _STOP = threading.Event()
-_CACHE = {"generatedAt": 0.0, "base": {}, "rows": [], "total": 0}
+_CACHE = {"generatedAt": 0.0, "base": {}, "rows": [], "total": 0, "stamps": {}, "fullAt": 0}
 _STATE = {
     "version": VERSION,
     "installed": False,
@@ -53,6 +53,8 @@ def _load_disk():
             _CACHE = {
                 "generatedAt": float(payload.get("generatedAt") or 0),
                 "base": dict(payload.get("base") or {}),
+                "stamps": dict(payload.get("stamps") or {}),
+                "fullAt": float(payload.get("fullAt") or 0),
                 "rows": [dict(x) for x in payload.get("rows") if isinstance(x, dict)],
                 "total": int(payload.get("total") or len(payload.get("rows") or [])),
             }
@@ -68,8 +70,17 @@ def _persist(payload):
     try:
         _SNAPSHOT_PATH.parent.mkdir(parents=True, exist_ok=True)
         tmp = _SNAPSHOT_PATH.with_suffix(".tmp.gz")
-        with gzip.open(tmp, "wt", encoding="utf-8", compresslevel=4) as fh:
-            json.dump(payload, fh, ensure_ascii=False, separators=(",", ":"), default=str)
+        # Encode one game at a time. json.dump over a large nested graph emits
+        # millions of tiny writes. json.dumps on the full graph doubles peak RAM.
+        with gzip.open(tmp, "wb", compresslevel=1) as fh:
+            header = {k: v for k, v in payload.items() if k != "rows"}
+            encode = lambda obj: json.dumps(obj, ensure_ascii=False, separators=(",", ":"), default=str).encode()
+            fh.write(encode(header)[:-1] + b',"rows":[')
+            for i, row in enumerate(payload["rows"]):
+                if i:
+                    fh.write(b",")
+                fh.write(encode(row))
+            fh.write(b"]}")
         os.replace(tmp, _SNAPSHOT_PATH)
         return True
     except Exception as exc:
@@ -92,67 +103,84 @@ def _audit_page(server, offset, limit=500):
         ) or {}
 
 
+def _beat(server, phase, **fields):
+    callback = getattr(server, "_history_worker_beat", None)
+    if callback:
+        callback("integrity-backend-snapshot", "integrity:" + phase, **fields)
+
+
 def _build(server):
     if not _BUILD_LOCK.acquire(blocking=False):
         return False
     started = time.perf_counter()
-    _STATE["building"] = True
+    _STATE.update(building=True, scannedRows=0)
     try:
-        try:
-            if server and hasattr(server,"_history_worker_beat"):
-                server._history_worker_beat("integrity-backend-snapshot","integrity:materializing")
-        except Exception:
-            pass
+        repo = server.HISTORY_REPOSITORY
+        with _CACHE_LOCK:
+            full_at = float(_CACHE.get("fullAt") or 0)
+            previous = {r['canonicalEventKey']: r for r in _CACHE['rows'] if r.get('canonicalEventKey')}
+            signatures = _CACHE.get('stamps') or {}
+        # Force a periodic complete replay for legacy writers which do not
+        # consistently advance timestamps. Older snapshots have no stamps.
+        reuse = bool(signatures and 0 <= time.time() - full_at < 6 * 3600)
+        prior = {k: v for k, v in signatures.items() if k in previous} if reuse else {}
+        stamps = {}
         rows = []
-        base = {}
-        offset = 0
-        total = None
-        # 500-row query pages bound SQLite working-set and release the GIL/reader
-        # connection between pages. This is daemon work only.
+        changed_count = 0
+        cursor, upper = 0, None
         while not _STOP.is_set():
-            if offset and _interactive_recent(server, 8.0):
-                # Pause instead of discarding partially assembled work. No
-                # SQLite transaction or maintenance lock is held here.
-                if hasattr(server, "_history_worker_beat"):
-                    server._history_worker_beat("integrity-backend-snapshot", "integrity:yield-interactive", blocked=True)
-                _STOP.wait(2.0)
-                continue
-            if hasattr(server, "_history_worker_beat"):
-                server._history_worker_beat("integrity-backend-snapshot", "integrity:materializing", current=str(offset))
-            page = _audit_page(server, offset, 500)
-            page_rows = [dict(x) for x in (page.get("rows") or []) if isinstance(x, dict)]
-            if not base:
-                base = {k: copy.deepcopy(v) for k, v in page.items() if k not in {"rows", "offset", "limit"}}
-            if total is None:
-                try:
-                    total = int(page.get("total") or 0)
-                except Exception:
-                    total = 0
-            rows.extend(page_rows)
-            if not page_rows:
+            # Keep the only unaudited part of a cycle to one bounded keyset
+            # page. Wait briefly for archival work, never for an entire import.
+            busy = _interactive_recent(server)
+            _beat(server, "materializing", current=str(len(rows)))
+            acquired = repo.background_scan.acquire(timeout=0.1)
+            try:
+                cursor, upper, batch, changed = repo.inspector_batch(
+                    cursor, upper, prior, limit=48 if busy else 96,
+                    current_discovery_version=getattr(server, "HISTORY_DISCOVERY_VERSION", 0),
+                    quality_target=getattr(server, "HISTORY_QUALITY_TARGET_TIER", "gold"),
+                )
+            finally:
+                if acquired:
+                    repo.background_scan.release()
+            refreshed = {row['canonicalEventKey']: row for row in changed}
+            for key, stamp in batch.items():
+                if key in stamps:
+                    raise RuntimeError("Duplicate catalog key during snapshot")
+                rows.append(refreshed[key] if key in refreshed else previous[key])
+                stamps[key] = stamp
+            changed_count += len(refreshed)
+            _STATE["scannedRows"] = len(rows)
+            if cursor >= upper:
                 break
-            offset += len(page_rows)
-            if total and offset >= total:
-                break
-            # Cooperative yield: this builder is lower priority than ribbon/Game Center.
-            time.sleep(0.035)
+            # Always make progress under continuous viewing. Never sleep
+            # while holding a SQLite transaction or a maintenance lock.
+            _STOP.wait(0.1 if busy or not acquired else 0.004)
 
         if _STOP.is_set():
             return False
+        rows.sort(key=lambda r: (r['league'], r['eventId']))
+        rows.sort(key=lambda r: r['date'], reverse=True)
+        _beat(server, "summarizing", current=str(len(rows)))
+        base = {"queryMode": "SQL_PAGE", "summary": repo._audit_summary(rows, len(rows))}
         generated = time.time()
-        payload = {"version": VERSION, "generatedAt": generated, "base": base, "rows": rows, "total": len(rows)}
-        _persist(payload)
+        if not reuse:
+            full_at = generated
+        payload = {"version": VERSION, "generatedAt": generated, "base": base, "rows": rows,
+                   "total": len(rows), "stamps": stamps, "fullAt": full_at}
+        # A no-op check may update freshness in RAM without rewriting the
+        # entire disk cache. Always retry persistence after an I/O failure.
+        dirty = not reuse or changed_count or len(stamps) != len(signatures) or _STATE["lastError"]
+        saved = not dirty or _persist(payload)
         with _CACHE_LOCK:
-            _CACHE.update(generatedAt=generated, base=base, rows=rows, total=len(rows))
+            _CACHE.update(payload)
             _STATE.update(
-                ready=True, generatedAt=generated, rows=len(rows),
-                buildMs=round((time.perf_counter() - started) * 1000, 1), lastError="",
+                ready=True, generatedAt=generated, rows=len(rows), hydratedRows=changed_count,
+                reusedRows=len(rows)-changed_count, fullAt=full_at,
+                buildMs=round((time.perf_counter() - started) * 1000, 1),
+                lastError="" if saved else _STATE["lastError"],
             )
-        try:
-            if server and hasattr(server,"_history_worker_beat"):
-                server._history_worker_beat("integrity-backend-snapshot","integrity:idle",progress=True)
-        except Exception:
-            pass
+        _beat(server, "idle", progress=True, current="")
         return True
     except Exception as exc:
         _STATE["lastError"] = f"build: {type(exc).__name__}: {exc}"[:300]
@@ -277,17 +305,9 @@ def _worker():
             if _STOP.wait(min(60, delay)):
                 return
             delay -= 60
-        if _SERVER:
-            while _interactive_recent(_SERVER, 8.0) and not _STOP.is_set():
-                try:
-                    if hasattr(_SERVER, "_history_worker_beat"):
-                        _SERVER._history_worker_beat("integrity-backend-snapshot", "integrity:yield-interactive", blocked=True)
-                except Exception:
-                    pass
-                _STOP.wait(4.0)
-            if not _STOP.is_set():
-                _build(_SERVER)
-        delay = 300.0
+        if _SERVER and not _STOP.is_set():
+            _build(_SERVER)
+        delay = 60.0 if _STATE["lastError"] else 300.0
 
 
 def _install_into_server():
@@ -318,18 +338,17 @@ def _install_into_server():
             parsed = urlparse(self.path)
             if parsed.path == "/api/history/audit":
                 with _CACHE_LOCK:
-                    ready = bool(_CACHE.get("rows"))
+                    ready = _STATE["ready"]
                 if ready:
                     _STATE["served"] += 1
                     return server.send_json(self, _payload(parse_qs(parsed.query)), 200, {
                         "Cache-Control": "no-store",
                         "X-SBB-Backend-Snapshot": VERSION,
                     })
-                # First-ever migration has no materialized file yet. Preserve
-                # correctness by allowing the old endpoint once while the daemon
-                # creates the persistent snapshot. Every later request is RAM-only.
-                _STATE["liveFallbacks"] += 1
-                return old_get(self)
+                # Never launch a second full scan on the HTTP thread.
+                return server.send_json(self, {"ok": True, "pending": True, "materialized": False,
+                    "version": server.APP_VERSION, "rows": [], "total": 0, "summary": {}},
+                    202, {"Cache-Control": "no-store", "Retry-After": "5"})
             if parsed.path == "/api/backend-snapshot/status":
                 with _CACHE_LOCK:
                     status = copy.deepcopy(_STATE)

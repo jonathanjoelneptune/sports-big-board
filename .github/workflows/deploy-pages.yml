@@ -157,7 +157,7 @@ jobs:
   backend:
     name: Deploy cloud backend
     runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.runner_image || 'ubuntu-latest' }}
-    # Keep the transport alive for large, quiesced SQLite catalogs.
+    # Keep the transport alive for online SQLite integrity checks.
     timeout-minutes: 65
     needs: [classify, verify]
     if: ${{ needs.classify.outputs.backend_required == 'true' && needs.classify.outputs.verify_only != 'true' }}

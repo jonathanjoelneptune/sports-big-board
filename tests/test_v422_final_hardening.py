@@ -71,7 +71,8 @@ class V422WorkerHealthTests(unittest.TestCase):
         src=(ROOT/'server.py').read_text(encoding='utf-8')
         block=src[src.index('def history_schedule_sync_worker():'):src.index('def _game_media_source_registry():')]
         self.assertIn("_history_worker_beat('schedule-sync',phase='sleeping'",block)
-        self.assertIn('wake=time.time()+HISTORY_SCHEDULE_SYNC_INTERVAL',block)
+        self.assertIn('wake=time.monotonic()+HISTORY_SCHEDULE_SYNC_INTERVAL',block)
+        self.assertIn('min(wake,active_due)-time.monotonic()',block)
 
 
 class V422GameCenterBoundaryTests(unittest.TestCase):

@@ -90,7 +90,8 @@ class V4124HistoricalRibbonTests(unittest.TestCase):
         self.assertIn('6500',app)
         self.assertIn("source:'CATALOG_RIBBON'",app)
         self.assertIn("hydrateScoreDateFromHistory(date,{scores:false})",app)
-        self.assertIn('Historical catalog unavailable — tap the date to retry',app)
+        self.assertIn("HISTORICAL_SCORE_LOAD_ERRORS.set(date,String(err?.message||err||'Historical catalog unavailable'))",app)
+        self.assertIn("historyError||transientStoreError?'Score inventory temporarily unavailable — retrying preserves last-known-good games'",app)
 
     def test_today_key_info_paints_cache_before_forced_refresh(self):
         root=Path(__file__).resolve().parents[1]
