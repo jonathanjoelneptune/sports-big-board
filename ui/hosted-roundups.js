@@ -59,9 +59,10 @@
         <button type="button" id="sbbRoundupsClose" aria-label="Close roundups">×</button>
       </header>
       <div class="ru-filters">
-        <div class="ru-period" role="group" aria-label="Show frequency">
+        <div class="ru-period" role="group" aria-label="Browse roundups">
           <button type="button" data-roundups-period="day" aria-pressed="true">Daily</button>
           <button type="button" data-roundups-period="week" aria-pressed="false">Weekly</button>
+          <button type="button" data-roundups-period="commentary" aria-pressed="false">Commentary</button>
         </div>
         <select id="sbbRoundupsLeague" aria-label="League">
           <option value="ALL">All leagues</option><option>NFL</option><option>NBA</option>
@@ -74,6 +75,10 @@
         </div>
         <button type="button" id="sbbRoundupsRecent" aria-pressed="false">Recent shows</button>
       </div>
+      <div class="ru-find" hidden>
+        <input type="search" id="ruSearch" autocomplete="off" placeholder="Find a team or show" aria-label="Find a team or show">
+        <button type="button" id="ruApproved" aria-pressed="false">Gold only</button>
+      </div>
       <div class="ru-body">
         <p id="sbbRoundupsStatus" role="status" aria-live="polite" aria-atomic="true"></p>
         <div id="sbbRoundupsResults"></div>
@@ -85,7 +90,14 @@
     const recent = byId('sbbRoundupsRecent'), status = byId('sbbRoundupsStatus');
     const results = byId('sbbRoundupsResults');
     const toggles = [...panel.querySelectorAll('[data-roundups-period]')];
-    let period = 'day', latest = false, ticket = 0;
+    const search = byId('ruSearch'), approved = byId('ruApproved');
+    const findBar = panel.querySelector('.ru-find');
+    let period = 'day', latest = false, ticket = 0, segments = [], partial = false;
+    const activeFilter = () => toggles.find(btn => btn.dataset.roundupsPeriod === period);
+    const clipKey = (e,c) => [e.youtubeId, c.canonicalEventKey, c.date, c.startSeconds, c.endSeconds].join('/');
+    const gold = (e,c) => c.verifiedPlayable === true && c.narrationVerified === true &&
+      window.SBB_HOSTED_CATALOG.isApproved(e,c);
+    const canReview = (e,c) => window.SBB_CHAPTER_REVIEW?.eligible(e,c) === true;
 
     function focus(target) {
       if (window.SBB_INPUT_OWNERSHIP?.current() === 'controller') {
@@ -105,6 +117,17 @@
       const current = ticket;
       button.disabled = true;
       try {
+        // A viewer can leave this panel open longer than the short catalog cache.
+        // Recheck the original decision and bounds, never substitute another clip.
+        const catalog = window.SBB_HOSTED_CATALOG;
+        if (catalog.isApproved?.(episode,chapter) === false) {
+          await catalog.list(chapter?.date || episode.date, chapter ? 'game' : episode.period, 'ALL', {refresh:true});
+          if (current !== ticket || !panel.open) return;
+          if (!catalog.isApproved(episode,chapter)) {
+            await load(true, chapter ? clipKey(episode,chapter) : null);
+            return;
+          }
+        }
         const playing = await window.SBB_HOSTED_PLAYER.play(episode, chapter);
         if (!playing) throw new Error('Playback unavailable');
         if (current === ticket && panel.open) panel.close();
@@ -129,7 +152,8 @@
       external.setAttribute('aria-label', 'Open ' + name + timestamp + ' on YouTube in a new tab');
       external.append(make('span', 'ru-platform', chapter ? 'YouTube' : 'Open on YouTube'));
       const verified = chapter
-        ? chapter.verifiedPlayable === true && chapter.narrationVerified === true
+        ? period === 'commentary' ? gold(episode,chapter)
+          : chapter.verifiedPlayable === true && chapter.narrationVerified === true
         : episode.verifiedPlayable === true;
       let target = external;
       if (verified && typeof window.SBB_HOSTED_PLAYER?.play === 'function' &&
@@ -145,20 +169,36 @@
         const range = timecode(chapter.startSeconds) + '–' + timecode(chapter.endSeconds);
         const when = make('span', 'ru-time', range);
         const review = window.SBB_CHAPTER_REVIEW;
-        const reload = () => { if (panel.open) load(true); };
+        const identity = clipKey(episode,chapter);
+        row.dataset.clipKey = identity;
+        const reload = () => { if (panel.open) load(true,identity); };
+        const onDevice = review?.scope?.(episode,chapter) === 'device';
         if (target === external && review?.eligible(episode,chapter) && !verified) {
-          target = action('', () => review.open(episode,chapter,range,reload),'ru-review');
+          target = action('', () => {
+            if (!canReview(episode,chapter) || gold(episode,chapter)) return reload();
+            review.open(episode,chapter,range,reload);
+          },'ru-review');
           target.setAttribute('aria-label', 'Review ' + name + ' for Gold');
           row.append(target);
         } else if (target !== external && chapter.localReview) {
           const undo = action('Undo', async () => { await review.forget(episode,chapter); reload(); });
-          undo.setAttribute('aria-label','Remove Gold in this tab for ' + name);
+          undo.setAttribute('aria-label','Remove Gold ' + (onDevice ? 'on this device' : 'in this tab') + ' for ' + name);
           row.append(undo);
         }
         if (target !== external && verified) {
-          text.append(make('small','ru-gold',chapter.localReview ? 'Gold · This tab' : 'Gold'));
+          text.append(make('small','ru-gold',chapter.localReview ? (onDevice ? 'Gold · This device' : 'Gold · This tab') : 'Gold'));
         }
-        target.prepend(when, text);
+        if (period === 'commentary') {
+          const show = make('span','ru-show-name',episode.program || episode.title);
+          const length = timecode(chapter.endSeconds - chapter.startSeconds);
+          text.replaceChildren(show,make('small','ru-range',length + ' · ' + range),
+            ...text.querySelectorAll('.ru-gold'));
+          const verb = target === external ? 'YouTube' : verified ? 'Play' : 'Preview';
+          target.setAttribute('aria-label',verb + ' ' + name + ' on ' + show.textContent + ', ' + length);
+          if (target === external) target.prepend(text);
+          else target.prepend(text,make('span','ru-verb',verb));
+          external.setAttribute('title','Opens at ' + timecode(chapter.startSeconds) + ' and continues beyond the game');
+        } else target.prepend(when, text);
       }
       row.append(external);
       return row;
@@ -198,7 +238,85 @@
       return item;
     }
 
+    // Combine recent shows only when this view opens. An explicit date is
+    // always a game date, even for an overnight show or a weekly roundup.
+    async function readSegments(refresh) {
+      const catalog = window.SBB_HOSTED_CATALOG;
+      const lg = league.value;
+      const requests = latest
+        ? ['day','week'].map(kind => catalog.list('',kind,lg,{refresh}))
+        : [catalog.list(date.value,'game',lg,{refresh})];
+      const responses = await Promise.allSettled(requests);
+      const good = responses.filter(r => r.status === 'fulfilled' && r.value?.ok && r.value.ready);
+      if (!good.length) throw Error('Commentary unavailable');
+      const unique = new Map();
+      for (const {value} of good) for (const e of value.episodes) for (const c of e.chapters) {
+        if (!c.away || !c.home || !destination(e,c) || (lg !== 'ALL' && c.league !== lg) ||
+            (!latest && c.date !== date.value) || (!gold(e,c) && !canReview(e,c))) continue;
+        unique.set(clipKey(e,c),{e,c});
+      }
+      return {items:[...unique.values()], partial:good.length !== requests.length};
+    }
+
+    function renderSegments() {
+      if (period !== 'commentary') return;
+      const words = search.value.trim().toLowerCase().split(/\s+/);
+      const onlyGold = approved.getAttribute('aria-pressed') === 'true';
+      const groups = new Map();
+      let ready = 0, total = 0;
+      for (const {e,c} of segments) {
+        const verified = gold(e,c);
+        if (!verified && (onlyGold || !canReview(e,c))) continue;
+        const fields = [c.league,c.away,c.home,e.source,e.program,
+          e.program?.includes('Scott Van Pelt') ? 'SVP' : ''].join(' ').toLowerCase();
+        if (!words.every(word => fields.includes(word))) continue;
+        const id = c.date + '/' + c.canonicalEventKey;
+        if (!groups.has(id)) groups.set(id,{game:c,clips:[],verified:false});
+        const group = groups.get(id);
+        group.clips.push({e,c,verified});
+        if (verified) { ready++; group.verified=true; }
+        total++;
+      }
+      const ordered = [...groups.values()].sort((a,b) => Number(b.verified)-Number(a.verified) ||
+        b.game.date.localeCompare(a.game.date) || a.game.league.localeCompare(b.game.league));
+      const cards = ordered.map(({game,clips}) => {
+        const article = make('article','ru-game');
+        const heading = make('header','ru-game-heading');
+        heading.append(make('p','ru-game-meta',game.league + ' · ' + label(game.date)),
+          make('h3','',game.away + ' vs ' + game.home));
+        article.append(heading);
+        for (const {e,c} of clips.sort((a,b) => Number(b.verified)-Number(a.verified))) {
+          article.append(controls(e,c,destination(e,c)));
+        }
+        return article;
+      });
+      const summary = total
+        ? groups.size + (groups.size===1 ? ' game' : ' games') + ' · ' + total +
+          (total===1 ? ' segment' : ' segments') + ' · ' + ready + ' Gold'
+        : onlyGold ? 'No confirmed Gold clips for these filters.' :
+          search.value.trim() ? 'No matching teams or shows.' :
+          latest ? 'No recent game segments available for review.' : 'No game segments for ' + label(date.value) + '.';
+      status.textContent = summary + (partial ? ' Some shows could not load.' : '');
+      results.replaceChildren();
+      if (partial) results.append(action('Retry missing shows',()=>load(true)));
+      if (total) {
+        const note = make('p','ru-note','Preview stops at the end of the game segment. YouTube continues into the next segment.');
+        results.append(note,...cards);
+      } else {
+        if (onlyGold || search.value.trim()) results.append(action('Show all segments',()=>{
+          search.value=''; approved.setAttribute('aria-pressed','false'); focus(search); renderSegments();
+        }));
+        else if (!latest) results.append(action('Browse recent segments',()=>{ latest=true; load(); }));
+        else results.append(action('Browse shows',()=>{choosePeriod('day'); load();}));
+      }
+    }
+
     function choosePeriod(value) {
+      if (period !== value && (period === 'commentary' || value === 'commentary')) {
+        latest = value === 'commentary';
+        search.value = '';
+        approved.setAttribute('aria-pressed','false');
+      }
       period = value;
       // Preserve the existing NBA and NFL shortcuts.
       if ((period === 'week' && league.value === 'NBA') ||
@@ -207,15 +325,19 @@
 
     function updateControls() {
       const weekly = period === 'week';
+      const commentary = period === 'commentary';
+      findBar.hidden = !commentary;
+      panel.dataset.view = period;
+      recent.textContent = commentary ? 'Recent segments' : 'Recent shows';
       toggles.forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.roundupsPeriod === period)));
       recent.setAttribute('aria-pressed', String(latest));
-      date.setAttribute('aria-label', weekly ? 'Week ending' : 'Show date');
+      date.setAttribute('aria-label', weekly ? 'Week ending' : commentary ? 'Game date' : 'Show date');
       prev.setAttribute('aria-label', weekly ? 'Previous week' : 'Previous day');
       next.setAttribute('aria-label', weekly ? 'Next week' : 'Next day');
       next.disabled = date.value >= date.max;
     }
 
-    async function load(refresh = false) {
+    async function load(refresh = false, restore = null) {
       const id = ++ticket;
       const isCurrent = () => id === ticket && panel.open;
       const request = when => window.SBB_HOSTED_CATALOG.list(when, period, league.value, {refresh});
@@ -224,13 +346,27 @@
       const range = period === 'week' ? label(shift(date.value, -6)) + ' – ' + label(date.value) : label(date.value);
       const empty = 'No ' + which + ' for ' + range + '. ';
       updateControls();
-      if (results.contains(document.activeElement)) focus(toggles[period === 'week' ? 1 : 0]);
+      const scroller = getComputedStyle(panel).display === 'block' ? panel : status.parentElement;
+      const scroll = restore ? scroller.scrollTop : 0;
+      if (results.contains(document.activeElement)) focus(activeFilter());
+      segments = [];
+      search.disabled = approved.disabled = true;
       results.replaceChildren();
       results.setAttribute('aria-busy', 'true');
       status.parentElement.scrollTop = 0;
       status.textContent = 'Loading ' + which + '…';
       let fallback = false;
       try {
+        if (period === 'commentary') {
+          status.textContent = 'Looking for game segments…';
+          const list = await readSegments(refresh);
+          if (!isCurrent()) return;
+          segments = list.items;
+          partial = list.partial;
+          search.disabled = approved.disabled = false;
+          renderSegments();
+          return;
+        }
         let data = await request(latest ? '' : date.value);
         if (!isCurrent()) return;
         if (data.ok && data.ready && !latest && data.episodes.length === 0) {
@@ -263,13 +399,22 @@
       } catch (_) {
         if (!isCurrent()) return;
         results.replaceChildren(action('Try again', () => load(true)));
-        status.textContent = (fallback ? empty : '') + 'Could not load ' + (fallback ? 'recent shows.' : 'shows.');
+        status.textContent = period === 'commentary' ? 'Could not load game segments.' : (fallback ? empty : '') + 'Could not load ' + (fallback ? 'recent shows.' : 'shows.');
       } finally {
-        if (isCurrent()) results.setAttribute('aria-busy', 'false');
+        if (isCurrent()) {
+          results.setAttribute('aria-busy', 'false');
+          if (restore) {
+            const row = [...results.querySelectorAll('[data-clip-key]')].find(n=>n.dataset.clipKey===restore);
+            scroller.scrollTop = scroll;
+            const target = row?.querySelector('button,a');
+            if (target) {focus(target); target.scrollIntoView({block:'nearest'});}
+            else focus(activeFilter());
+          }
+        }
       }
     }
 
-    function open() {
+    function open(commentary = false) {
       if (panel.open) return;
       const board = byId('scoreDatePicker');
       const today = new Date();
@@ -281,10 +426,11 @@
       league.value = ['NFL','NBA','NHL','MLB','EPL','MLS','NCAAF'].includes(selected) ? selected : 'ALL';
       period = league.value === 'NFL' ? 'week' : 'day';
       latest = false;
+      if (commentary === true) choosePeriod('commentary');
       window.SBB_CURATED_BROWSE?.close?.();
       trigger.setAttribute('aria-expanded','true');
       panel.showModal();
-      focus(toggles[period === 'week' ? 1 : 0]);
+      focus(activeFilter());
       return load();
     }
 
@@ -293,7 +439,7 @@
       load();
     });
     league.addEventListener('change', () => {
-      if (league.value !== 'ALL') period = league.value === 'NFL' ? 'week' : 'day';
+      if (period !== 'commentary' && league.value !== 'ALL') period = league.value === 'NFL' ? 'week' : 'day';
       load();
     });
     date.addEventListener('change', () => {
@@ -309,7 +455,14 @@
       load();
     });
     recent.addEventListener('click', () => { latest = !latest; load(); });
-    trigger.addEventListener('click', open);
+    search.addEventListener('input', () => {status.parentElement.scrollTop=0; renderSegments();});
+    approved.addEventListener('click', () => {
+      approved.setAttribute('aria-pressed', String(approved.getAttribute('aria-pressed') !== 'true'));
+      status.parentElement.scrollTop=0;
+      renderSegments();
+    });
+    window.addEventListener('sbb:gold-storage', () => { if (panel.open) load(true); });
+    trigger.addEventListener('click', () => open());
     byId('sbbRoundupsClose').addEventListener('click', () => panel.close());
     panel.addEventListener('close', () => {
       if (panel.open) return;
@@ -320,7 +473,7 @@
     // Board-level Space and arrow shortcuts must not seek while editing filters.
     panel.addEventListener('keydown', event => event.stopPropagation());
     trigger.addEventListener('keydown', event => event.stopPropagation());
-    window.SBB_HOSTED_ROUNDUPS = Object.freeze({open, close:() => panel.close()});
+    window.SBB_HOSTED_ROUNDUPS = Object.freeze({open, commentary:()=>open(true), close:() => panel.close()});
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount, {once:true});
   else mount();

@@ -2,7 +2,7 @@
    never the browser's conversion of the publisher's upload timestamp. */
 (()=>{
   'use strict';
-  const cache=new Map(), inFlight=new Map();
+  const cache=new Map(), inFlight=new Map(), activeReviews=new Set();
   const knownShows=new Set();
   const isProgram=id=>knownShows.has(id);
   const leagues=new Set(['NBA','NFL','NHL','MLB','EPL','MLS','NCAAF']);
@@ -81,34 +81,52 @@
       const episodes=Object.freeze(data.episodes.map(normalize).filter(Boolean));
       const payload=Object.freeze({...data,episodes});
       cache.delete(key);
-      cache.set(key,{seq,period,date,league,payload,until:Date.now()+(data.ready?age:3000)});
+      const entry={seq,period,date,league,payload,until:Date.now()+(data.ready?age:3000)};
+      cache.set(key,entry);
+      if(data.ready)for(const review of activeReviews)review(entry);
       while(cache.size>24)cache.delete(cache.keys().next().value);
       return payload;
     }).finally(()=>inFlight.delete(key));
     inFlight.set(key,promise);
     return promise;
   }
-  // Resolve against the newest matching response. Never trust a media object
-  // restored from a generic queue, localStorage or a stale DOM button.
+  // Only a matching response can change a review. Recent shows are capped,
+  // so an episode missing from that list is not evidence of revocation.
+  function decision(entry,e,c){
+    if(!entry.payload.ready||!['ALL',c?.league||e.league].includes(entry.league))return null;
+    if(entry.period==='game'&&(!c||entry.date!==c.date))return null;
+    const episode=entry.payload.episodes.find(x=>x.youtubeId===e.youtubeId&&x.league===e.league&&x.date===e.date&&x.period===e.period);
+    if(!episode)return entry.period==='game'||entry.period===e.period&&entry.date===e.date?false:null;
+    const current=c?episode.chapters.find(x=>x.canonicalEventKey===c.canonicalEventKey&&x.date===c.date&&
+      x.startSeconds===c.startSeconds&&x.endSeconds===c.endSeconds):episode;
+    return playable(current)&&(!c||current.narrationVerified===true&&stillReviewed(episode,current));
+  }
+  function latestDecision(e,c){
+    let seq=-1,allowed=false;
+    for(const entry of cache.values()){
+      if(entry.until<=Date.now()||entry.seq<=seq)continue;
+      const result=decision(entry,e,c);
+      if(result!==null){seq=entry.seq;allowed=result;}
+    }
+    return {seq,allowed};
+  }
+  // Never trust a media object restored from a generic queue or stale DOM button.
   function isApproved(e,c=null){
     if(!e||!playable(c||e)||c&&(c.narrationVerified!==true||c.youtubeId!==e.youtubeId||
       (e.league!=='ALL'&&c.league!==e.league)||c.canonicalEventKey!==c.league+':'+c.eventId))return false;
-    let best=-1, allowed=false;
-    for(const entry of cache.values()){
-      if(entry.until<=Date.now()||entry.seq<=best||!entry.payload.ready||
-          !['ALL',c?.league||e.league].includes(entry.league))continue;
-      if(entry.period==='game'&&(!c||entry.date!==c.date))continue;
-      const episode=entry.payload.episodes.find(x=>x.youtubeId===e.youtubeId&&x.league===e.league&&x.date===e.date&&x.period===e.period);
-      if(!episode){
-        if(entry.period==='game'||entry.period===e.period&&entry.date===e.date){best=entry.seq; allowed=false;}
-        continue;
-      }
-      best=entry.seq;
-      const current=c?episode.chapters.find(x=>x.canonicalEventKey===c.canonicalEventKey&&x.date===c.date&&
-        x.startSeconds===c.startSeconds&&x.endSeconds===c.endSeconds):episode;
-      allowed=playable(current)&&(!c||current.narrationVerified===true&&stillReviewed(episode,current));
+    return latestDecision(e,c).allowed;
+  }
+  // Once admitted, an active chapter may outlast the two-minute menu cache.
+  // Observe only newer responses. Never scan the catalog on player clock ticks.
+  function trackReview(e,c){
+    let {seq,allowed}=latestDecision(e,c);
+    function update(entry){
+      if(entry.seq<=seq||!allowed)return;
+      const result=decision(entry,e,c);
+      if(result!==null){seq=entry.seq;allowed=result;}
     }
-    return allowed;
+    activeReviews.add(update);
+    return {revoked:()=>!allowed,stop:()=>activeReviews.delete(update)};
   }
   function forGame(m){
     if(!m||!isFinal(m))return [];
@@ -144,11 +162,15 @@
     const before=signature(cache.get('game/'+day+'/ALL')?.payload);
     try{
       const payload=await list(day,'game','ALL',{refresh});
-      if(before!==signature(payload)&&typeof scoreBrowseDate!=='undefined'&&day===scoreBrowseDate&&
-        typeof renderScoresFromMatchesCombined==='function')renderScoresFromMatchesCombined(false);
+      if(before!==signature(payload)){
+        if(typeof window.dispatchEvent==='function'&&typeof CustomEvent==='function')
+          window.dispatchEvent(new CustomEvent('sbb:hosted-chapters',{detail:{day}}));
+        if(typeof scoreBrowseDate!=='undefined'&&day===scoreBrowseDate&&
+          typeof renderScoresFromMatchesCombined==='function')renderScoresFromMatchesCombined(false);
+      }
     }catch(_){ /* Show the previously verified standard media if discovery is offline. */ }
   }
-  window.SBB_HOSTED_CATALOG=Object.freeze({list,warm,forGame,matchFor,matches,isApproved,isProgram,isWholeProgram,unboundedGame,isFinal,stillReviewed});
+  window.SBB_HOSTED_CATALOG=Object.freeze({list,warm,forGame,matchFor,matches,isApproved,isProgram,isWholeProgram,unboundedGame,isFinal,stillReviewed,trackReview});
   function idleWarm(refresh=false){
     if(document.hidden||typeof scoreBrowseDate==='undefined')return;
     const days=new Set([scoreBrowseDate]);

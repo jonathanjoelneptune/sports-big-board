@@ -174,3 +174,124 @@ html[data-sbb-theme="light"] #sbbRoundupsDialog .ru-gold { color:#815604; }
   #sbbRoundupsDialog .ru-time { min-width:0; width:100%; }
   #sbbRoundupsDialog .ru-match { min-width:72px; }
 }
+
+/* The viewing surface uses the board palette. Reserve gold for watched,
+   confirmed commentary. Unconfirmed clips use the standard preview action. */
+#sbbRoundupsDialog, #sbbChapterReview {
+  --ru-bg:var(--bb-canvas,#101214); --ru-panel:var(--bb-panel,#191c1f);
+  --ru-control:var(--bb-raised,#24282c); --ru-line:var(--bb-line,#373b41);
+  --ru-ink:var(--bb-ink,#f6f5f0); --ru-muted:var(--bb-muted,#b6bbc0);
+  --ru-accent:var(--bb-accent,#ff774a); --ru-selected:var(--ru-accent);
+  --ru-on-selected:var(--bb-on-accent,#111); --ru-gold:#ffcf70;
+  background:var(--ru-bg); color:var(--ru-ink); border:1px solid var(--ru-line);
+  font:500 .9375rem/1.45 var(--bb-type, system-ui,sans-serif); border-radius:8px;
+}
+html[data-sbb-theme=light] :is(#sbbRoundupsDialog,#sbbChapterReview) {
+  color-scheme:light; --ru-gold:#835600; --ru-accent:#ae3710;
+  --ru-bg:#f7f6f3; --ru-panel:#fff; --ru-control:#ebebe8; --ru-line:#d0d1d2;
+  --ru-ink:#111315; --ru-muted:#50565b; --ru-selected:#ae3710; --ru-on-selected:#fff;
+}
+#sbbRoundupsDialog {width:min(940px,96vw)}
+#sbbRoundupsDialog [hidden] {display:none!important}
+#sbbRoundupsDialog :is(button,select,input,a), #sbbChapterReview button {
+  min-height:44px; border-radius:4px; font:650 .9rem/1.28 var(--bb-type,system-ui,sans-serif);
+}
+#sbbRoundupsDialog .ru-head {padding-bottom:12px}
+#sbbRoundupsDialog .ru-eyebrow {color:var(--ru-accent);letter-spacing:.06em}
+#sbbRoundupsDialog .ru-filters {grid-template-columns:auto minmax(120px,1fr) minmax(216px,1.2fr) auto; gap:10px}
+#sbbRoundupsDialog .ru-period {gap:0}
+#sbbRoundupsDialog .ru-period button {
+  flex:auto; padding-inline:10px; background:none!important; color:var(--ru-muted)!important;
+  border:0!important; border-radius:0; border-bottom:3px solid transparent!important;
+}
+#sbbRoundupsDialog .ru-period button[aria-pressed=true] {
+  color:var(--ru-ink)!important; border-bottom-color:var(--ru-accent)!important;
+}
+#sbbRoundupsDialog .ru-date button, #sbbRoundupsDialog #sbbRoundupsClose {width:44px; border-radius:4px}
+#sbbRoundupsDialog .ru-find {display:flex; gap:12px; align-items:center; padding:16px 24px 0}
+#sbbRoundupsDialog .ru-find input {flex:1; width:100%; font-weight:500}
+#sbbRoundupsDialog .ru-find input::placeholder {color:var(--ru-muted)}
+#sbbRoundupsDialog #ruApproved[aria-pressed=true] {background:var(--ru-gold)!important; color:var(--ru-on-selected)!important}
+#sbbRoundupsDialog .ru-show {border-radius:4px}
+#sbbRoundupsDialog .ru-note {font-size:.875rem; margin:0; line-height:1.45}
+#sbbRoundupsDialog #sbbRoundupsStatus {font-size:.9375rem; margin-bottom:6px; color:var(--ru-ink)}
+#sbbRoundupsDialog:not([data-view="commentary"]) #sbbRoundupsStatus {margin-bottom:16px}
+#sbbRoundupsResults {grid-template-columns:minmax(0,1fr)}
+#sbbRoundupsDialog .ru-game {
+  width:100%; min-width:0; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.55fr);
+  gap:0 20px; align-items:center; border-top:1px solid var(--ru-line); padding-top:14px; overflow-wrap:anywhere;
+}
+#sbbRoundupsDialog .ru-game-heading {grid-row:1/span 1; align-self:start; padding:6px 0}
+#sbbRoundupsDialog .ru-game-meta {color:var(--ru-muted); font-size:.8125rem; margin:0}
+#sbbRoundupsDialog .ru-game h3 {margin:4px 0 0; color:var(--ru-ink); font-size:1.0625rem; line-height:1.35}
+#sbbRoundupsDialog .ru-game .ru-chapter {grid-column:2; padding:0; min-width:0; align-items:center; border:0; gap:8px; flex-wrap:wrap}
+#sbbRoundupsDialog .ru-game .ru-chapter + .ru-chapter {margin-top:8px}
+#sbbRoundupsDialog .ru-game .ru-chapter :is(button,a) {padding:10px 6px; font-size:.875rem}
+#sbbRoundupsDialog .ru-game .ru-chapter :is(.ru-review,.ru-play) {
+  flex:1 1 216px; justify-content:space-between; background:var(--ru-panel)!important;
+  padding:10px 12px; gap:8px; flex-wrap:wrap;
+}
+#sbbRoundupsDialog .ru-game .ru-chapter :is(.ru-review,.ru-play):hover {background:var(--ru-control)!important}
+#sbbRoundupsDialog .ru-game :is(.ru-play,.ru-review)::after {content:none}
+#sbbRoundupsDialog .ru-game .ru-match {min-width:88px; font-weight:650; font-size:.9375rem}
+#sbbRoundupsDialog .ru-range {display:block; font-variant-numeric:tabular-nums; font-weight:500; color:var(--ru-muted); font-size:.8125rem; margin-top:4px}
+#sbbRoundupsDialog .ru-verb {color:var(--ru-accent)}
+#sbbRoundupsDialog .ru-play .ru-verb, #sbbRoundupsDialog .ru-chapter .ru-gold {color:var(--ru-gold)}
+#sbbRoundupsDialog .ru-game .ru-link {color:var(--ru-muted)!important}
+#sbbChapterReview p {color:var(--ru-muted)}
+#sbbChapterReview [data-show] {color:var(--ru-ink); font-variant-numeric:tabular-nums}
+#sbbChapterReview button {background:var(--ru-control); color:var(--ru-ink); border-color:var(--ru-line)}
+#sbbChapterReview [data-save] {background:var(--ru-gold); color:var(--ru-on-selected)}
+#sbbChapterReview [data-save]:disabled {display:none}
+#sbbChapterReview :focus-visible {outline:3px solid var(--bb-focus,#ffbd95); outline-offset:2px}
+#sbbChapterReview [data-privacy] {font-size:.875rem; margin-bottom:0}
+#sbbChapterReview label {line-height:1.5; cursor:pointer}
+#sbbChapterReview label input {height:22px; width:22px; margin:0 6px 0 0}
+#sbbChapterReview [data-video]:empty {display:none}
+#app-shell #recapCommentaryBtn.target-gold {background:#ffcf70!important; color:#18130c!important; border:0!important}
+#app-shell .now-playing-meta-row #currentLeague.gold-recap-badge {color:#ffcf70!important}
+html[data-sbb-theme="light"] #app-shell .now-playing-meta-row #currentLeague.gold-recap-badge {color:#835600!important}
+@media (max-width:58rem) {
+  #sbbRoundupsDialog .ru-filters {grid-template-columns:minmax(0,1fr) minmax(130px,auto)}
+  #sbbRoundupsDialog .ru-period {width:100%}
+  #sbbRoundupsDialog .ru-period button {padding-inline:4px}
+}
+@media (max-width:44rem) {
+  #sbbRoundupsDialog .ru-game {grid-template-columns:minmax(0,1fr)}
+  #sbbRoundupsDialog .ru-game .ru-chapter {grid-column:1}
+  #sbbRoundupsDialog .ru-find {padding:12px 14px 0}
+  #sbbRoundupsDialog .ru-filters {grid-template-columns:minmax(0,1fr) auto; gap:8px}
+  #sbbRoundupsDialog .ru-period,#sbbRoundupsDialog .ru-date {grid-column:1/-1}
+  #sbbRoundupsDialog .ru-date {grid-row:3}
+  #sbbRoundupsDialog #sbbRoundupsRecent {grid-column:2;grid-row:2}
+  #sbbRoundupsDialog .ru-range {font-size:.8rem}
+  #sbbRoundupsDialog .ru-game .ru-chapter :is(.ru-review,.ru-play) {flex-basis:162px}
+  #sbbRoundupsDialog .ru-game .ru-match {min-width:96px}
+}
+@media (max-width:625px) {
+  #sbbRoundupsDialog {width:100vw; border:none; border-radius:0}
+  #sbbRoundupsDialog .ru-head {padding-block:10px}
+  #sbbRoundupsDialog .ru-eyebrow {display:none}
+}
+@media (max-height:620px), (max-width:440px) {
+  #sbbRoundupsDialog[open] {display:block; overflow-y:auto}
+  #sbbRoundupsDialog .ru-body {overflow:visible}
+}
+#sbbRoundupsDialog {container:roundups / inline-size}
+#sbbChapterReview :is(h2,p,button) {min-width:0; overflow-wrap:anywhere; white-space:normal}
+#sbbChapterReview [data-video] {width:100%}
+@container roundups (max-width: 28rem) {
+  #sbbRoundupsDialog .ru-period {flex-wrap:wrap}
+  #sbbRoundupsDialog .ru-period button {flex:1 0 auto}
+  #sbbRoundupsDialog .ru-find {flex-wrap:wrap; gap:8px}
+  #sbbRoundupsDialog .ru-find input {flex:1 1 10rem}
+}
+@container roundups (max-width: 18rem) {
+  #sbbRoundupsDialog .ru-filters {grid-template-columns:minmax(0,1fr)}
+  #sbbRoundupsDialog .ru-filters #sbbRoundupsRecent {grid-column:1;grid-row:auto}
+  #sbbRoundupsDialog .ru-date {flex-wrap:wrap}
+  #sbbRoundupsDialog .ru-date input {flex:1 0 100%; order:-1}
+  #sbbRoundupsDialog .ru-date button {flex:1}
+  #sbbRoundupsDialog .ru-find :is(button,input) {flex-basis:100%}
+  #sbbRoundupsDialog :is(button,a) {white-space:normal; overflow-wrap:anywhere}
+}

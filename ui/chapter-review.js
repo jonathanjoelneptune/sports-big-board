@@ -1,23 +1,95 @@
-/* A device can review a game for this page only. Nothing is persisted or sent. */
+/* A local decision never changes the published catalog. The default is this
+   tab. Only explicit device saves persist, without video, URLs or game copy. */
 (() => {
   'use strict';
   if (window.SBB_CHAPTER_REVIEW) return;
   const reviews = new Map();
-  const key = (e,c) => JSON.stringify([e.youtubeId,e.channelId,c.canonicalEventKey,c.date,c.startSeconds,c.endSeconds]);
+  const store = 'sbb:chapter-reviews:v1', day = 86400000;
+  const key = (e,c) => JSON.stringify([e.youtubeId,e.channelId,e.durationSeconds,c.canonicalEventKey,
+    c.date,c.startSeconds,c.endSeconds]);
   const eligible = (e,c) => Boolean(e && c && e.youtubeId === c.youtubeId && /^[\w-]{11}$/.test(e.youtubeId)
     && e.channelId && e.channelId === c.channelId && c.hostedChapter === true
+    && c.league && (e.league === 'ALL' || e.league === c.league) && /^\d{4}-\d{2}-\d{2}$/.test(c.date)
     && c.eventId && c.canonicalEventKey === c.league + ':' + c.eventId
     && Number.isInteger(c.startSeconds) && Number.isInteger(c.endSeconds)
     && 0 <= c.startSeconds && c.endSeconds - c.startSeconds >= 3
     && Number.isSafeInteger(e.durationSeconds) && c.endSeconds <= e.durationSeconds
     && Date.parse(c.reviewUntil) > Date.now());
-  function until(e,c) {
+  // Keep playback clock checks in memory. Re-read on edits and cross-tab
+  // changes so another tab's Undo takes effect even on a playing segment.
+  function writeDevice(records) {
+    if (records.size) localStorage.setItem(store,JSON.stringify([...records.values()].slice(-128)));
+    else localStorage.removeItem(store);
+  }
+  function readDevice(prune = false) {
+    const records = new Map(), now = Date.now();
+    const raw = localStorage.getItem(store);
+    if (!raw || raw.length > 65536) return records;
+    let entries;
+    try { entries = JSON.parse(raw); } catch (_) { return records; }
+    if (!Array.isArray(entries)) return records;
+    for (const row of entries.slice(-128)) {
+      if (typeof row?.id !== 'string' || row.id.length > 320 ||
+          !Number.isSafeInteger(row.at) || !Number.isSafeInteger(row.until) ||
+          row.at > now || row.until <= now || row.until > row.at + day) continue;
+      records.set(row.id,{id:row.id,at:row.at,until:row.until});
+    }
+    if (prune && entries.length !== records.size && localStorage.getItem(store) === raw) writeDevice(records);
+    return records;
+  }
+  let device, expiryTimer;
+  function syncDevice() {
+    clearTimeout(expiryTimer);
+    try { device = readDevice(true); } catch (_) { device = new Map(); }
+    if (device.size) {
+      const next = Math.min(...[...device.values()].map(record=>record.until));
+      expiryTimer = setTimeout(() => {
+        syncDevice();
+        window.dispatchEvent(new Event('sbb:gold-storage'));
+      },Math.max(1,next-Date.now()));
+    }
+  }
+  function updateDevice(id, end) {
+    try {
+      const records = readDevice();
+      records.delete(id);
+      if (end) {
+        if (id.length > 320 || end <= Date.now()) return false;
+        records.set(id,{id,at:Date.now(),until:end});
+      }
+      writeDevice(records);
+      syncDevice();
+      return end ? device.get(id)?.until === end : !device.has(id);
+    } catch (_) {
+      device?.delete(id);
+      return false;
+    }
+  }
+  window.addEventListener('storage', event => {
+    if (event.key !== store && event.key !== null) return;
+    syncDevice();
+    window.dispatchEvent(new Event('sbb:gold-storage'));
+  });
+  function scope(e,c) {
     if (!eligible(e,c)) return null;
-    const end = Math.min(Date.parse(c.reviewUntil), reviews.get(key(e,c)) || 0);
-    return end > Date.now() ? new Date(end).toISOString() : null;
+    const id = key(e,c), now = Date.now();
+    if (!device) syncDevice();
+    const record = device.get(id);
+    if (record && record.at <= now && now < record.until) return 'device';
+    return reviews.get(id) > now ? 'tab' : null;
+  }
+  function until(e,c) {
+    const saved = scope(e,c);
+    if (!saved) return null;
+    const id = key(e,c);
+    const end = saved === 'tab' ? reviews.get(id) : device.get(id).until;
+    return new Date(Math.min(Date.parse(c.reviewUntil),end)).toISOString();
   }
   function forget(e,c) {
-    reviews.delete(key(e,c));
+    const id = key(e,c);
+    reviews.delete(id);
+    if (!device) syncDevice();
+    if (device.has(id)) updateDevice(id,null);
     return window.SBB_HOSTED_CATALOG.warm(c.date,true);
   }
   function open(e,c,range,reload) {
@@ -32,12 +104,15 @@
       <p data-status role="status"></p>
       <label hidden><input type="checkbox"> I heard a presenter explain the plays over game footage and cover the result.</label>
       <footer><button type="button" data-retry hidden>Replay segment</button>
-      <button type="button" data-save disabled>Use Gold in this tab</button></footer>`;
+      <button type="button" data-save disabled>Use Gold in this tab</button>
+      <button type="button" data-device hidden disabled>Save on this device</button></footer>
+      <p data-privacy hidden></p>`;
     const get = sel => dialog.querySelector(sel);
     get('h2').textContent = c.away + ' vs ' + c.home;
     get('[data-show]').textContent = e.program + ' · ' + range;
     const box = get('[data-video]'), status = get('[data-status]');
     const check = get('input'), save = get('[data-save]'), retry = get('[data-retry]');
+    const persist = get('[data-device]'), privacy = get('[data-privacy]');
     document.body.append(dialog);
     dialog.showModal();
     dialog.addEventListener('keydown',event => event.stopPropagation());
@@ -45,7 +120,7 @@
     if (paused) document.getElementById('playBtn')?.click();
     const slot = typeof activeSlot === 'undefined' ? null : activeSlot;
     const selection = typeof playbackSelectionToken === 'undefined' ? null : playbackSelectionToken;
-    let player, timer, generation = 0, finished = false;
+    let player, timer, generation = 0, finished = false, deadline = 0;
     function stop() {
       generation++;
       clearInterval(timer);
@@ -57,18 +132,25 @@
       stop();
       finished = ok;
       status.textContent = message;
-      get('label').hidden = !ok;
+      get('label').hidden = persist.hidden = privacy.hidden = !ok;
+      if (ok) {
+        deadline = Math.min(Date.parse(c.reviewUntil), Date.now() + day);
+        const expires = new Date(deadline).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
+        privacy.textContent = 'Saving on this device keeps only your review in this browser. It expires by ' + expires + '.';
+      }
       retry.hidden = false;
     }
     function start() {
       stop();
       finished = false;
       check.checked = false;
-      get('label').hidden = retry.hidden = save.disabled = true;
+      get('label').hidden = retry.hidden = save.disabled = persist.hidden = persist.disabled = privacy.hidden = true;
       const id = generation;
-      const blocked = () => finish(false,'Playback unavailable here. This chapter stays unverified.');
-      const invalid = () => finish(false,'Watch the full segment with sound, without skipping or switching tabs.');
-      if (!eligible(e,c) || !window.YT?.Player) return blocked();
+      const blocked = () => finish(false,'Playback unavailable here. Retry the segment or close to choose another game.');
+      const invalid = () => finish(false,'Replay the full segment at normal speed with sound. Keep this tab visible and avoid skipping.');
+      const expired = () => finish(false,'This review expired. Close and refresh the show to try again.');
+      if (!eligible(e,c)) return expired();
+      if (!window.YT?.Player) return blocked();
       const host = document.createElement('div');
       box.append(host);
       status.textContent = 'Watch this segment with sound. Press play if needed.';
@@ -76,7 +158,8 @@
       let previous = first, lastAt = performance.now(), lastProgress = lastAt, started = 0;
       const observe = (ended=false) => {
         if (id !== generation) return;
-        if (!dialog.open || document.hidden || !eligible(e,c)) return invalid();
+        if (!eligible(e,c)) return expired();
+        if (!dialog.open || document.hidden) return invalid();
         const now = performance.now();
         if (now - lastProgress > 30000) return blocked();
         try {
@@ -109,7 +192,14 @@
               catch (_) { blocked(); }
             },
             onStateChange:ev => { if (ev.data === 0 || ev.data === 1) observe(ev.data === 0); },
-            onError:() => { if (id === generation) blocked(); }
+            onAutoplayBlocked:() => {
+              if (id === generation) status.textContent = 'Press play in the video to begin your review.';
+            },
+            onError:ev => {
+              if (id !== generation) return;
+              if ([101,150].includes(ev.data)) finish(false,'Playback unavailable on the board. YouTube declined this embed. Close to use the publisher link.');
+              else blocked();
+            }
           }
         });
         timer = setInterval(observe,120);
@@ -127,15 +217,28 @@
     },{once:true});
     get('[data-close]').onclick = () => dialog.close();
     retry.onclick = start;
-    check.onchange = () => { save.disabled = !(finished && check.checked && eligible(e,c)); };
-    save.onclick = async () => {
-      if (!finished || !check.checked || !eligible(e,c)) return;
-      reviews.set(key(e,c),Date.parse(c.reviewUntil));
+    check.onchange = () => { save.disabled = persist.disabled = !(finished && check.checked && eligible(e,c)); };
+    async function confirm(onDevice) {
+      if (!finished || !check.checked || !dialog.open) return;
+      if (!eligible(e,c) || Date.now() >= deadline) {
+        save.disabled = persist.disabled = true;
+        status.textContent = 'This review expired. Close and refresh the show to try again.';
+        return;
+      }
+      const id = key(e,c);
+      if (onDevice) {
+        if (!updateDevice(id,deadline)) {
+          status.textContent = 'Could not save on this device. You can still use Gold in this tab.';
+          return;
+        }
+      } else reviews.set(id, deadline);
       dialog.close();
       await window.SBB_HOSTED_CATALOG.warm(c.date,true);
       reload();
-    };
+    }
+    save.onclick = () => confirm(false);
+    persist.onclick = () => confirm(true);
     start();
   }
-  window.SBB_CHAPTER_REVIEW = Object.freeze({open,eligible,until,forget});
+  window.SBB_CHAPTER_REVIEW = Object.freeze({open,eligible,until,scope,forget});
 })();

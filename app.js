@@ -835,6 +835,7 @@ function startSportsBigBoardExperience(){
     confirmLaunchVisualPlayback(activeSlot,8000);
     scheduleLaunchGameCenterPopulate();
   }
+  if(location.hash==='#commentary')window.SBB_HOSTED_ROUNDUPS?.commentary?.();
   try{ fetch('/api/client-log?event=USER_LAUNCH&v=4.4.3',{cache:'no-store'}).catch(()=>{}); }catch(_){}
 }
 function wireLaunchScreen(){
@@ -2909,7 +2910,8 @@ function playDailyRoundup(date,{userInitiated=true}={}){
   if(!sbbPlaybackAllowed({notify:userInitiated}))return false;
   const roundup=roundupMediaForScoreDate(date);if(!roundup.length)return false;
   try{window.SBB_SELECTED_EVENT?.clear?.({reason:'Silver daily roundup',source:'score-ribbon'});}catch(_){}
-  userPlaybackSession=null;activatePlaybackDateContext(date,{source:'silver-roundup'});
+  userPlaybackSession=null;manualRecapAlternate=null;
+  activatePlaybackDateContext(date,{source:'silver-roundup'});
   const dateProgram=programForScoreDate(date);PROGRAM=[...roundup,...dateProgram.filter(x=>!roundup.some(r=>playbackItemKey(r)===playbackItemKey(x)))];currentIndex=0;standbyIndex=PROGRAM.length>1?1:0;manualPauseRequested=false;visibilityResumeWanted=false;
   setFeedNote(`${formatScoreDateLabel(date)} • daily roundup`);showBumper(0,500,'DAILY ROUNDUP');
   tuneProgramIndexV5(0,{userInitiated,reason:'Silver daily roundup'});renderQueue();return true;
@@ -3311,6 +3313,9 @@ function advanceAfterCompletedItem(){
   if(wasManualRecap){
     markGamePlayed(finished);
     restoreManualRecapBase();
+    // Alternate recaps finish the selected game, even when the player queue
+    // contains just that one selection. Continue the original date.
+    if(userPlaybackSession?.source==='score'){resumeDateProgramAfterSelection();return;}
     const target=nextUnplayedIndex(PROGRAM,currentIndex,1);
     if(target<0){ showAllCaughtUp(); return; }
     const step=(target-currentIndex+PROGRAM.length)%PROGRAM.length;
@@ -4020,9 +4025,30 @@ function recapAlternatesFor(item){
   if(RECAP_ALTERNATE_CACHE.size>160){const first=RECAP_ALTERNATE_CACHE.keys().next().value;if(first)RECAP_ALTERNATE_CACHE.delete(first);}
   return bounded;
 }
+// A new local review can arrive while the ordinary recap is already playing.
+// Keep the active video untouched. Resolve this control against current proof
+// instead of trusting the older alternates attached to the program.
+function activeCommentary(item){
+  if(!item || item.__sbbCuratedOverride || item.hostedEpisode || item.hostedChapter ||
+     !isFullRecapCandidate(item) || FORCE_BLUE_TEST) return null;
+  const match=userPlaybackSession?.source==='score' && userPlaybackSession.match || knownMatchForMedia(item);
+  const target=hostedGameChoices(match).find(c=>sameCanonicalGame(item,c));
+  if(!target)return null;
+  return {...target,hostedFallbacks:[item]};
+}
+window.addEventListener('sbb:hosted-chapters',event=>{
+  const current=clip(currentIndex);
+  if(!current || scoreEventDate(current)!==event.detail?.day)return;
+  RECAP_ALTERNATE_CACHE.delete(playbackItemKey(current));
+  updateRecapAlternateButton();
+});
 function recapTargetForTier(item,tier){
+  if(tier==='gold' && item===clip(currentIndex) && !item?.hostedChapter){
+    const commentary=activeCommentary(item);
+    if(commentary)return commentary;
+  }
   const alts=recapAlternatesFor(item);
-  const filtered=alts.filter(x=>recapTier(x)===tier);
+  const filtered=alts.filter(x=>recapTier(x)===tier && (!x.hostedChapter || runtimeMediaUsable(x)));
   if(!filtered.length) return null;
   filtered.sort((a,b)=>overviewQuality(b)-overviewQuality(a) || sourceQuality(b)-sourceQuality(a));
   return filtered[0]||null;
@@ -4109,7 +4135,8 @@ function renderMetadata(){
   $('currentTitle').textContent = programMatchupPrefix(item) || fullTitle;
   $('currentTitle').title=fullTitle;
   const category=$('currentKind');
-  if(category)category.textContent=isContextItem(item)?'Game Center':isTopPlaysItem(item)?'':
+  if(category)category.textContent=isGoldRecap(item)?'Gold · '+(item.sourceLabel||'Commentary'):
+    isContextItem(item)?'Game Center':isTopPlaysItem(item)?'':
     ({green:'Recap',extended:'Extended recap',gold:'Commentary',blue:'Highlights'})[recapTier(item)]||'';
   $('currentSubtitle').textContent = item.subtitle;
   if($('currentPosted')) $('currentPosted').textContent=formatPostedLine(item);
@@ -6783,7 +6810,9 @@ function mergeLiveProgram(candidates, first){
   // Game programs own startup. Silver collections remain available in the queue but
   // never preempt the first verified game merely because their collection is fresh.
   GENERAL_PROGRAM=[...baseGeneral,...launchRoundups.filter(x=>!baseGeneral.some(g=>playbackItemKey(g)===playbackItemKey(x)))];
-  if(userPlaybackSession||current?.hostedEpisode){ renderQueue(); updateRecapAlternateButton(); return; } // Direct user selection owns PROGRAM; GENERAL_PROGRAM still refreshes.
+  // Keep the chosen version and its original queue position until playback
+  // completes. Reordering a date here would restore the base to the wrong game.
+  if(userPlaybackSession||current?.hostedEpisode||manualRecapAlternate){ renderQueue(); updateRecapAlternateButton(); return; }
 
   // v4.3.6: once the viewer starts a date-specific session, background live-feed
   // refreshes may enrich that date but may not silently replace its queue with the
@@ -6831,11 +6860,6 @@ function mergeLiveProgram(candidates, first){
     preflightUpcomingProgram(target);
     return;
   }
-
-  // A user-selected extended/quick alternate owns the current slot until it
-  // completes or the user navigates away. Background discovery may update the
-  // general queue, but must not replace the chosen version mid-video.
-  if(manualRecapAlternate){ renderQueue(); updateRecapAlternateButton(); return; }
 
   // Normal background refresh is not a playback command. Preserve the exact
   // active media key/object even if a provider snapshot temporarily renames or omits
@@ -7545,6 +7569,7 @@ async function playGameHighlights(matchId, match, providedItems=null, options={}
   activatePlaybackDateContext(playbackDate,{source:'score-ribbon'});
   // v5.0.7: score takeover commits only the selected game's media. Building the
   // rest of a date is background/continuation work and may never delay this click.
+  manualRecapAlternate=null;
   PROGRAM=[...selectionItems];
   currentIndex=0;
   standbyIndex=0;

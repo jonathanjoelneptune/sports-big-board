@@ -72,8 +72,10 @@
     let entered=false,closed=false,timer=null,correcting=false,deadline=0,restoreAudio=false;
     const chapter=isChapter(item);
     if(!key(item))throw new Error('Invalid hosted media');
+    const review=chapter?catalog().trackReview?.(item[issued].episode,item[issued].chapter):null;
     function stop(){
       closed=true;
+      review?.stop();
       if(timer!==null)clearInterval(timer);
       timer=null;
     }
@@ -94,11 +96,20 @@
     function state(code,poll=false){
       if(closed)return false;
       if(!current()){stop();return false;}
-      if(chapter&&(!key(item)||Date.parse(item[issued].chapter.verifiedUntil)<=Date.now()||
+      if(chapter&&(!key(item)||review?.revoked()||Date.parse(item[issued].chapter.verifiedUntil)<=Date.now()||
          !catalog().stillReviewed(item[issued].episode,item[issued].chapter)))
-        return rejectClock(new Error('Chapter review expired'));
-      let t;
-      try{t=player.getCurrentTime?.();}catch(err){return rejectClock(err);}
+        return rejectClock(new Error('Chapter review expired or revoked'));
+      let t,actual;
+      try{
+        // A publisher suggestion can replace the iframe video without changing
+        // our slot assignment. Its clock must never satisfy this chapter.
+        actual=chapter&&player.getVideoData?.()?.video_id;
+        t=player.getCurrentTime?.();
+      }catch(err){return rejectClock(err);}
+      if(actual&&actual!==item.youtubeId){
+        if(!entered&&!deadline)return false; // previous assignment still leaving
+        return rejectClock(new Error('Chapter video changed'));
+      }
       if(code===0){
         if(!entered)return false; // an old chapter's delayed ENDED
         if(chapter&&(!Number.isFinite(t)||t<item.endSeconds-1)){
@@ -136,7 +147,10 @@
     }
     if(chapter)timer=setInterval(()=>{
       if(!current()){stop();return;}
-      if(!entered&&!deadline)return; // never accept the previous iframe clock as a start
+      if(!entered&&!deadline){
+        if(review?.revoked())rejectClock(new Error('Chapter review revoked'));
+        return; // never accept the previous iframe clock as a start
+      }
       try{state(player.getPlayerState(),true);}catch(err){if(!closed)rejectClock(err);}
     },100);
     return {stop,state,ready:()=>entered&&!closed&&!deadline,closed:()=>closed};
