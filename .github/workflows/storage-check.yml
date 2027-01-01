@@ -162,6 +162,27 @@ jobs:
           for url in 8080/api/status 8091/status; do
             curl -sS --max-time 6 -o /dev/null -w "[guest] $url HTTP %{http_code} in %{time_total}s\n" "http://127.0.0.1:$url" || true
           done
+          # Read the application catalog as its service user. Report aggregate
+          # counts only and bound both the scan and time holding the WAL reader.
+          runuser -u sportsbigboard -- /usr/bin/python3 -I - <<'COUNTS'
+          import sqlite3,time
+          db=sqlite3.connect('file:/var/lib/sports-big-board/cache/history.sqlite3?mode=ro',uri=True,timeout=2)
+          limit=time.monotonic()+20
+          db.set_progress_handler(lambda:int(time.monotonic()>limit),20000)
+          try:
+              for row in db.execute("""SELECT state, count(*),sum(reason LIKE 'R20 playback-evidence corroboration strategy upgrade:%'),
+                  sum(details_json LIKE '%R21_KNOWN_CANDIDATE_SALVAGE%'),sum(next_retry_at > strftime('%s','now') + 0)
+                  FROM history_media_repair_queue WHERE state in ('PENDING','WAITING_RETRY','SEARCHING','CERTIFYING') GROUP BY state"""):
+                  print('[queue] state,total,reset,salvage,future',row)
+              for row in db.execute("""SELECT count(*) FROM history_media_repair_queue q WHERE q.state='PENDING'
+                  AND q.reason LIKE 'R20 playback-evidence corroboration strategy upgrade:%' AND EXISTS
+                  (SELECT 1 FROM history_media_repair_source_attempt a WHERE a.canonical_event_key=q.canonical_event_key
+                  AND a.attempted_at>strftime('%s','now') - 7*86400 AND a.stage='GENERIC_YOUTUBE_SEARCH' AND a.new_count=0)"""):
+                  print('[queue] reset after zero-result generic search within week',row[0])
+          except sqlite3.Error as e:
+              print('[queue] diagnostics unavailable',type(e).__name__)
+          finally:db.close()
+          COUNTS
           # Aggregate paths only. Never log individual files or command lines.
           python3 -I - <<'SPACE'
           import os,time,collections,subprocess,stat,json,re
@@ -214,6 +235,26 @@ jobs:
                       if stat.S_ISREG(st.st_mode) and st.st_mtime>=now-12*3600:
                           buckets[folder,category(path)]+=st.st_blocks*512
           for (folder,kind),size in buckets.most_common(18): print('[space] modified in 12h MiB',folder,kind,round(size/1048576,1))
+          import itertools
+          for path in ['/var/log/syslog','/var/log/syslog.1','/var/log/kern.log']:
+              if not os.path.isfile(path) or os.path.islink(path):continue
+              counters=collections.Counter()
+              with open(path,'rb') as stream:
+                  stream.seek(max(0,os.stat(path).st_size-2097152))
+                  for line in itertools.islice(stream,25000):
+                      tag=next((t for t in ['chrome','chromium','caddy','systemd','sports-big-board','python','kernel','google_guest_agent','rsyslog','sshd','snapd'] if t.encode() in line[:160]),'other')
+                      counters[tag]+=len(line)
+              print('[space] log sample bytes',path,counters.most_common(6))
+          for folder in ['/tmp','/var/lib/sbb-media-cache/work']:
+              totals=collections.Counter()
+              for base,dirs,files in os.walk(folder):
+                  if 'sports-big-board-media-audit' not in base and 'chrome' not in base and 'chromium' not in base and folder=='/tmp':continue
+                  category=next((t for t in ('Cache_Data','Media Cache','Code Cache','GPUCache','Service Worker','IndexedDB','Crashpad','Cache','scoped_dir') if t in base),'other')
+                  for f in files:
+                      try: st=os.lstat(os.path.join(base,f))
+                      except OSError:continue
+                      totals[category]+=st.st_blocks*512
+              print('[space] audit temp MiB',folder,{k:round(v/1048576,1) for k,v in totals.items()})
           deleted={}
           for fd in Path('/proc').glob('[0-9]*/fd/*'):
               try:
