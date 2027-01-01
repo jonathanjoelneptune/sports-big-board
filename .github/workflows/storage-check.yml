@@ -223,31 +223,23 @@ jobs:
               cached=json.loads((server.STATE_DIR/'cache'/'hosted_roundups.json').read_text())
               if cached.get('calls',96)>76 or not all(server.YOUTUBE_GATEWAY.operation_available(k) for k in ('videos','playlistitems')):
                   return 'paused'
-              ids=['U6M0izzAsqM','bVLn8cuOFDg','5DDWzN8270s']
-              for channel in ('ESPN','NFL'):
-                  params=dict(part='snippet,contentDetails',playlistId=cached['uploads'][channel],maxResults=50)
-                  for _ in range(5):
-                      uploads=server._hosted_fetch('playlistItems',params)
-                      for v in uploads['items']:
-                          if re.search(r'\bSVP\b|Van Pelt',v['snippet']['title'],re.I):
-                              ids.append(v['contentDetails']['videoId'])
-                      if not uploads.get('nextPageToken'):break
-                      params['pageToken']=uploads['nextPageToken']
-              items=server._hosted_fetch('videos',dict(part='snippet,contentDetails,status',id=','.join(dict.fromkeys(ids))[:599].rstrip(',')))['items']
-              out={'total':len(items),'samples':[]}
+              ids=['M-4_Dk5Gcg0','OC25pRgsEsw']
+              items=server._hosted_fetch('videos',dict(part='snippet,contentDetails,status',id=','.join(ids)))['items']
+              out={}
               for item in items:
                   key=item['id']
                   s=item['snippet']
                   st=item['status']
-                  if st.get('privacyStatus')!='public':
-                      if key in ids[:3]:out[ids.index(key)]=('unlisted' if st.get('privacyStatus')=='unlisted' else 'unavailable')
+                  if st.get('privacyStatus')!='public' or key not in ids or s['channelId']!=h._CHANNELS['NFL']:
                       continue
                   markers=h.parse_chapters(s.get('description'))
-                  row=h._metadata(item,'ESPN',time.time())
-                  if len(markers)>1 or key in ids[:3]:
-                      out['samples'].append([key if re.fullmatch(r'[a-zA-Z0-9_-]{11}',key) else '-',s['channelId']==h.ESPN,
-                          s['publishedAt'][:10],len(markers), bool(row), bool(st.get('embeddable')),
-                          [int(t) for t,label in markers if re.search(r' (?:at|vs\.?) ',label,re.I)][:12]])
+                  week={}
+                  release=h.datetime.fromtimestamp(h._timestamp(s['publishedAt']),h._EASTERN).date()
+                  safe=lambda line: re.sub(r"[^a-zA-Z0-9 .,?!&'|-]","",line)[:150]
+                  out[key]=dict(title=safe(s['title']),svp=h._svp(week,s,release),week=week.get('week'),
+                                weeks=h._WEEK.findall(s['title']+' '+s['description'])[:3],
+                                markers=[(int(t),safe(label)) for t,label in markers][:10],
+                                duration=item['contentDetails']['duration'])
               return out
           try:
               with contextlib.redirect_stderr(io.StringIO()),contextlib.redirect_stdout(io.StringIO()):
