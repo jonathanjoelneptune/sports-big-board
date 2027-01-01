@@ -242,19 +242,26 @@ jobs:
               with open(path,'rb') as stream:
                   stream.seek(max(0,os.stat(path).st_size-2097152))
                   for line in itertools.islice(stream,25000):
-                      tag=next((t for t in ['chrome','chromium','caddy','systemd','sports-big-board','python','kernel','google_guest_agent','rsyslog','sshd','snapd'] if t.encode() in line[:160]),'other')
+                      tag=next((t for t in ['chrome','chromium','caddy','systemd','python','kernel','google_guest_agent','rsyslog','sshd','snapd','audit','cron'] if t.encode() in line[:160].replace(b'sports-big-board ',b'')),'other')
                       counters[tag]+=len(line)
               print('[space] log sample bytes',path,counters.most_common(6))
+          for service in ('sports-big-board','sports-big-board-media-audit','sports-big-board-health-guard','caddy'):
+              data=subprocess.run(['journalctl','--no-pager','-u',service,'--since','15 minutes ago','-o','cat','-n','5000'],timeout=15,capture_output=True).stdout
+              categories=collections.Counter()
+              for line in data.splitlines():
+                  match=next((t for t in ['GET /api/','POST /api/','[SBB','Traceback','Error','WARNING','selenium','chromium','GET /'] if t.encode() in line),'other')
+                  categories[match]+=len(line)
+              print('[space] recent logs bytes',service,len(data),categories.most_common(5))
           for folder in ['/tmp','/var/lib/sbb-media-cache/work']:
-              totals=collections.Counter()
+              cache_sizes=collections.Counter()
               for base,dirs,files in os.walk(folder):
                   if 'sports-big-board-media-audit' not in base and 'chrome' not in base and 'chromium' not in base and folder=='/tmp':continue
                   category=next((t for t in ('Cache_Data','Media Cache','Code Cache','GPUCache','Service Worker','IndexedDB','Crashpad','Cache','scoped_dir') if t in base),'other')
                   for f in files:
                       try: st=os.lstat(os.path.join(base,f))
                       except OSError:continue
-                      totals[category]+=st.st_blocks*512
-              print('[space] audit temp MiB',folder,{k:round(v/1048576,1) for k,v in totals.items()})
+                      cache_sizes[category]+=st.st_blocks*512
+              print('[space] audit temp MiB',folder,{k:round(v/1048576,1) for k,v in cache_sizes.items()})
           deleted={}
           for fd in Path('/proc').glob('[0-9]*/fd/*'):
               try:
