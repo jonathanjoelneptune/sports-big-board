@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import re
 import socket
+import ssl
 import time
 
 
@@ -25,14 +26,42 @@ def prepare(source):
     return source
 
 
+def drain_legacy(port, timeout, tcp=Path('/proc/net/tcp')):
+    """Wait for a gap on the listener about to restart, including local clients."""
+    if port not in (8080, 8091):
+        raise ValueError('Unexpected board port')
+    start = time.monotonic()
+    next_log = 0
+    while True:
+        rows = [line.split() for line in tcp.read_text().splitlines()[1:]]
+        active = sum(row[3] == '01' and int(row[1].split(':')[1], 16) == port for row in rows)
+        elapsed = time.monotonic() - start
+        if not active:
+            print('[deploy] Drained', port, 'in', round(elapsed, 2), 'seconds', flush=True)
+            return
+        if elapsed >= timeout:
+            raise SystemExit(f'Port {port} still serving active requests. Aborting handoff.')
+        if elapsed >= next_log:
+            print('[deploy] Waiting for', port, 'connections', active, 'elapsed', int(elapsed), flush=True)
+            next_log += 30
+        time.sleep(0.1)
+
+
 def measure(host, endpoint, work):
     # Loopback avoids a dependency on public hairpin NAT. Caddy still
     # terminates TLS using the real hostname and the ordinary public routes.
     samples, failures, changes = 0, 0, []
     longest = 0
+    context = ssl.create_default_context()
+    handoff = None
     while not (work/'done').exists():
+        if handoff is None and (work/'switching').exists():
+            handoff = (samples, failures)
+            print('[probe]', endpoint, 'preflight requests', samples, 'failures', failures,
+                  'max-seconds', round(longest,3), flush=True)
+            longest = 0
         started = time.monotonic()
-        client = http.client.HTTPSConnection(host, timeout=20)
+        client = http.client.HTTPSConnection(host, timeout=20, context=context)
         client._create_connection = lambda addr, timeout, *args: socket.create_connection(('127.0.0.1',443), timeout)
         try:
             client.request("GET", endpoint, headers={"Connection":"close"})
@@ -55,17 +84,25 @@ def measure(host, endpoint, work):
             time.sleep(0.25)
             if (work/'switching').exists() or (work/'done').exists():
                 break
-    print('[probe]', endpoint, 'requests', samples, 'failures', failures,
-          'max-seconds', round(longest,3), 'versions', changes, flush=True)
+    if handoff is not None:
+        print('[probe]', endpoint, 'switch requests', samples-handoff[0],
+              'failures', failures-handoff[1], 'max-seconds', round(longest,3), flush=True)
+    print('[probe]', endpoint, 'total requests', samples, 'failures', failures,
+          'versions', changes, flush=True)
     return samples > 0 and not failures
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('action', choices=('configure','observe'))
+    parser.add_argument('action', choices=('configure','observe','drain'))
     parser.add_argument('target')
-    parser.add_argument('work', type=Path)
+    parser.add_argument('work', type=Path, nargs='?')
     args = parser.parse_args()
+    if args.action == 'drain':
+        drain_legacy(int(args.target), 360 if args.target == '8080' else 60)
+        return
+    if not args.work:
+        parser.error('Missing work directory')
     if args.action == 'configure':
         (args.work/'Caddyfile').write_text(prepare(Path(args.target).read_text()))
         return

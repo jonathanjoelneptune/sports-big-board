@@ -14,11 +14,22 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-from cloud.vm.handoff_checks import prepare
+from cloud.vm.handoff_checks import drain_legacy, prepare
 from tools import ensure_history_v4 as ensure
 
 
 class Handoff(unittest.TestCase):
+    def test_each_legacy_port_drains_independently(self):
+        def tcp(*ports):
+            return 'sl local_address rem_address st\n' + ''.join(
+                f'0: 0100007F:{port:04X} 0100007F:FFFF 01\n' for port in ports)
+        with patch.object(Path, 'read_text', side_effect=[tcp(8080,8091),tcp(8091),tcp(8080)]) as read:
+            drain_legacy(8080, 2)
+            drain_legacy(8091, 2)
+            self.assertEqual(read.call_count, 3)
+        with patch.object(Path, 'read_text', return_value=tcp(8080)), self.assertRaises(SystemExit):
+            drain_legacy(8080, 0)
+
     def test_only_our_two_routes_change(self):
         text = """example.org {
     handle_path /api/media-audit/* {
@@ -144,6 +155,9 @@ serve(s)
         self.assertLess(run.index('--check-only --online'),run.index('touch "$WORK/switching"'))
         self.assertLess(run.index('touch "$WORK/switching"'),run.index('systemctl restart sports-big-board\n'))
         self.assertLess(run.index('systemctl restart sports-big-board\n'),run.index('systemctl restart sports-big-board-media-audit'))
+        self.assertLess(run.index('drain 8080'),run.index('systemctl restart sports-big-board\n'))
+        self.assertLess(run.index('systemctl restart sports-big-board\n'),run.index('drain 8091'))
+        self.assertLess(run.index('drain 8091'),run.index('systemctl restart sports-big-board-media-audit'))
         self.assertIn('systemctl reload caddy',run)
         self.assertIn('FileDescriptorStoreMax=1',run)
         self.assertIn('trap rollback ERR HUP TERM INT',run)

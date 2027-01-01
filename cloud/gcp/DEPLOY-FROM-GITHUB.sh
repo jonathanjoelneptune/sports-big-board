@@ -392,20 +392,10 @@ UNIT
 done
 systemctl daemon-reload
 systemctl reset-failed sports-big-board sports-big-board-media-audit || true
-# The first release has no inherited sockets. Drain active streams before
-# restarting it. Newer releases gracefully drain through server_close().
+# A legacy process cannot hand off its socket. Drain each port immediately
+# before that specific restart. The other service can keep taking traffic.
 if [[ ! -f "$PREVIOUS/sbb_http_handoff.py" ]]; then
-  python3 - <<'DRAIN'
-from pathlib import Path
-import time
-for _ in range(300):
-    if not any(line.split()[3]=='01' and int(line.split()[1].split(':')[1],16) in (8080,8091)
-               for line in Path('/proc/net/tcp').read_text().splitlines()[1:]):
-        break
-    time.sleep(.2)
-else:
-    raise SystemExit('Active stream did not drain. Leaving running version intact.')
-DRAIN
+  python3 -I "$CHECKS" drain 8080
 fi
 touch "$WORK/switching" /run/sbb-deploying
 trap rollback ERR HUP TERM INT
@@ -439,6 +429,9 @@ fi
 # Restart audit only once the API is healthy. The existing systemd unit
 # already runs the selected release. Never restart Caddy or reinstall Chrome
 # as a side effect of an ordinary code rollout.
+if [[ ! -f "$PREVIOUS/sbb_http_handoff.py" ]]; then
+  python3 -I "$CHECKS" drain 8091
+fi
 systemctl restart sports-big-board-media-audit
 curl -fsS --retry 10 --retry-delay 1 --retry-all-errors --max-time 10 http://127.0.0.1:8091/status > "$WORK/audit.json"
 python3 - "$VERSION" "$WORK/audit.json" <<'CHECK_AUDIT'
