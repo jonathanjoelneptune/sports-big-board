@@ -14,7 +14,10 @@ import json
 import re
 import threading
 import time
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime, timedelta
+from functools import lru_cache
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from pathlib import Path
@@ -127,10 +130,49 @@ def _target_names(shell):
     return _team_name((board.get("away") or {}).get("team")), _team_name((board.get("home") or {}).get("team"))
 
 
+class LookupDeferred(Exception):
+    """The background lookup is incomplete. It is not a negative result."""
+
+
+_DEADLINE = ContextVar("tennis_background_deadline", default=None)
+
+
+@contextmanager
+def background_lookup(deadline):
+    # The existing synchronous worker owns its request. Never spawn a timed-out
+    # helper that could keep downloading while the next cycle starts.
+    token = _DEADLINE.set(deadline)
+    try:
+        yield
+    finally:
+        _DEADLINE.reset(token)
+
+
+def _remaining(limit):
+    deadline = _DEADLINE.get()
+    if deadline is None:
+        return limit
+    left = deadline - time.monotonic()
+    if left <= 0:
+        raise LookupDeferred()
+    return min(left, limit)
+
+
 def _fetch_json(url,timeout=8):
     req=Request(url,headers={"Accept":"application/json","User-Agent":"SportsBigBoard/5.1.19 tennis-game-center"})
     with urlopen(req,timeout=timeout) as response:
-        return json.loads(response.read().decode("utf-8"))
+        if _DEADLINE.get() is None:
+            return json.loads(response.read().decode("utf-8"))
+        # A socket inactivity timeout alone does not limit a trickling body.
+        data = bytearray()
+        while True:
+            _remaining(timeout)
+            chunk = response.read1(65536)
+            if not chunk:
+                break
+            data.extend(chunk)
+        _remaining(timeout)
+        return json.loads(data)
 
 
 def _scoreboard_url(tour,date):
@@ -141,24 +183,32 @@ def _scoreboard_url(tour,date):
     return f"https://site.api.espn.com/apis/site/v2/sports/tennis/{tour}/scoreboard{query}"
 
 
-def _scoreboard(tour,date):
+def _scoreboard(tour,date,*,retry=True):
+    # Private read-only snapshot shared by the ribbon and the match resolver.
+    # Never deep-copy a full tournament while holding the game-center lock.
+    _remaining(5)
     key=(_clean(tour).lower(),_clean(date)[:10]);now=time.time();owner=False
     with _CACHE_LOCK:
         row=_BOARD_CACHE.get(key)
-        if row and now-float(row.get("at") or 0)<_BOARD_TTL:return copy.deepcopy(row.get("data") or {})
+        if row and now-float(row.get("at") or 0)<_BOARD_TTL:return row["data"]
         waiter=_BOARD_INFLIGHT.get(key)
         if waiter is None:
             waiter=threading.Event();_BOARD_INFLIGHT[key]=waiter;owner=True
     if not owner:
-        waiter.wait(5.5)
+        signaled = waiter.wait(_remaining(5.5))
+        _remaining(5.5)
         with _CACHE_LOCK:
             row=_BOARD_CACHE.get(key)
-            if row:return copy.deepcopy(row.get("data") or {})
+            if row:return row["data"]
+        # An interactive request can outlive the worker's shorter deadline.
+        # Let it rejoin or own one fetch only after the previous owner exited.
+        if signaled and retry and _DEADLINE.get() is None:
+            return _scoreboard(tour, date, retry=False)
         raise RuntimeError(f"tennis scoreboard unavailable after coalesced wait: {key}")
     try:
-        data=_fetch_json(_scoreboard_url(tour,date),timeout=5)
+        data=_fetch_json(_scoreboard_url(tour,date),timeout=_remaining(5))
         with _CACHE_LOCK:
-            _BOARD_CACHE[key]={"at":time.time(),"data":copy.deepcopy(data)}
+            _BOARD_CACHE[key]={"at":time.time(),"data":data}
             if len(_BOARD_CACHE)>24:
                 oldest=min(_BOARD_CACHE,key=lambda k:float(_BOARD_CACHE[k].get("at") or 0));_BOARD_CACHE.pop(oldest,None)
         return data
@@ -168,8 +218,7 @@ def _scoreboard(tour,date):
             if event:event.set()
 
 
-def _flatten_scoreboard(payload,tour):
-    out=[]
+def _walk_scoreboard(payload,tour):
     for tournament in (payload or {}).get("events") or []:
         if not isinstance(tournament,dict):continue
         tournament_name=_clean(tournament.get("name") or tournament.get("shortName"))
@@ -184,8 +233,42 @@ def _flatten_scoreboard(payload,tour):
             draw=_clean(meta.get("displayName") or meta.get("text") or meta.get("slug"))
             for match in grouping.get("competitions") or []:
                 if not isinstance(match,dict):continue
-                out.append({"tour":tour,"tournament":tournament_name,"tournamentId":tournament_id,"draw":draw,"match":match})
-    return out
+                yield {"tour":tour,"tournament":tournament_name,"tournamentId":tournament_id,"draw":draw,"match":match}
+
+
+def _flatten_scoreboard(payload,tour):
+    return list(_walk_scoreboard(payload, tour))
+
+
+def _nearby_matches(payload, tour, day, target):
+    """Build the date index outside the lock. Only publish a complete index."""
+    key = (tour, day)
+    with _CACHE_LOCK:
+        cached = _BOARD_CACHE.get(key)
+        indexed = cached.get("byDate") if cached and cached["data"] is payload else None
+    if indexed is None:
+        # The resolver asks for this day or a neighbor and accepts one
+        # day's provider drift. Don't retain wrappers for older rounds.
+        board_day = datetime.fromisoformat(day).date()
+        indexed = {}
+        for i, row in enumerate(_walk_scoreboard(payload, tour)):
+            if i % 64 == 0:
+                _remaining(5)
+            match = row["match"]
+            raw = match.get("date") or match.get("startDate")
+            try:
+                date = datetime.fromisoformat(_clean(raw).replace("Z", "+00:00")).date()
+            except ValueError:
+                continue
+            if abs((date - board_day).days) <= 2:
+                indexed.setdefault(date, []).append(row)
+        with _CACHE_LOCK:
+            if cached and _BOARD_CACHE.get(key) is cached and cached["data"] is payload:
+                cached["byDate"] = indexed
+    for offset in (0, -1, 1):
+        for row in indexed.get(target + timedelta(days=offset), ()):
+            _remaining(5)
+            yield abs(offset), row
 
 
 def _competitor_name(comp):
@@ -211,14 +294,6 @@ def _tournament_similarity(custom_name,espn_name):
     return difflib.SequenceMatcher(None,a,b).ratio()
 
 
-def _date_distance(target,raw):
-    try:
-        td=datetime.strptime(_clean(target)[:10],"%Y-%m-%d").date()
-        rd=datetime.fromisoformat(_clean(raw).replace("Z","+00:00")).date()
-        return abs((rd-td).days)
-    except Exception:return 99
-
-
 def _resolve_match(comp,shell,date,event=None):
     away,home=_target_names(shell)
     if not away or not home:return None
@@ -231,24 +306,28 @@ def _resolve_match(comp,shell,date,event=None):
         center=datetime.strptime(_clean(date)[:10],"%Y-%m-%d").date()
         days=[center.isoformat(),(center-timedelta(days=1)).isoformat(),(center+timedelta(days=1)).isoformat()]
     except Exception:
-        days=[_clean(date)[:10]]
+        return None
 
+    # Players recur in multiple rounds and adjacent provider responses.
+    similar = lru_cache(maxsize=1024)(_person_similarity)
     def candidates_for_day(day):
         candidates=[]
         for tour in ("atp","wta"):
+            _remaining(5)
             try:payload=_scoreboard(tour,day)
-            except Exception:continue
-            for row in _flatten_scoreboard(payload,tour):
+            except LookupDeferred:raise
+            except Exception:
+                _remaining(5)
+                continue
+            for day_distance, row in _nearby_matches(payload, tour, day, center):
                 match=row["match"];mid=_clean(match.get("id"))
-                if mid and mid in explicit_ids and _date_distance(date,match.get("date") or match.get("startDate"))<=1:
+                if mid and mid in explicit_ids:
                     return [(9999.0,row)]
                 p1,p2=_match_names(match)
-                direct=_person_similarity(away,p1)+_person_similarity(home,p2)
-                reverse=_person_similarity(away,p2)+_person_similarity(home,p1)
+                direct=similar(away,p1)+similar(home,p2)
+                reverse=similar(away,p2)+similar(home,p1)
                 pair=max(direct,reverse)
                 if pair < 1.50:continue
-                day_distance=_date_distance(date,match.get("date") or match.get("startDate"))
-                if day_distance>1:continue
                 tournament_score=_tournament_similarity(custom_name,row.get("tournament"))
                 score=pair*100 + tournament_score*20 - day_distance*4
                 candidates.append((score,row))
@@ -261,12 +340,13 @@ def _resolve_match(comp,shell,date,event=None):
         for day in days[1:]:
             candidates.extend(candidates_for_day(day))
             if candidates:break
+    _remaining(5)
     if not candidates:return None
     candidates.sort(key=lambda x:x[0],reverse=True)
     if len(candidates)>1 and candidates[0][0]-candidates[1][0] < 5:
         a1,a2=_match_names(candidates[0][1]["match"]),_match_names(candidates[1][1]["match"])
         if {_norm(x) for x in a1} != {_norm(x) for x in a2}:return None
-    return candidates[0][1]
+    return copy.deepcopy(candidates[0][1])
 
 
 def _score_value(value):

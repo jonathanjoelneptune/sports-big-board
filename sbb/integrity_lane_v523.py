@@ -289,6 +289,8 @@ def _save_results(server, comp, changes):
 
 def _result_cycle(server):
     started = time.monotonic()
+    deadline = started + _RESULT_SECONDS
+    budget_expired = False
     _result_beat(server, "checking")
     comps = _tennis_competitions()
     today = _local_today()
@@ -297,19 +299,26 @@ def _result_cycle(server):
     pressure = _pressure_reason(server)
     pending = {}
     for _, _, key, comp, ev, misses in due:
-        # Admit work between lookups, never interrupt a canonical result write.
-        # One lookup may include six scoreboard requests, each bounded at 5s.
+        # Provider work shares one budget. Always flush resolved scores.
         pressure = pressure or _pressure_reason(server)
         if (_STOP.is_set() or attempts >= (1 if pressure else _MAX_RESULTS)
-                or time.monotonic() - started >= _RESULT_SECONDS):
+                or time.monotonic() >= deadline):
             break
         cid, eid, day = key[:3]
         _result_beat(server, "tennis-results", cid + ":" + eid)
         attempts += 1
         fixed = None
         try:
-            row = tennis_gc._resolve_match(comp, _shell(ev), day, ev)
+            with tennis_gc.background_lookup(deadline):
+                row = tennis_gc._resolve_match(comp, _shell(ev), day, ev)
             fixed = _apply_final(ev, row) if row else None
+        except tennis_gc.LookupDeferred:
+            # Rotate behind untried games without increasing the miss count.
+            now = time.monotonic()
+            _RESULT_RETRY[key] = (misses, now, now)
+            attempts -= 1
+            budget_expired = True
+            break
         except Exception as exc:
             with _STATE_LOCK:
                 _STATE["lastResultError"] = f"{type(exc).__name__}: {exc}"[:300]
@@ -328,12 +337,17 @@ def _result_cycle(server):
         if cid in pending:
             finalized += _save_results(server, comp, pending[cid])
     pressure = pressure or _pressure_reason(server)
-    if not _STOP.is_set() and not pressure and time.monotonic() - started < _RESULT_SECONDS:
-        warmed = _warm_gc_for_recent_finals(server, comps, today)
+    if not _STOP.is_set() and not pressure and not budget_expired and time.monotonic() < deadline:
+        try:
+            with tennis_gc.background_lookup(deadline):
+                warmed = _warm_gc_for_recent_finals(server, comps, today)
+        except tennis_gc.LookupDeferred:
+            budget_expired = True
     with _STATE_LOCK:
         _STATE.update(lastResultRun=time.time(), resultFinalized=_STATE["resultFinalized"] + finalized,
                       unresolvedPastTennis=max(0, unresolved - finalized), resultAttempts=attempts,
                       resultCoolingDown=unresolved - len(due), resultDeferred=len(due) - attempts,
+                      resultBudgetExpired=budget_expired or time.monotonic() >= deadline,
                       resultThrottled=bool(pressure), resultPressureReason=pressure,
                       resultRunSeconds=round(time.monotonic() - started, 2), gameCenterHeartbeat=time.time(),
                       gameCentersWarmed=_STATE["gameCentersWarmed"] + warmed)
@@ -374,6 +388,9 @@ def _warm_gc_for_recent_finals(server, comps, today):
             if isinstance(data, dict) and (data.get("tennisGameCenter") or {}).get("state") != "MATCH_NOT_RESOLVED":
                 tennis_gc._result_put(tennis_gc._route_key(*key), data=data)
                 return 1
+        except tennis_gc.LookupDeferred:
+            _GC_LAST_TRY.pop(key, None)
+            raise
         except Exception as exc:
             with _STATE_LOCK:
                 _STATE["lastGameCenterError"] = f"{type(exc).__name__}: {exc}"[:300]

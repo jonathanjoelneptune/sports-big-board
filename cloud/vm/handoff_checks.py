@@ -75,16 +75,20 @@ def measure(host, endpoint, work):
             data = json.loads(response.read(4*1024*1024))
             if response.status != 200 or data.get("ok") is not True or not data.get("version"):
                 raise ValueError('Not ready')
+            if endpoint == '/api/integrity/status' and data.get('installed') is not True:
+                raise ValueError('Missing integrity worker')
             if path != endpoint and (data.get("date") != day or not isinstance(data.get("scoreRowsByLeague"),dict)):
                 raise ValueError('No score ribbon')
             if not changes or changes[-1] != data['version']:
                 changes.append(data['version'])
                 print('[probe]', endpoint, 'serving', data['version'], flush=True)
             (work/{'/api/status':'main-ready','/api/media-audit/status':'audit-ready',
-                   '/api/ribbon-snapshot':'scores-ready'}[endpoint]).touch()
+                   '/api/integrity/status':'integrity-ready','/api/ribbon-snapshot':'scores-ready'}[endpoint]).touch()
         except Exception as exc:
             failures += 1
-            print('[probe]', endpoint, 'failed', type(exc).__name__, flush=True)
+            print('[probe]', endpoint, 'failed', type(exc).__name__,
+                  'stage', 'switch' if handoff else 'preflight',
+                  'reason', getattr(exc, 'reason', None), 'time', round(time.time(), 3), flush=True)
         finally:
             client.close()
         samples += 1
@@ -115,9 +119,9 @@ def main():
     if args.action == 'configure':
         (args.work/'Caddyfile').write_text(prepare(Path(args.target).read_text()))
         return
-    with concurrent.futures.ThreadPoolExecutor(3) as pool:
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
         tasks = [pool.submit(measure, args.target, endpoint, args.work)
-                 for endpoint in ('/api/status','/api/media-audit/status','/api/ribbon-snapshot')]
+                 for endpoint in ('/api/status','/api/media-audit/status','/api/ribbon-snapshot','/api/integrity/status')]
         if not all(task.result() for task in tasks):
             raise SystemExit(1)
 

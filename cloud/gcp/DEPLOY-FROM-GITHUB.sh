@@ -211,13 +211,15 @@ mountpoint -q /var/lib/sbb-media-cache
 [[ -s "$HISTORY_DB" && -d "$PREVIOUS" && -s "$ARCHIVE" ]]
 RELEASE_DIR="$(mktemp -d "$APP_BASE/releases/v${VERSION}-${SHA}.XXXXXX")"
 chmod 755 "$RELEASE_DIR"
+# The deploy lock guarantees no concurrent owner of this volatile marker.
+rm -f /run/sbb-standby-ready
 WORK="$(mktemp -d /run/sbb-preflight.XXXXXX)"
 MONITOR=""
 STANDBY_UNIT=""
 ROUTING_WARM=0
 restore_primary(){
   if [[ "$ROUTING_WARM" == 1 ]]; then
-    caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile || return 1
+    rm -f /run/sbb-standby-ready || return 1
     ROUTING_WARM=0
   fi
 }
@@ -236,7 +238,7 @@ finish_probes(){
   fi
 }
 cleanup(){
-  if restore_primary || systemctl reload caddy; then
+  if restore_primary || rm -f /run/sbb-standby-ready; then
     retire_standby
   else
     echo "::warning::Caddy still has fallback routes. The transient listener expires automatically."
@@ -327,10 +329,9 @@ PUBLIC_HOST="$(awk '/^[A-Za-z0-9.-]+[[:space:]]*\{/{print $1; exit}' /etc/caddy/
 [[ -n "$PUBLIC_HOST" ]]
 CHECKS="$RELEASE_DIR/cloud/vm/handoff_checks.py"
 SWITCH="$RELEASE_DIR/cloud/vm/warm_switch.py"
-# Check syntax before the expensive SQLite scan. The permanent config is
-# untouched. An unexpected VM reboot always selects the normal listeners.
-python3 -I "$SWITCH" configure /etc/caddy/Caddyfile "$WORK/temporary.caddy"
-caddy validate --config "$WORK/temporary.caddy" --adapter caddyfile
+# Validate routes with the standby marker absent. A reboot clears /run.
+python3 -I "$SWITCH" configure /etc/caddy/Caddyfile "$WORK/Caddyfile"
+caddy validate --config "$WORK/Caddyfile" --adapter caddyfile
 
 python3 -I "$CHECKS" observe "$PUBLIC_HOST" "$WORK" 9>&- > "$WORK/probes.log" 2>&1 &
 MONITOR=$!
@@ -396,10 +397,9 @@ BROWSER
 systemctl is-active --quiet sports-big-board
 systemctl is-active --quiet sports-big-board-media-audit
 kill -0 "$MONITOR"
-[[ -f "$WORK/main-ready" && -f "$WORK/audit-ready" ]]
-# Retry connections during the one-time transition from non-inherited sockets.
-# Caddy reloads gracefully and maintains existing TLS connections.
-python3 -I "$CHECKS" configure /etc/caddy/Caddyfile "$WORK"
+[[ -f "$WORK/main-ready" && -f "$WORK/audit-ready" && -f "$WORK/integrity-ready" && -f "$WORK/scores-ready" ]]
+# Install the matcher once. Never reload the TLS listener to switch traffic.
+python3 -I "$SWITCH" configure /etc/caddy/Caddyfile "$WORK/Caddyfile"
 if ! cmp -s "$WORK/Caddyfile" /etc/caddy/Caddyfile; then
   caddy validate --config "$WORK/Caddyfile" --adapter caddyfile
   cp -p /etc/caddy/Caddyfile "$WORK/previous-caddy"
@@ -466,6 +466,8 @@ RuntimeDirectoryMode=0700
 UNIT
 cat >> /etc/systemd/system/sports-big-board-media-audit.service.d/92-resources.conf <<'UNIT'
 Environment=SBB_AUDIT_CACHE_ROOT=/var/lib/sbb-media-cache
+# Keep idle capacity available for repairs. Favor the API under contention.
+CPUWeight=50
 UNIT
 for unit in sports-big-board sports-big-board-media-audit; do
   cat > "/etc/systemd/system/$unit.service.d/95-handoff.conf" <<'UNIT'
@@ -486,12 +488,12 @@ systemd-run --unit="$STANDBY_UNIT" --collect -p Type=exec \
   -p EnvironmentFile=/etc/sports-big-board/sbb.env \
   -p EnvironmentFile=/etc/sports-big-board/cache.env \
   -p MemoryMax=448M -p RuntimeMaxSec=15min -p TimeoutStopSec=90s \
-  /usr/bin/env SBB_RELEASE_STANDBY=1 SBB_STATE_DIR="$STATE_DIR" HOME="$STATE_DIR" \
+  /usr/bin/env SBB_RELEASE_STANDBY=1 SBB_CAPTURE_INTEGRITY=1 SBB_STATE_DIR="$STATE_DIR" HOME="$STATE_DIR" \
   "$APP_BASE/media-audit-venv/bin/python" -B "$RELEASE_DIR/sbb_release_standby.py"
 python3 -I "$SWITCH" warm "$PUBLIC_HOST" "$VERSION"
 touch "$WORK/switching"
 ROUTING_WARM=1
-caddy reload --config "$WORK/temporary.caddy" --adapter caddyfile
+touch /run/sbb-standby-ready
 python3 -I "$SWITCH" tls-warm "$PUBLIC_HOST" "$VERSION"
 # The saved socket queues *new* arrivals. A request already accepted by
 # the old worker can still hold up server_close() for the entire stop

@@ -5,6 +5,7 @@ discovery, repair, audit or catalog refresh loops. Mutations stay on the normal
 listeners retained by systemd. No standby listener is open off loopback.
 """
 from contextlib import closing
+from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
 import json
 import os
@@ -14,6 +15,21 @@ import sqlite3
 import threading
 import time
 from urllib.parse import parse_qs, urlparse
+
+
+def capture_integrity():
+    """Freeze the outgoing worker report without inventing new heartbeats."""
+    connection = HTTPConnection("127.0.0.1", 8080, timeout=8)
+    try:
+        connection.request("GET", "/api/integrity/status")
+        response = connection.getresponse()
+        report = json.loads(response.read(65536))
+        if (response.status != 200 or report.get("ok") is not True
+                or report.get("installed") is not True or report.get("standbySnapshotAt")):
+            raise RuntimeError("Integrity status unavailable on primary")
+        return dict(report, standbySnapshotAt=time.time())
+    finally:
+        connection.close()
 
 
 def serve():
@@ -29,6 +45,8 @@ def serve():
     server._refresh_api_status()
     ribbon._STORE = ribbon.RibbonSnapshotStore()
 
+    integrity = capture_integrity() if os.environ.get("SBB_CAPTURE_INTEGRITY") == "1" else None
+
     class Serving:
         def end_headers(self):
             self.send_header("X-SBB-Serving", "standby")
@@ -41,6 +59,10 @@ def serve():
     class Main(Serving, server.Handler):
         def do_GET(self):
             parsed = urlparse(self.path)
+            if parsed.path == '/api/integrity/status':
+                if not integrity or time.time() - integrity['standbySnapshotAt'] > 840:
+                    return server.send_json(self, {'ok':False,'pending':True}, 503, {'Cache-Control':'no-store'})
+                return server.send_json(self, integrity, 200, {'Cache-Control':'no-store'})
             if parsed.path == '/api/ribbon-snapshot':
                 return ribbon._serve(server, self, parsed)
             if parsed.path == '/api/ribbon-snapshot/bundle':

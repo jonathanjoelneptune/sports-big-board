@@ -15,10 +15,22 @@ from handoff_checks import prepare
 # Only allow GETs that the temporary release serves. Keep control calls and
 # non-board endpoints on the existing queue, never replay writes.
 PATHS = ('/api/status /api/health/ready /api/ribbon-snapshot /api/ribbon-snapshot/bundle '
-         '/api/history/ribbon /api/day-state /api/media /api/events/*/*/game-center')
+         '/api/integrity/status /api/history/ribbon /api/day-state /api/media /api/events/*/*/game-center')
+
+
+BEGIN = '# BEGIN SBB standby GETs'
+END = '# END SBB standby GETs'
 
 
 def configure(text):
+    # Own only these two blocks. Repeated installs must preserve other routes.
+    if BEGIN in text or END in text:
+        if text.count(BEGIN) != 2 or text.count(END) != 2:
+            raise ValueError('Incomplete standby configuration')
+        text, n = re.subn(r'^[ \t]*' + re.escape(BEGIN) + r'\n.*?^[ \t]*' +
+                          re.escape(END) + r'\n', '', text, flags=re.M | re.S)
+        if n != 2:
+            raise ValueError('Malformed standby configuration')
     text = prepare(text)
     for port,paths in ((8080,PATHS),(8091,'/status')):
         # Inside handle_path the /api/media-audit prefix has already been stripped.
@@ -27,10 +39,12 @@ def configure(text):
             indent = match[1]
             name = '@sbbGet'+str(port)
             fragment = [
-                name+' {', '    method GET', '    path '+paths, '}',
+                BEGIN, name+' {', '    method GET', '    path '+paths,
+                '    file {', '        root /run', '        try_files /sbb-standby-ready',
+                '    }', '}',
                 f'reverse_proxy {name} 127.0.0.1:{10000+port} 127.0.0.1:{port} {{',
                 '    lb_policy first', '    fail_duration 5s',
-                '    lb_try_duration 2s', '    lb_try_interval 50ms', '}',
+                '    lb_try_duration 2s', '    lb_try_interval 50ms', '}', END,
             ]
             return ''.join(indent+line+'\n' for line in fragment)+match[0]
         text, count = pattern.subn(insert, text)
@@ -45,6 +59,9 @@ def validate(data, kind, version, day):
     if kind == 'ribbon':
         if data.get('date') != day or not isinstance(data.get('scoreRowsByLeague'), dict) or data.get('pending'):
             raise ValueError('No valid daily snapshot')
+    elif kind == 'integrity':
+        if data.get('installed') is not True or not data.get('version'):
+            raise ValueError('Integrity worker route missing')
     elif data.get('version') != version:
         raise ValueError('Wrong server version')
     elif kind == 'audit' and (data.get('canonical') is not True or data.get('browserOwned') is not False
@@ -53,7 +70,7 @@ def validate(data, kind, version, day):
 
 
 def probe(kind, mode, host, version, day):
-    path = {'api':'/api/status','audit':'/api/media-audit/status',
+    path = {'api':'/api/status','integrity':'/api/integrity/status','audit':'/api/media-audit/status',
             'ribbon':'/api/ribbon-snapshot?date='+day}[kind]
     if mode.startswith('tls'):
         conn = http.client.HTTPSConnection(host, timeout=6)
@@ -80,7 +97,7 @@ def verify(mode,host,version):
         raise ValueError('Invalid serving role')
     day = datetime.now(ZoneInfo('America/Los_Angeles')).date().isoformat()
     deadline=time.monotonic()+75
-    for kind in ('api','audit','ribbon'):
+    for kind in ('api','audit','ribbon','integrity'):
         while True:
             started=time.monotonic()
             try:

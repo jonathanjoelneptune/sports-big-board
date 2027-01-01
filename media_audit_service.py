@@ -992,7 +992,8 @@ class AuditStore:
         if not self.repair_schema_ready(): return []
         with closing(self.connect(timeout=2)) as conn:
             rows=conn.execute(
-                """SELECT * FROM history_media_repair_youtube_index WHERE published_at>=? AND published_at<=?
+                """SELECT video_id,title,description,published_at,channel_id,channel_name
+                   FROM history_media_repair_youtube_index WHERE published_at>=? AND published_at<=?
                    ORDER BY published_at DESC LIMIT ?""",
                 (str(start_date),str(end_date),int(limit)),
             ).fetchall()
@@ -1817,18 +1818,25 @@ class AuditStore:
     def summary(self):
         now = _now()
         with closing(self.connect()) as conn:
-            package_counts = {r["health"]: int(r["n"]) for r in conn.execute("SELECT health,COUNT(*) n FROM history_media_canonical_package GROUP BY health").fetchall()}
-            certified = int(conn.execute("SELECT COUNT(*) FROM history_media_canonical_package WHERE certified_at>0").fetchone()[0] or 0)
-            stale = int(conn.execute("SELECT COUNT(*) FROM history_media_canonical_package WHERE certified_at>0 AND certified_at<?", (now - FRESH_SECONDS,)).fetchone()[0] or 0)
-            failed_assets = int(conn.execute("SELECT COUNT(*) FROM history_source_media WHERE runtime_state='FAILED'").fetchone()[0] or 0)
-            played_assets = int(conn.execute("SELECT COUNT(*) FROM history_source_media WHERE runtime_state='PLAYED'").fetchone()[0] or 0)
+            packages = conn.execute("""SELECT health, COUNT(*) n, COUNT(*) FILTER (WHERE certified_at>0) certified,
+                                      COUNT(*) FILTER (WHERE certified_at>0 AND certified_at<?) stale
+                                      FROM history_media_canonical_package GROUP BY health""",
+                                    (now - FRESH_SECONDS,)).fetchall()
+            package_counts = {r['health']: r['n'] for r in packages}
+            certified = sum(r['certified'] for r in packages)
+            stale = sum(r['stale'] for r in packages)
+            failed_assets, played_assets = conn.execute("""
+                SELECT COUNT(*) FILTER (WHERE runtime_state='FAILED'),
+                       COUNT(*) FILTER (WHERE runtime_state='PLAYED') FROM history_source_media""").fetchone()
             total_events = int(conn.execute("SELECT COUNT(*) FROM history_catalog_event WHERE event_date<=?", (_today(),)).fetchone()[0] or 0)
             latest = conn.execute("SELECT id FROM history_media_audit_run ORDER BY id DESC LIMIT 1").fetchone()
             inconclusive = 0
             deferred = 0
             if latest:
-                inconclusive = int(conn.execute("SELECT COUNT(*) FROM history_media_audit_queue WHERE run_id=? AND health='INCONCLUSIVE'", (latest["id"],)).fetchone()[0] or 0)
-                deferred = int(conn.execute("SELECT COUNT(*) FROM history_media_audit_queue WHERE run_id=? AND state='DEFERRED'", (latest["id"],)).fetchone()[0] or 0)
+                inconclusive, deferred = conn.execute("""
+                    SELECT COUNT(*) FILTER (WHERE health='INCONCLUSIVE'),
+                           COUNT(*) FILTER (WHERE state='DEFERRED')
+                    FROM history_media_audit_queue WHERE run_id=?""", (latest['id'],)).fetchone()
         return {"games": total_events, "certifiedGames": certified, "staleGames": stale, "health": package_counts, "playedAssets": played_assets, "failedAssets": failed_assets, "inconclusiveGames": inconclusive, "deferredInfraGames": deferred}
 
     def rehydration_manifest(self):
@@ -3368,8 +3376,8 @@ class MediaRepairEngine(threading.Thread):
         self.stats['gamesRepaired']+=1
         self._set(phase='REPAIRED',lastResult=f"{result['health']} • {result['tier']} • {result['assetKey']}")
         self._trace('INFO','Repair promoted into shared canonical database',event=job['canonical_event_key'],**result)
-        try: STATUS_CACHE.request_refresh()
-        except Exception: pass
+        # Publish live worker progress immediately. Aggregate inventory is sampled
+        # on the normal cache timer instead of rescanning twice per promotion.
         return result
 
     @staticmethod
@@ -3411,7 +3419,23 @@ class MediaRepairEngine(threading.Thread):
         return a,b
 
     def _match_candidate(self, context, title='', description='', published_at='', *, strict_date=True):
-        away_terms,home_terms=self._event_terms(context)
+        adjustment=0.0
+        if published_at:
+            try:
+                pd=datetime.fromisoformat(str(published_at).replace('Z','+00:00')).date()
+                ed=datetime.fromisoformat(str(context.get('event_date') or '')[:10]).date()
+                delta=(pd-ed).days
+                if delta in (0,1): adjustment=.06
+                elif delta==2: adjustment=.02
+                elif strict_date: return 0.0
+            except (ValueError, TypeError):
+                if strict_date: adjustment=-.04
+        # Each worker handles a single game at a time. The uploads index can
+        # return 500 candidates for that same immutable event context.
+        if getattr(self, '_matched_context', None) is not context:
+            self._matched_terms=self._event_terms(context)
+            self._matched_context=context
+        away_terms,home_terms=self._matched_terms
         text=_search_norm((title or '')+' '+(description or ''))
         if not text or not away_terms or not home_terms: return 0.0
         def matched(terms):
@@ -3421,17 +3445,7 @@ class MediaRepairEngine(threading.Thread):
         score=.72+min(.10,am/200)+min(.10,hm/200)
         low=text
         if any(x in low for x in ('full game highlights','extended highlights','game highlights','highlights','recap')): score+=.06
-        if published_at:
-            try:
-                pd=datetime.fromisoformat(str(published_at).replace('Z','+00:00')).date()
-                ed=datetime.fromisoformat(str(context.get('event_date') or '')[:10]).date()
-                delta=(pd-ed).days
-                if delta in (0,1): score+=.06
-                elif 0<=delta<=2: score+=.02
-                elif strict_date: return 0.0
-            except Exception:
-                if strict_date: score-=.04
-        return max(0.0,min(.99,score))
+        return max(0.0,min(.99,score+adjustment))
 
     def _record_stage(self, job, stage, *, provider='', query='', results=0, new=0, duplicates=0, rejected=0, eligible_known=0,
                       quota_blocked=False, retry_at=0, details=None):
@@ -3858,10 +3872,14 @@ class MediaRepairEngine(threading.Thread):
         while not self.stop_event.is_set():
             try:
                 pressure = repair_pressure(STATE_DIR)
+                limited = AUDIT_PACER.sample()
                 # A single lane can still recover today's unplayable games.
                 # Prefer lane 2 so the team resolver also pauses during viewing.
                 viewer_lane = min(2, globals().get('REPAIR_WORKER_COUNT', 1))
-                if pressure and (pressure != 'media-playback' or getattr(self, 'worker_index', 1) != viewer_lane):
+                lane = getattr(self, 'worker_index', 1)
+                if not pressure and limited and lane > 1:
+                    pressure = 'cpu-busy'
+                if pressure and (pressure != 'media-playback' or lane != viewer_lane):
                     self.stats['pressureDeferrals'] += 1
                     self._set(state='WAITING',phase='BACKPRESSURE',jobId=0,eventKey='',game='',waitingReason=pressure)
                     self.stop_event.wait(10)
@@ -3912,8 +3930,8 @@ class MediaRepairEngine(threading.Thread):
                 finally:
                     self._lease = None
                     self._write('release repair event lease','release_repair_claim',job,event_key=job['canonical_event_key'])
-                try: STATUS_CACHE.request_refresh()
-                except Exception: pass
+                if AUDIT_PACER.sample() and not pressure:
+                    self.stop_event.wait(2)
             except sqlite3.OperationalError as exc:
                 if _is_db_locked(exc):
                     self.last_error=f"{type(exc).__name__}: {exc}"; self._set(state='WAITING_DATABASE_LOCK',phase='WAITING_DATABASE_LOCK',lastResult=self.last_error)
@@ -3923,6 +3941,62 @@ class MediaRepairEngine(threading.Thread):
                 self.last_error=f"{type(exc).__name__}: {exc}"; self._set(state='ERROR',phase='ERROR',lastResult=self.last_error)
                 self._trace('ERROR','Repair engine exception',error=self.last_error); traceback.print_exc()
                 time.sleep(3)
+
+
+class AuditCpuPacer:
+    """Shed extra repair concurrency between jobs while the VM is busy."""
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.previous = None
+        self.checked = None
+        self.percent = None
+        self.limited = False
+        self.streak = 0
+        self.last_hot = 0.0
+
+    @staticmethod
+    def _ticks():
+        # CPU tick deltas, excluding I/O waits and double-counted guest time.
+        with open('/proc/stat') as stream:
+            values = [int(x) for x in stream.readline().split()[1:9]]
+        if len(values) < 5:
+            raise ValueError('Missing CPU ticks')
+        return sum(values), sum(values[3:5])
+
+    def sample(self):
+        with self.lock:
+            now = time.monotonic()
+            if self.checked is not None and now - self.checked < 5:
+                return self.limited
+            prior = self.previous if self.checked is not None and now - self.checked <= 45 else None
+            self.checked = now
+            try:
+                self.previous = self._ticks()
+            except (OSError, ValueError):
+                self.previous = None
+            if prior is None or self.previous is None or self.previous[0] <= prior[0] or self.previous[1] < prior[1]:
+                # Stale counters must never leave an idle worker parked.
+                self.percent, self.streak, self.limited = None, 0, False
+            else:
+                idle = (self.previous[1] - prior[1]) / (self.previous[0] - prior[0])
+                self.percent = round(100 * max(0, 1 - idle), 1)
+                if self.percent >= 85:
+                    self.last_hot = now
+                change = self.percent <= 75 if self.limited else self.percent >= 85
+                self.streak = self.streak + 1 if change else 0
+                if self.streak >= 2:
+                    self.limited, self.streak = not self.limited, 0
+                elif self.limited and now - self.last_hot >= 60:
+                    # Re-test full capacity after one minute in the middle band.
+                    self.limited, self.streak = False, 0
+            return self.limited
+
+    def snapshot(self):
+        with self.lock:
+            return {'cpuPercent': self.percent, 'limited': self.limited}
+
+
+AUDIT_PACER = AuditCpuPacer()
 
 
 class AuditStatusCache(threading.Thread):
@@ -3970,7 +4044,8 @@ class AuditStatusCache(threading.Thread):
     def run(self):
         self.refresh()
         while not self.stop_event.is_set():
-            self.wake_event.wait(STATUS_CACHE_REFRESH_SECONDS)
+            interval = max(10, STATUS_CACHE_REFRESH_SECONDS) if AUDIT_PACER.sample() else STATUS_CACHE_REFRESH_SECONDS
+            self.wake_event.wait(interval)
             self.wake_event.clear()
             if not self.stop_event.is_set():
                 self.refresh()
@@ -4189,6 +4264,7 @@ class Handler(BaseHTTPRequestHandler):
                     "browserError": browser_errors[0] if browser_errors else "",
                     "storageReadError": cached.get("storageReadError", ""),
                     "statusCacheAgeSeconds": cached.get("ageSeconds", 0),
+                    "repairPacing": AUDIT_PACER.snapshot(),
                     "workerCount": AUDIT_WORKER_COUNT, "workers": worker_rows, "worker": primary_worker,
                     "dbWriter": DB_WRITER.snapshot(),
                     "startupRecovery": dict(STARTUP_RECOVERY),

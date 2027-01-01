@@ -51,7 +51,7 @@ class Switching(unittest.TestCase):
         positions=[deploy.index(name) for name in order]
         self.assertEqual(positions, sorted(positions))
         self.assertIn('trap cleanup EXIT',deploy)
-        self.assertIn('if restore_primary || systemctl reload caddy',deploy)
+        self.assertIn('if restore_primary || rm -f /run/sbb-standby-ready',deploy)
         self.assertIn('switch_link "$PREVIOUS"',deploy)
 
     def test_isolated_standby(self):

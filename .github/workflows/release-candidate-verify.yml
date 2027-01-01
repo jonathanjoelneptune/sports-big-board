@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - release-candidate
+      - 'release-candidate-*'
   workflow_dispatch:
 
 permissions:
