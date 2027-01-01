@@ -93,6 +93,7 @@
 
   function requestClass(path,input){
     if(
+      path==='/api/ribbon-snapshot' ||
       path==='/api/day-state' ||
       path==='/api/history/ribbon' ||
       path==='/api/status'
@@ -242,6 +243,7 @@
 
   function shouldDefer(path,input,init,rowClass){
     if(init?.__sbbBrokerRelease)return false;
+    if(path.endsWith('/game-center'))return false;
     if(!stats.activeDate || now()>=stats.quietUntil)return false;
     if(operatorActive())return false;
     if(clean(init?.sbbRequestClass).toUpperCase()==='ON_DEMAND')return false;
@@ -294,6 +296,7 @@
     const path=pathOf(input);
     if(method!=='GET' || excluded(path,{...init,method})){
       const transportInit={...init};
+      if(method==='GET'&&path==='/api/media')transportInit.priority='high';
       delete transportInit.__sbbBrokerRelease;
       delete transportInit.sbbRequestClass;
       return transportFetch(input,transportInit);
@@ -335,7 +338,7 @@
     const boundDate=requestDate || (
       ['ON_DEMAND','IDLE_ENRICHMENT'].includes(rowClass) ? stats.activeDate : ''
     );
-    const interactive=!!(
+    const interactive=path==='/api/ribbon-snapshot'||path==='/api/ribbon-snapshot/bundle'||!!(
       stats.activeDate &&
       boundDate &&
       boundDate===stats.activeDate &&
@@ -349,6 +352,8 @@
     // it must never contaminate that run's API p95/error statistics.
     const runId=clean(window.__SBB_EFFICIENCY_RUN_ID||'');
     const transportInit={...init,signal:controller.signal};
+    if(path.endsWith('/game-center')||path==='/api/media')transportInit.priority='high';
+    else if(rowClass==='IDLE_ENRICHMENT')transportInit.priority='low';
     delete transportInit.__sbbBrokerRelease;
     delete transportInit.sbbRequestClass;
 

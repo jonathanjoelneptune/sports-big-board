@@ -213,6 +213,20 @@ RELEASE_DIR="$(mktemp -d "$APP_BASE/releases/v${VERSION}-${SHA}.XXXXXX")"
 chmod 755 "$RELEASE_DIR"
 WORK="$(mktemp -d /run/sbb-preflight.XXXXXX)"
 MONITOR=""
+STANDBY_UNIT=""
+ROUTING_WARM=0
+restore_primary(){
+  if [[ "$ROUTING_WARM" == 1 ]]; then
+    caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile || return 1
+    ROUTING_WARM=0
+  fi
+}
+retire_standby(){
+  if [[ -n "$STANDBY_UNIT" ]]; then
+    systemctl stop "$STANDBY_UNIT" || echo "::warning::Check transient standby expiry."
+    STANDBY_UNIT=""
+  fi
+}
 finish_probes(){
   if [[ -n "$MONITOR" ]]; then
     touch "$WORK/done"
@@ -222,6 +236,11 @@ finish_probes(){
   fi
 }
 cleanup(){
+  if restore_primary || systemctl reload caddy; then
+    retire_standby
+  else
+    echo "::warning::Caddy still has fallback routes. The transient listener expires automatically."
+  fi
   rm -f /run/sbb-deploying "$ARCHIVE"
   finish_probes
   systemctl start sports-big-board-backup.timer || true
@@ -307,6 +326,12 @@ if systemctl is-active --quiet sports-big-board-backup; then exit 1; fi
 PUBLIC_HOST="$(awk '/^[A-Za-z0-9.-]+[[:space:]]*\{/{print $1; exit}' /etc/caddy/Caddyfile)"
 [[ -n "$PUBLIC_HOST" ]]
 CHECKS="$RELEASE_DIR/cloud/vm/handoff_checks.py"
+SWITCH="$RELEASE_DIR/cloud/vm/warm_switch.py"
+# Check syntax before the expensive SQLite scan. The permanent config is
+# untouched. An unexpected VM reboot always selects the normal listeners.
+python3 -I "$SWITCH" configure /etc/caddy/Caddyfile "$WORK/temporary.caddy"
+caddy validate --config "$WORK/temporary.caddy" --adapter caddyfile
+
 python3 -I "$CHECKS" observe "$PUBLIC_HOST" "$WORK" 9>&- > "$WORK/probes.log" 2>&1 &
 MONITOR=$!
 DB_ID="$(stat -c '%d:%i' "$HISTORY_DB")"
@@ -392,12 +417,28 @@ UNIT
 done
 systemctl daemon-reload
 systemctl reset-failed sports-big-board sports-big-board-media-audit || true
+# Start the verified release on private ports before retiring either
+# original process. Serve core GETs, never launch a second worker fleet.
+STANDBY_UNIT="sbb-standby-${SHA}-$$.service"
+systemd-run --unit="$STANDBY_UNIT" --collect -p Type=exec \
+  -p User=sportsbigboard -p Group=sportsbigboard -p NoNewPrivileges=yes \
+  -p PrivateTmp=yes -p WorkingDirectory="$RELEASE_DIR" \
+  -p EnvironmentFile=/etc/sports-big-board/sbb.env \
+  -p EnvironmentFile=/etc/sports-big-board/cache.env \
+  -p MemoryMax=448M -p RuntimeMaxSec=15min -p TimeoutStopSec=90s \
+  /usr/bin/env SBB_RELEASE_STANDBY=1 SBB_STATE_DIR="$STATE_DIR" HOME="$STATE_DIR" \
+  "$APP_BASE/media-audit-venv/bin/python" -B "$RELEASE_DIR/sbb_release_standby.py"
+python3 -I "$SWITCH" warm "$PUBLIC_HOST" "$VERSION"
+touch "$WORK/switching"
+ROUTING_WARM=1
+caddy reload --config "$WORK/temporary.caddy" --adapter caddyfile
+python3 -I "$SWITCH" tls-warm "$PUBLIC_HOST" "$VERSION"
 # The saved socket queues *new* arrivals. A request already accepted by
 # the old worker can still hold up server_close() for the entire stop
 # timeout. Wait for a gap while the old process is still serving traffic.
 python3 -I "$CHECKS" drain 8080
 switch_start="$(date +%s)"
-touch "$WORK/switching" /run/sbb-deploying
+touch /run/sbb-deploying
 trap rollback ERR HUP TERM INT
 ln -sfn "$RELEASE_DIR" "$APP_BASE/.next-$SHA"
 mv -Tf "$APP_BASE/.next-$SHA" "$CURRENT_LINK"
@@ -454,6 +495,11 @@ for unit in sports-big-board sports-big-board-media-audit; do
   fi
 done
 
+# Only remove the standby route after both primaries actually respond
+# and today's ribbon can be served. Leave the rollback trap armed.
+python3 -I "$SWITCH" primary "$PUBLIC_HOST" "$VERSION"
+restore_primary
+python3 -I "$SWITCH" tls-primary "$PUBLIC_HOST" "$VERSION"
 # Validate the public Caddy/TLS route from the VM too. A failure here rolls the
 # symlink back before GitHub Pages can publish a frontend that points at a bad API.
 PUBLIC_HOST="$(awk '/^[A-Za-z0-9.-]+[[:space:]]*\{/{print $1; exit}' /etc/caddy/Caddyfile 2>/dev/null || true)"
@@ -488,6 +534,7 @@ PY_AUDIT
 fi
 trap - ERR HUP INT TERM
 finish_probes
+retire_standby
 systemctl enable --now sports-big-board-backup.timer
 rm -f /run/sbb-deploying
 systemctl start sports-big-board-health-guard.service

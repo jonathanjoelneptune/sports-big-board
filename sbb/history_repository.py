@@ -1721,8 +1721,55 @@ class HistoryRepository:
             WHERE em.canonical_event_key IN ({marks}) AND em.association_state='ASSIGNED' AND s.scope='GAME'
             ORDER BY em.canonical_event_key,em.asset_key""", keys).fetchall()
 
+    def inspector_revisions(self):
+        """Watch both catalog writers without polling large asset payloads.
+
+        One small row per affected game, including deletions. Reading it *before*
+        hydrating the batch ensures a concurrent commit is seen again next cycle.
+        Install on the background reader only. A busy/older catalog can always
+        use the existing stamp scan instead, without delaying HTTP startup.
+        """
+        table='history_inspector_revision'
+        sources={
+            'history_catalog_event': 'event',
+            'history_event_media': 'link',
+            'history_source_media': 'source',
+        }
+        operations={'insert': ('NEW',), 'delete': ('OLD',), 'update': ('NEW','OLD')}
+        triggers={f'sbb_inspect_{kind}_{op}':(name,kind,op)
+                  for name,kind in sources.items() for op in operations}
+        with closing(sqlite3.connect(self.path, timeout=0.05)) as db:
+            present={r[0] for r in db.execute(
+                "SELECT name FROM sqlite_master WHERE name=? OR (type='trigger' AND name GLOB 'sbb_inspect_*')",
+                (table,))}
+            if not present.issuperset({table, *triggers}):
+                with db:
+                    db.execute('BEGIN IMMEDIATE')
+                    db.execute(f"""CREATE TABLE IF NOT EXISTS {table}(
+                        event_key TEXT PRIMARY KEY, revision TEXT NOT NULL) WITHOUT ROWID""")
+                    # Invalidate a prior revision map after restore or a missing
+                    # trigger. Canonical game keys always include a league.
+                    db.execute(f"INSERT OR REPLACE INTO {table} VALUES('',hex(randomblob(8)))")
+                    for trigger,(name,kind,op) in triggers.items():
+                        statements=[]
+                        for side in operations[op]:
+                            key='asset_key' if kind=='source' else 'canonical_event_key'
+                            condition=(f'OLD.{key} IS NOT NEW.{key}' if op=='update' and side=='OLD' else '1')
+                            # idx_event_media_asset bounds source invalidation to
+                            # linked games. Include the old key on reassignment.
+                            if kind=='source':
+                                select=(f"SELECT canonical_event_key,hex(randomblob(8)) FROM history_event_media "
+                                        f"WHERE asset_key={side}.asset_key AND association_state='ASSIGNED' AND {condition}")
+                            else:
+                                select=f"SELECT {side}.canonical_event_key,hex(randomblob(8)) WHERE {condition}"
+                            statements.append(f"INSERT INTO {table} {select} ON CONFLICT(event_key) "
+                                              "DO UPDATE SET revision=excluded.revision;")
+                        db.execute(f"CREATE TRIGGER IF NOT EXISTS {trigger} AFTER {op} ON {name} "
+                                   f"BEGIN {' '.join(statements)} END")
+            return dict(db.execute(f'SELECT event_key,revision FROM {table}'))
+
     def inspector_batch(self, after, upper, prior, *, current_discovery_version, quality_target,
-                        limit=96):
+                        limit=96, event_keys=None):
         """Read one keyset page and hydrate only changed games.
 
         All writers, including the separate audit service, update event, link or
@@ -1731,16 +1778,25 @@ class HistoryRepository:
         The page owns a short read-only transaction. No schema migration, writer
         lock, full-catalog join, deep OFFSET, or cross-page SQLite snapshot.
         """
+        if event_keys is not None and not event_keys:
+            return 0, 0, {}, []
         size=max(1,min(128,int(limit)))
         full=not prior
         fields = ("e.*" if full else "e.canonical_event_key,e.league,e.event_id,e.event_date,e.updated_at,"
                   "e.last_discovery_at,e.next_retry_at,e.discovery_state,e.last_error")
         with closing(self._read_connect()) as conn:
             conn.execute("BEGIN")
-            if upper is None:
-                upper=conn.execute("SELECT MAX(rowid) FROM history_catalog_event").fetchone()[0] or 0
-            events=conn.execute(f"""SELECT e.rowid AS rid,{fields} FROM history_catalog_event e
-                WHERE e.rowid>? AND e.rowid<=? ORDER BY e.rowid LIMIT ?""",(after,upper,size)).fetchall()
+            if event_keys is not None:
+                if len(event_keys)>size:
+                    raise ValueError('Oversized Inspector change batch')
+                marks=','.join('?' for _ in event_keys)
+                events=conn.execute(f"""SELECT e.rowid AS rid,{fields} FROM history_catalog_event e
+                    WHERE e.canonical_event_key IN ({marks})""",event_keys).fetchall()
+            else:
+                if upper is None:
+                    upper=conn.execute("SELECT MAX(rowid) FROM history_catalog_event").fetchone()[0] or 0
+                events=conn.execute(f"""SELECT e.rowid AS rid,{fields} FROM history_catalog_event e
+                    WHERE e.rowid>? AND e.rowid<=? ORDER BY e.rowid LIMIT ?""",(after,upper,size)).fetchall()
             if not events:
                 return upper, upper, {}, []
             keys=[e['canonical_event_key'] for e in events]

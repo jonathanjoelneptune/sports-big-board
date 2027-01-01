@@ -20,7 +20,6 @@
   const VIRTUAL_THRESHOLD=96;
   const WINDOW_TARGET=64;
   const OVERSCAN=16;
-  const PREFETCH_RADIUS=3;
   const BUNDLE_PAST=14;
   const BUNDLE_FUTURE=2;
   const MAX_CACHE_DAYS=18;
@@ -251,40 +250,85 @@
   function dayDistance(date){
     try{return Math.round((new Date(`${date}T12:00:00`)-new Date(`${today()}T12:00:00`))/86400000);}catch(_){return 99;}
   }
+  // Today's live scores may survive a reload in this tab only. Keep just the
+  // last few near dates and never extend their life by re-reading a snapshot.
+  const tabKey='sbb:ribbon:1:'+location.pathname+':'+(window.SBB_API?.base||'')+':';
+  const FETCH_LIMIT_MS=12500;
+  const activeWindow=()=>document.hidden||interactionActive(3000)||
+    Date.now()-Number(window.SBB_SELECTED_EVENT?.get?.()?.selectedAt||0)<5000;
+  function usable(payload,date){
+    if(!payload||payload.pending||payload.ok===false||payload.date!==date)return false;
+    const rows=payload.scoreRowsByLeague;
+    if(!rows||typeof rows!=='object'||Array.isArray(rows))return false;
+    const groups=Object.values(rows);
+    return groups.every(Array.isArray)&&(groups.some(group=>group.length)||payload.scoreInventoryComplete===true);
+  }
   function snapshotFreshEnough(payload,date){
-    if(!payload||payload?.pending||clean(payload?.date).slice(0,10)!==date)return false;
-    const distance=dayDistance(date),cachedAt=Number(payload.__sbbBrowserCachedAt||0),generatedMs=Number(payload.generatedAt||0)*1000;
-    const stamp=Math.max(cachedAt,generatedMs);if(!stamp)return distance<=-2;
-    const age=Date.now()-stamp;
-    if(distance===0)return age<=15000;
-    if(distance===-1)return age<=60000;
-    if(distance>0)return age<=30000;
-    return true; // completed historical snapshots are immutable enough for instant paint
+    if(!usable(payload,date))return false;
+    const distance=dayDistance(date);
+    const ttl=distance < -1?86400000:distance>0?300000:120000;
+    const stamp=Number(payload.__sbbBrowserCachedAt||0);
+    if(!Number.isFinite(stamp)||stamp>Date.now()||Date.now()-stamp>ttl)return false;
+    if(distance===0||distance===-1){
+      const age=Date.now()-Number(payload.generatedAt)*1000;
+      if(!Number.isFinite(age)||age < -60000||age>ttl)return false;
+    }
+    return true;
+  }
+  function remember(date,payload){
+    const current=memorySnapshots.get(date);
+    if(current&&Number(current.generatedAt)>Number(payload.generatedAt))return current;
+    memorySnapshots.delete(date);
+    memorySnapshots.set(date,payload);
+    if(memorySnapshots.size>MAX_CACHE_DAYS)memorySnapshots.delete(memorySnapshots.keys().next().value);
+    return payload;
   }
   function peekSnapshot(date){
-    date=clean(date).slice(0,10);const payload=memorySnapshots.get(date);
-    return payload&&snapshotFreshEnough(payload,date)?payload:null;
+    date=clean(date).slice(0,10);
+    const payload=memorySnapshots.get(date);
+    if(snapshotFreshEnough(payload,date))return payload;
+    if(dayDistance(date)<-1)return null;
+    try{
+      const raw=sessionStorage.getItem(tabKey+date);
+      if(!raw)return null;
+      const tab=JSON.parse(raw);
+      if(snapshotFreshEnough(tab,date))return remember(date,tab);
+      sessionStorage.removeItem(tabKey+date);
+    }catch(_){/* A disabled or full browser cache must never block a score click. */}
+    return null;
+  }
+  function paint(date,payload){
+    if(!payload||currentDate()!==date)return;
+    try{window.SBB_DAY_STATE?.apply?.(payload);}catch(_){}
   }
   async function readCachedSnapshot(date,{apply=true}={}){
     date=clean(date).slice(0,10);if(!date)return null;
-    const resident=peekSnapshot(date);
-    if(resident){state.snapshotCacheHits++;if(apply)try{window.SBB_DAY_STATE?.apply?.(resident);}catch(_){}return resident;}
-    const cache=await cacheOpen();if(!cache)return null;
-    try{
-      const response=await cache.match(cacheKey(date));if(!response)return null;
-      const payload=await response.json();if(!snapshotFreshEnough(payload,date)){try{await cache.delete(cacheKey(date));}catch(_){}return null;}
-      memorySnapshots.set(date,payload);state.snapshotCacheHits++;
-      if(apply)try{window.SBB_DAY_STATE?.apply?.(payload);}catch(_){}
-      return payload;
-    }catch(_){return null;}
+    let payload=peekSnapshot(date);
+    if(!payload&&dayDistance(date)<=-2){
+      const cache=await cacheOpen();
+      try{
+        const response=await cache?.match(cacheKey(date));
+        if(response){
+          const cached=await response.json();
+          if(snapshotFreshEnough(cached,date))payload=remember(date,cached);
+        }
+      }catch(_){}
+    }
+    if(payload){state.snapshotCacheHits++;if(apply)paint(date,payload);}
+    return payload;
   }
-  async function writeCachedSnapshot(payload){
-    const date=clean(payload?.date).slice(0,10);if(!date||payload?.pending)return;
-    const stamped={...payload,__sbbBrowserCachedAt:Date.now()};memorySnapshots.set(date,stamped);
-    // Current/yesterday/future rows stay memory-only so a new browser session never
-    // starts from stale live state. Completed older history may persist locally.
-    if(dayDistance(date)>-2)return;
-    const cache=await cacheOpen();if(!cache)return;
+  async function persistSnapshot(date,stamped){
+    if(dayDistance(date)>-2){
+      try{
+        if(!snapshotFreshEnough(stamped,date))return;
+        const old=Object.keys(sessionStorage).filter(k=>k.startsWith(tabKey)&&k!==tabKey+date);
+        while(old.length>=3)sessionStorage.removeItem(old.shift());
+        const raw=JSON.stringify(stamped);
+        if(raw.length<=700000)sessionStorage.setItem(tabKey+date,raw);
+      }catch(_){}
+      return;
+    }
+    const cache=await cacheOpen();if(!cache||memorySnapshots.get(date)!==stamped)return;
     try{
       await cache.put(cacheKey(date),new Response(JSON.stringify(stamped),{headers:{'Content-Type':'application/json'}}));
       const keys=await cache.keys();
@@ -294,44 +338,86 @@
       }
     }catch(_){}
   }
-
+  function writeCachedSnapshot(payload){
+    const date=clean(payload?.date).slice(0,10);
+    if(!usable(payload,date))return null;
+    const stamped={...payload,__sbbBrowserCachedAt:Date.now()};
+    const best=remember(date,stamped);
+    if(best===stamped)void persistSnapshot(date,stamped);
+    return best;
+  }
   const api=path=>window.SBB_API?.url?window.SBB_API.url(path):path;
-  async function fetchSnapshot(date,{apply=true,timeoutMs=1100}={}){
+  function cancelExcept(date){
+    for(const [day,entry] of snapshotInflight){
+      if(day===date)continue;
+      snapshotInflight.delete(day);
+      entry.controller.abort();
+    }
+    if(bundleController)bundleController.abort();
+  }
+  async function fetchSnapshot(date,{apply=true,timeoutMs=FETCH_LIMIT_MS,background=false}={}){
     date=clean(date).slice(0,10);if(!date)return null;
-    if(snapshotInflight.has(date))return snapshotInflight.get(date);
-    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
-    const promise=fetch(api(`/api/ribbon-snapshot?date=${encodeURIComponent(date)}`),{cache:'no-store',signal:controller.signal})
-      .then(async r=>{
+    let entry=snapshotInflight.get(date);
+    if(!entry){
+      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
+      entry={controller};
+      entry.promise=fetch(api(`/api/ribbon-snapshot?date=${encodeURIComponent(date)}`),{
+        cache:'no-store',signal:controller.signal,priority:background?'low':'high'
+      }).then(async r=>{
         if(r.status===202){state.snapshotPending++;return null;}if(!r.ok)throw new Error(`HTTP ${r.status}`);
-        const payload=await r.json();if(payload?.pending||payload?.ok===false)return null;
-        state.snapshotNetworkHits++;await writeCachedSnapshot(payload);if(apply)try{window.SBB_DAY_STATE?.apply?.(payload);}catch(_){}return payload;
-      })
-      .catch(()=>{state.snapshotErrors++;return null;})
-      .finally(()=>{clearTimeout(timer);snapshotInflight.delete(date);});
-    snapshotInflight.set(date,promise);return promise;
+        const payload=await r.json();
+        if(controller.signal.aborted||!usable(payload,date))return null;
+        state.snapshotNetworkHits++;
+        return writeCachedSnapshot(payload);
+      }).catch(()=>{if(!controller.signal.aborted)state.snapshotErrors++;return null;})
+        .finally(()=>{clearTimeout(timer);if(snapshotInflight.get(date)===entry)snapshotInflight.delete(date);});
+      snapshotInflight.set(date,entry);
+    }
+    // A visible-date request can join a prefetch. The consumer decides
+    // whether to paint, independently of whichever request started first.
+    const payload=await entry.promise;
+    if(apply&&!entry.controller.signal.aborted)paint(date,payload);
+    return payload;
   }
 
-  function shiftDate(date,delta){const d=new Date(`${date}T12:00:00`);if(!Number.isFinite(d.getTime()))return '';d.setDate(d.getDate()+delta);return d.toISOString().slice(0,10);}
+  let bundleController=null;
   async function fetchBundle(center=today(),{past=BUNDLE_PAST,future=BUNDLE_FUTURE}={}){
     if(bundlePromise)return bundlePromise;
-    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),3000);
-    bundlePromise=fetch(api(`/api/ribbon-snapshot/bundle?center=${encodeURIComponent(center)}&past=${past}&future=${future}`),{cache:'no-store',signal:controller.signal})
-      .then(async r=>{if(!r.ok)throw new Error(`HTTP ${r.status}`);const payload=await r.json();const snaps=payload?.snapshots||{};for(const [date,snap] of Object.entries(snaps)){if(snap&&!snap.pending)await writeCachedSnapshot({...snap,date:clean(snap.date||date).slice(0,10)});}state.bundleLoads++;state.bundleSnapshots+=Object.keys(snaps).length;return payload;})
-      .catch(()=>{state.bundleErrors++;return null;})
-      .finally(()=>{clearTimeout(timer);bundlePromise=null;});
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),FETCH_LIMIT_MS);
+    bundleController=controller;
+    bundlePromise=fetch(api(`/api/ribbon-snapshot/bundle?center=${encodeURIComponent(center)}&past=${past}&future=${future}`),{cache:'no-store',priority:'low',signal:controller.signal})
+      .then(async r=>{
+        if(!r.ok)throw new Error(`HTTP ${r.status}`);
+        const payload=await r.json(),snaps=payload?.snapshots||{};
+        for(const [date,snap] of Object.entries(snaps)){
+          if(controller.signal.aborted)break;
+          if(date!==currentDate()&&usable(snap,date))writeCachedSnapshot(snap);
+        }
+        state.bundleLoads++;state.bundleSnapshots+=Object.keys(snaps).length;
+        return payload;
+      })
+      .catch(()=>{if(!controller.signal.aborted)state.bundleErrors++;return null;})
+      .finally(()=>{clearTimeout(timer);bundlePromise=null;bundleController=null;});
     return bundlePromise;
   }
   async function hydrateDate(date,{network=true}={}){
-    const resident=await readCachedSnapshot(date,{apply:true});if(network)void fetchSnapshot(date,{apply:true});return resident;
+    const resident=await readCachedSnapshot(date,{apply:true});
+    if(network&&date===currentDate())void fetchSnapshot(date,{apply:true,background:!!resident});
+    return resident;
   }
+  let prefetchTimer=0;
   function prefetchAround(date){
-    for(let i=1;i<=PREFETCH_RADIUS;i++)for(const d of [shiftDate(date,-i),shiftDate(date,i)].filter(Boolean)){
-      if(peekSnapshot(d))continue;state.adjacentPrefetches++;
-      setTimeout(()=>void readCachedSnapshot(d,{apply:false}).then(hit=>hit||fetchSnapshot(d,{apply:false,timeoutMs:1400})),i*120);
-    }
+    clearTimeout(prefetchTimer);
+    prefetchTimer=setTimeout(()=>{
+      if(currentDate()!==date||activeWindow()||snapshotInflight.size||navigator.connection?.saveData)return;
+      // One small idle lookup replaces six adjacent requests at launch.
+      state.adjacentPrefetches++;
+      void fetchBundle(date,{past:1,future:1});
+    },12000);
   }
 
   function patchDateSetter(){
+    if(window.SBB_DATE_TRANSITIONS)return false;
     const original=window.setScoreBrowseDate;
     if(typeof original!=='function'||original.__sbbVirtualRibbonV522)return false;
     installedDateSetter=original;
@@ -386,15 +472,20 @@
   function boot(){
     injectStyle();installPipeline();
     const timer=setInterval(()=>installPipeline(),150);setTimeout(()=>clearInterval(timer),3500);
-    const d=currentDate();void hydrateDate(d,{network:true});
-    // One backend lookup fills the recent date bank before the user starts paging.
-    setTimeout(()=>void fetchBundle(today()).then(()=>prefetchAround(d)),120);
+    if(!window.SBB_DATE_TRANSITIONS)void hydrateDate(currentDate());
+    for(const event of ['sbb:score-click-selection','sbb:selected-event','sbb:playback-session']){
+      window.addEventListener(event,()=>{
+        markInteraction();
+        clearTimeout(prefetchTimer);
+        if(bundleController)bundleController.abort();
+      });
+    }
     document.title=document.title.replace(/v\d+\.\d+\.\d+/i,'v5.2.2');
   }
 
   window.SBB_VIRTUAL_RIBBON=Object.freeze({
     version:VERSION,authority:'BACKEND_RIBBON_SNAPSHOT',
-    hydrateDate,fetchSnapshot,readCachedSnapshot,fetchBundle,prefetchAround,peekSnapshot,
+    hydrateDate,fetchSnapshot,readCachedSnapshot,cancelExcept,fetchBundle,prefetchAround,peekSnapshot,
     render:reason=>scheduleRender(reason||'api',false,{force:true}),interactionActive,
     snapshot:()=>({...state,memoryDates:[...memorySnapshots.keys()],mounted:host?.querySelectorAll?.('.score-card')?.length||0})
   });

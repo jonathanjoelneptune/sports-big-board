@@ -1,6 +1,8 @@
 """Prepare Caddy connection retries and measure both public TLS routes during release."""
 import argparse
 import concurrent.futures
+from datetime import datetime
+from zoneinfo import ZoneInfo
 import http.client
 import json
 from pathlib import Path
@@ -54,6 +56,8 @@ def measure(host, endpoint, work):
     # terminates TLS using the real hostname and the ordinary public routes.
     samples, failures, changes = 0, 0, []
     longest = 0
+    day = datetime.now(ZoneInfo("America/Los_Angeles")).date().isoformat()
+    path = endpoint + ("?date="+day if endpoint == "/api/ribbon-snapshot" else "")
     context = ssl.create_default_context()
     handoff = None
     while not (work/'done').exists():
@@ -66,15 +70,18 @@ def measure(host, endpoint, work):
         client = http.client.HTTPSConnection(host, timeout=20, context=context)
         client._create_connection = lambda addr, timeout, *args: socket.create_connection(('127.0.0.1',443), timeout)
         try:
-            client.request("GET", endpoint, headers={"Connection":"close"})
+            client.request("GET", path, headers={"Connection":"close"})
             response = client.getresponse()
-            data = json.loads(response.read(1024*1024))
+            data = json.loads(response.read(4*1024*1024))
             if response.status != 200 or data.get("ok") is not True or not data.get("version"):
                 raise ValueError('Not ready')
+            if path != endpoint and (data.get("date") != day or not isinstance(data.get("scoreRowsByLeague"),dict)):
+                raise ValueError('No score ribbon')
             if not changes or changes[-1] != data['version']:
                 changes.append(data['version'])
                 print('[probe]', endpoint, 'serving', data['version'], flush=True)
-            (work/('main-ready' if endpoint == '/api/status' else 'audit-ready')).touch()
+            (work/{'/api/status':'main-ready','/api/media-audit/status':'audit-ready',
+                   '/api/ribbon-snapshot':'scores-ready'}[endpoint]).touch()
         except Exception as exc:
             failures += 1
             print('[probe]', endpoint, 'failed', type(exc).__name__, flush=True)
@@ -108,9 +115,9 @@ def main():
     if args.action == 'configure':
         (args.work/'Caddyfile').write_text(prepare(Path(args.target).read_text()))
         return
-    with concurrent.futures.ThreadPoolExecutor(2) as pool:
+    with concurrent.futures.ThreadPoolExecutor(3) as pool:
         tasks = [pool.submit(measure, args.target, endpoint, args.work)
-                 for endpoint in ('/api/status','/api/media-audit/status')]
+                 for endpoint in ('/api/status','/api/media-audit/status','/api/ribbon-snapshot')]
         if not all(task.result() for task in tasks):
             raise SystemExit(1)
 

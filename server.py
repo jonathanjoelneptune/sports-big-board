@@ -12,6 +12,8 @@ import os
 import base64
 import csv
 import io
+import sys
+from contextlib import closing
 import zipfile
 import copy
 import hashlib
@@ -608,8 +610,13 @@ def _history_worker_role(worker_index):
 def _history_cursor_meta_key(league,field):
     lg=str(league or "ALL").upper(); return f"operator_catchup_cursor_{lg}_{field}"
 
-def _history_cursor_settings(league, default_today=""):
-    lg=str(league or "ALL").upper(); upper=HISTORY_REPOSITORY.catalog_meta(_history_cursor_meta_key(lg,'upper'),'TODAY') or 'TODAY'; direction=(HISTORY_REPOSITORY.catalog_meta(_history_cursor_meta_key(lg,'direction'),'newest') or 'newest').lower()
+def _history_cursor_settings(league, default_today="", *, metadata=None):
+    lg=str(league or "ALL").upper()
+    if metadata is None:
+        metadata=_catalog_metadata([_history_cursor_meta_key(lg,field) for field in ('upper','direction')])
+    read=metadata.get
+    upper=read(_history_cursor_meta_key(lg,'upper'),'TODAY') or 'TODAY'
+    direction=(read(_history_cursor_meta_key(lg,'direction'),'newest') or 'newest').lower()
     if upper=='TODAY': upper=str(default_today or _client_date_iso(0,MEDIA_PREWARM_STATE.get('timezone') or '',MEDIA_PREWARM_STATE.get('utcOffsetMinutes')))
     if not re.match(r'^\d{4}-\d{2}-\d{2}$',str(upper)): upper=str(default_today or _client_date_iso(0))
     if direction not in {'newest','oldest'}: direction='newest'
@@ -905,6 +912,37 @@ def _history_worker_health_status(name, st, now=None, startup_grace=75):
 _API_STATUS_TELEMETRY={'providerStatusAt':0,'youtubeSearchBudget':{'pending':True},
                        'youtubeGateway':{},'youtubeCooldownSeconds':0,
                        'highlightlyConfigured':False,'youtubeConfigured':False,'openaiConfigured':False}
+_OPERATOR_METADATA={'sampledAt':0,'cursors':{},'playlistCount':None,
+                    'budget':{'pending':True},'collectionComplete':None}
+
+
+def _catalog_metadata(keys):
+    """Read a small related group from one consistent, query-only snapshot."""
+    with closing(HISTORY_REPOSITORY._read_connect()) as conn:
+        marks=','.join('?' for _ in keys)
+        return dict(conn.execute(f'SELECT key,value FROM history_catalog_meta WHERE key IN ({marks})',keys))
+
+
+def _refresh_operator_metadata():
+    """Read all cursor positions and the completion marker from one snapshot.
+
+    GETs use the last complete sample. Scheduling and explicit administrative
+    recovery still read live positions rather than the diagnostic sample.
+    """
+    global _OPERATOR_METADATA
+    leagues=tuple(dict.fromkeys((*HISTORY_LEAGUES,*HISTORY_RULE_CATCHUP_LEAGUES)))
+    marker=_history_rule_collection_catchup_key()
+    keys=[_history_cursor_meta_key(lg,field) for lg in leagues for field in ('upper','direction')]
+    keys.append(marker)
+    metadata=_catalog_metadata(keys)
+    today=_client_date_iso(0,MEDIA_PREWARM_STATE.get('timezone') or '',MEDIA_PREWARM_STATE.get('utcOffsetMinutes'))
+    cursors={lg:_history_cursor_settings(lg,today,metadata=metadata) for lg in leagues}
+    _OPERATOR_METADATA={
+        'cursors':cursors, 'collectionComplete':str(metadata.get(marker))=='1',
+        'budget':_history_youtube_budget_status(),
+        'playlistCount':len(_operator_media_playlist_rows(enabled_only=False)),
+        'sampledAt':time.time(),
+    }
 
 
 def _refresh_api_status():
@@ -921,13 +959,38 @@ def _refresh_api_status():
     }
 
 
+def _lower_background_priority():
+    # Linux nice is per thread. Never renice the web process, request handlers,
+    # live scoreboard scheduler, desktop or Android builds.
+    if not (CLOUD_MODE and sys.platform.startswith('linux') and threading.current_thread().daemon):
+        return
+    try:
+        tid=threading.get_native_id()
+        if os.getpriority(os.PRIO_PROCESS,tid)<3:
+            os.setpriority(os.PRIO_PROCESS,tid,3)
+    except (AttributeError,OSError):
+        pass
+
+
+def _configure_http_latency():
+    # Limit how long a CPU-heavy Python worker can retain the GIL before
+    # a waiting HTTP handler gets its next turn. Leave faster settings alone.
+    if CLOUD_MODE and sys.implementation.name=='cpython' and sys.getswitchinterval()>0.001:
+        sys.setswitchinterval(0.001)
+
+
 def _api_status_worker():
+    _configure_http_latency()
     while True:
         try:
             _refresh_api_status()
         except Exception as exc:
             # Keep the last timestamp visible so a failed sample cannot look fresh.
             print(f"[SBB] Provider status unavailable: {type(exc).__name__}",flush=True)
+        try:
+            _refresh_operator_metadata()
+        except Exception as exc:
+            print(f"[SBB] Console metadata unavailable: {type(exc).__name__}",flush=True)
         time.sleep(15)
 
 
@@ -1479,6 +1542,7 @@ def _request_game_center_coverage(today=None,yesterday=None,force=False):
 
 def game_center_coverage_worker():
     """Continuously close holes in today/yesterday repository coverage."""
+    _lower_background_priority()
     time.sleep(35)
     while True:
         if _history_work_mode()=='search':
@@ -1515,6 +1579,7 @@ def _history_focus_active():
     return bool(_history_focus_snapshot().get('active'))
 
 def media_prewarm_worker():
+    _lower_background_priority()
     time.sleep(4)
     MEDIA_PREWARM_STATE["startedAt"]=time.time()
     while True:
@@ -9642,7 +9707,7 @@ def _history_served_catchup(snapshot):
     return snapshot.get('officialCatchup') or {'pending': True, 'status': 'PENDING', 'leagues': {}}
 
 
-def _history_rule_game_catchup_snapshot(summary=None):
+def _history_rule_game_catchup_snapshot(summary=None, *, cursors=None):
     base=summary if isinstance(summary,dict) else _history_official_catchup_snapshot()
     if base.get('pending'):
         return {'pending': True, 'status': 'PENDING', 'leagues': {}, 'version': HISTORY_RULE_CATCHUP_VERSION}
@@ -9651,7 +9716,9 @@ def _history_rule_game_catchup_snapshot(summary=None):
          'workerAffinity':{'green-gap-1':'NFL','green-gap-2':'MLS','green-gap-3':'EPL','green-gap-4':'FLOAT-NHL','green-gap-5':'FLOAT-GENERIC'},'strictAffinity':False,'terminology':'source-complete'}
     for lg,stat in leagues.items():
         stat['sourceComplete']=int(stat.get('checked') or 0)
-        stat['cursor']={'direction':_history_cursor_settings(lg).get('direction'),'upperDate':_history_cursor_settings(lg).get('upperDate'),'oldestAttemptedDate':stat.get('oldestAttemptedDate') or '','newestAttemptedDate':stat.get('newestAttemptedDate') or '','floorDate':HISTORY_OFFICIAL_CATCHUP_FLOOR_DATE}
+        cursor=_history_cursor_settings(lg) if cursors is None else cursors.get(lg,{})
+        stat['cursor']={'direction':cursor.get('direction'),'upperDate':cursor.get('upperDate'),'oldestAttemptedDate':stat.get('oldestAttemptedDate') or '','newestAttemptedDate':stat.get('newestAttemptedDate') or '','floorDate':HISTORY_OFFICIAL_CATCHUP_FLOOR_DATE}
+        if not cursor: stat['cursor']['pending']=True
         for k in ('total','attempted','checked','remaining'): out[k]+=int(stat.get(k) or 0)
     out['sourceComplete']=out['checked']
     if out['remaining'] or base.get('awaitingHistoricalSeed'): out['status']='ACTIVE'
@@ -10222,6 +10289,7 @@ def history_green_gap_worker(worker_index=1):
     touching an event. SEARCH enables the full pool, BALANCED only worker 1, and
     PLAYBACK pauses all members. Provider semaphores remain centralized.
     """
+    _lower_background_priority()
     worker_index=max(1,int(worker_index or 1)); worker_name=f'green-gap-{worker_index}'; owner=f'{worker_name}:{os.getpid()}'
     HISTORY_WORKER_LOCAL.name=worker_name
     time.sleep(16+worker_index*2)
@@ -10453,9 +10521,10 @@ def _history_backfill_seed_dates(base_date):
 
 
 def _history_backfill_seed_marker():
-    floor=str(HISTORY_REPOSITORY.catalog_meta('historical_seed_floor_date','') or '')
-    complete=str(HISTORY_REPOSITORY.catalog_meta('historical_seed_complete','0') or '0')=='1'
-    try: completed_at=float(HISTORY_REPOSITORY.catalog_meta('historical_seed_completed_at','0') or 0)
+    metadata=_catalog_metadata(['historical_seed_floor_date','historical_seed_complete','historical_seed_completed_at'])
+    floor=str(metadata.get('historical_seed_floor_date') or '')
+    complete=str(metadata.get('historical_seed_complete') or '0')=='1'
+    try: completed_at=float(metadata.get('historical_seed_completed_at') or 0)
     except Exception: completed_at=0.0
     return {'floorDate':floor,'seedComplete':bool(complete and floor==HISTORY_BACKFILL_FLOOR_DATE),'completedAt':completed_at if floor==HISTORY_BACKFILL_FLOOR_DATE else 0.0}
 
@@ -10508,16 +10577,21 @@ def _history_rule_collection_catchup_dates(base_date):
     return out
 
 
-def _history_rule_collection_catchup_snapshot(identity_audit=None):
+def _history_rule_collection_catchup_snapshot(identity_audit=None, *, metadata=None):
     state=copy.deepcopy(HISTORY_RULE_COLLECTION_CATCHUP_STATE)
     state['marker']=_history_rule_collection_catchup_key()
-    state['complete']=bool(HISTORY_REPOSITORY.catalog_meta(state['marker'],'0')=='1')
+    if metadata is None:
+        state['complete']=HISTORY_REPOSITORY.catalog_meta(state['marker'],'0')=='1'
+    else:
+        state['pending']=metadata.get('collectionComplete') is None
+        state['complete']=bool(metadata.get('collectionComplete'))
     state['identityAudit']=copy.deepcopy(identity_audit or {})
     return state
 
 
 def history_rule_collection_catchup_worker():
     """One-time v4.1.21 EPL Every Goal direct playlist -> Silver replay."""
+    _lower_background_priority()
     time.sleep(18); worker='rule-collections'
     while not _history_backfill_seed_marker().get('seedComplete'):
         _history_worker_beat(worker,'waiting-for-historical-seed',current=''); time.sleep(20)
@@ -10573,6 +10647,7 @@ def history_operator_snapshot_worker():
     TTL, uses query-only SQLite connections in the repository, and always serves the
     last completed snapshot while a slower component refreshes in the background.
     """
+    _lower_background_priority()
     time.sleep(4)
     next_due={}
     # Fast operational truth stays fresh; expensive catalog-wide aggregates are
@@ -10640,6 +10715,7 @@ def history_operator_snapshot_worker():
 
 def history_database_audit_worker():
     """Restartable, read-only database audit cursor for catalog quality checks."""
+    _lower_background_priority()
     worker='database-audit'; time.sleep(22)
     while not _history_backfill_seed_marker().get('seedComplete'):
         _history_worker_beat(worker,'waiting-for-historical-seed',current=''); time.sleep(20)
@@ -10647,17 +10723,26 @@ def history_database_audit_worker():
         try:
             if _history_search_suspended():
                 _history_worker_beat(worker,'paused:playback-priority',current='',blocked=True); time.sleep(10); continue
+            # No SQLite operation may hold up a console heartbeat reader.
+            meta=_catalog_metadata(['database_audit_generation','database_audit_complete','database_audit_cursor'])
+            persisted_generation=int(meta.get('database_audit_generation') or 0)
+            complete_meta=bool(int(meta.get('database_audit_complete') or 0))
+            cursor_meta=int(meta.get('database_audit_cursor') or 0)
+            generation_total=(HISTORY_REPOSITORY.catalog_event_count()
+                              if persisted_generation>int(HISTORY_DB_AUDIT_STATE.get('generation') or 0) else 0)
             with HISTORY_DB_AUDIT_LOCK:
                 state=copy.deepcopy(HISTORY_DB_AUDIT_STATE)
-                persisted_generation=int(HISTORY_REPOSITORY.catalog_meta('database_audit_generation','0') or 0)
                 generation=max(int(state.get('generation') or 0),persisted_generation)
-                complete_meta=bool(int(HISTORY_REPOSITORY.catalog_meta('database_audit_complete','0') or 0))
-                cursor_meta=int(HISTORY_REPOSITORY.catalog_meta('database_audit_cursor','0') or 0)
+                if persisted_generation<generation:
+                    # A reset happened after our SELECT. Do not carry forward
+                    # a stale completion flag or cursor from the previous pass.
+                    complete_meta=False
+                    cursor_meta=0
                 if generation!=int(state.get('generation') or 0):
                     # Preserve a completed audit across server restarts. Operator
                     # restart increments the generation and explicitly writes
                     # complete=0/cursor=0, so a new generation still restarts cleanly.
-                    HISTORY_DB_AUDIT_STATE.update({'generation':generation,'complete':complete_meta,'running':False,'cursor':cursor_meta,'checked':cursor_meta,'total':HISTORY_REPOSITORY.catalog_event_count(),'startedAt':0.0,'completedAt':0.0,'issues':{'noVerifiedMedia':0,'staleDiscovery':0,'quarantinedLinks':0,'unknownDiscovery':0},'integrity':{},'silverIdentity':{}})
+                    HISTORY_DB_AUDIT_STATE.update({'generation':generation,'complete':complete_meta,'running':False,'cursor':cursor_meta,'checked':cursor_meta,'total':generation_total,'startedAt':0.0,'completedAt':0.0,'issues':{'noVerifiedMedia':0,'staleDiscovery':0,'quarantinedLinks':0,'unknownDiscovery':0},'integrity':{},'silverIdentity':{}})
                     state=copy.deepcopy(HISTORY_DB_AUDIT_STATE)
                 complete=bool(state.get('complete') or complete_meta); cursor=int(state.get('cursor') or cursor_meta or 0)
             if complete or state.get('complete'):
@@ -10697,6 +10782,7 @@ def history_backfill_worker():
     workers may continue improving already-seeded events, but the date worker never
     walks earlier than the configured floor and never restarts the seed on reboot.
     """
+    _lower_background_priority()
     time.sleep(12)
     marker=_history_backfill_seed_marker()
     if marker.get('seedComplete'):
@@ -10827,18 +10913,22 @@ def _history_recovery_apply(payload):
         if league=='ALL': HISTORY_REPOSITORY.set_catalog_meta(_history_cursor_meta_key('ALL','upper'),spec['upperDate']); HISTORY_REPOSITORY.set_catalog_meta(_history_cursor_meta_key('ALL','direction'),spec['direction'])
         result['releasedClaims']=released; result['mediaPreserved']=True
     else:
+        reset_count=HISTORY_REPOSITORY.catalog_event_count()
         with HISTORY_DB_AUDIT_LOCK:
             generation=int(HISTORY_DB_AUDIT_STATE.get('generation') or 0)+1
-            HISTORY_DB_AUDIT_STATE.update({'generation':generation,'running':False,'complete':False,'cursor':0,'checked':0,'total':HISTORY_REPOSITORY.catalog_event_count(),'startedAt':0.0,'completedAt':0.0,'lastRun':0.0,'lastError':'','issues':{'noVerifiedMedia':0,'staleDiscovery':0,'quarantinedLinks':0,'unknownDiscovery':0},'integrity':{},'silverIdentity':{}})
+            HISTORY_DB_AUDIT_STATE.update({'generation':generation,'running':False,'complete':False,'cursor':0,'checked':0,'total':reset_count,'startedAt':0.0,'completedAt':0.0,'lastRun':0.0,'lastError':'','issues':{'noVerifiedMedia':0,'staleDiscovery':0,'quarantinedLinks':0,'unknownDiscovery':0},'integrity':{},'silverIdentity':{}})
         HISTORY_REPOSITORY.set_catalog_meta('database_audit_generation',str(generation)); HISTORY_REPOSITORY.set_catalog_meta('database_audit_cursor','0'); HISTORY_REPOSITORY.set_catalog_meta('database_audit_complete','0'); result={'generation':generation,'events':HISTORY_DB_AUDIT_STATE['total'],'mediaPreserved':True,'localAuditOnly':True}
     applied=time.time(); label=f"ADMIN RESET • {spec['action']} • {league} • upper={spec['upperDate']} • floor={spec['floorDate']} • direction={spec['direction']} • media preserved"; _history_console_log('server','INFO',label)
     with HISTORY_ADMIN_RECOVERY_LOCK: HISTORY_ADMIN_RECOVERY_STATE.update({'lastAction':spec['action'],'lastAppliedAt':applied,'lastAppliedBy':'history-audit-ui','lastResult':copy.deepcopy(result)})
     return {'ok':True,'applied':True,'spec':spec,'result':result}
 
-def _history_recovery_status(operator_snapshot=None):
+def _history_recovery_status(operator_snapshot=None, *, cursors=None):
     with HISTORY_ADMIN_RECOVERY_LOCK: state=copy.deepcopy(HISTORY_ADMIN_RECOVERY_STATE)
-    today=_client_date_iso(0,MEDIA_PREWARM_STATE.get('timezone') or '',MEDIA_PREWARM_STATE.get('utcOffsetMinutes'))
-    cursors={lg:_history_cursor_settings(lg,today) for lg in HISTORY_LEAGUES}
+    if cursors is None:
+        today=_client_date_iso(0,MEDIA_PREWARM_STATE.get('timezone') or '',MEDIA_PREWARM_STATE.get('utcOffsetMinutes'))
+        leagues=tuple(HISTORY_LEAGUES)
+        metadata=_catalog_metadata([_history_cursor_meta_key(lg,field) for lg in leagues for field in ('upper','direction')])
+        cursors={lg:_history_cursor_settings(lg,today,metadata=metadata) for lg in leagues}
     sources={lg:[{'key':x.get('key'),'version':x.get('version'),'objective':x.get('objective') or ''} for x in specs] for lg,specs in HISTORY_OFFICIAL_CATCHUP_SOURCES.items()}
     op=operator_snapshot if isinstance(operator_snapshot,dict) else _history_operator_snapshot()
     return {'ok':True,'state':state,'cursors':cursors,'sources':sources,'databaseAudit':_history_database_audit_snapshot(),'silverIdentity':copy.deepcopy(op.get('silverIdentity') or {})}
@@ -10914,17 +11004,34 @@ def _milestone_release_snapshot(frontend_version=''):
     return base
 
 class Handler(SimpleHTTPRequestHandler):
+    def parse_request(self):
+        valid=super().parse_request()
+        # This starts before any installed API wrapper, including ribbon and
+        # audit routes. Exclude TLS, request headers and response transfer.
+        if valid and self.path.startswith('/api/'):
+            self._sbb_app_started=(time.perf_counter(),time.thread_time())
+        else:
+            self._sbb_app_started=None
+        return valid
+
     def log_error(self, format, *args):
         try: MILESTONE_CONSOLE.record('http','ERROR',format % args,{'path':getattr(self,'path','')})
         except Exception: pass
         return super().log_error(format,*args)
 
     def end_headers(self):
+        started=getattr(self,'_sbb_app_started',None)
+        if started:
+            elapsed=(time.perf_counter()-started[0])*1000
+            cpu=(time.thread_time()-started[1])*1000
+            self.send_header('Server-Timing',f'app;dur={elapsed:.3f}, thread-cpu;dur={cpu:.3f}')
+            self._sbb_app_started=None
         origin=_cors_allowed_origin(self.headers.get("Origin"))
         if origin:
             self.send_header("Access-Control-Allow-Origin",origin)
             self.send_header("Vary","Origin")
-            self.send_header("Access-Control-Expose-Headers","X-SBB-RateLimit-Remaining, X-SBB-RateLimit-Limit, X-SBB-Cache, X-SBB-GameCenter-Cache, X-SBB-Soundtrack-Transport, Retry-After")
+            self.send_header("Timing-Allow-Origin",origin)
+            self.send_header("Access-Control-Expose-Headers","X-SBB-RateLimit-Remaining, X-SBB-RateLimit-Limit, X-SBB-Cache, X-SBB-GameCenter-Cache, X-SBB-Soundtrack-Transport, Retry-After, Server-Timing")
         return super().end_headers()
 
     def do_OPTIONS(self):
@@ -11341,7 +11448,9 @@ class Handler(SimpleHTTPRequestHandler):
                 green_lp=[float((workers.get(f'green-gap-{i}') or {}).get('lastProgress') or 0) for i in range(1,HISTORY_GREEN_WORKERS+1)]
                 workers['green-gap']={'phase':f"pool:{green_pool.get('active',0)}/{green_pool.get('desired',0)}-active",'current':'','heartbeat':max(green_hbs or [0]),'lastProgress':max(green_lp or [0]),'heartbeatAgeSeconds':int(max(0,now-max(green_hbs))) if any(green_hbs) else None,'progressAgeSeconds':int(max(0,now-max(green_lp))) if any(green_lp) else None,'healthy':all(bool((workers.get(f'green-gap-{i}') or {}).get('healthy')) for i in range(1,HISTORY_GREEN_WORKERS+1))}
                 with HISTORY_FOCUS_LOCK: focus=dict(HISTORY_FOCUS_STATE)
-                gateway=YOUTUBE_GATEWAY.status()
+                telemetry=_API_STATUS_TELEMETRY
+                gateway=telemetry['youtubeGateway']
+                metadata=_OPERATOR_METADATA
                 operator_snapshot=_history_operator_snapshot()
                 qsum=operator_snapshot.get('greenGapQueue') or {}
                 associations=operator_snapshot.get('associations') or {}
@@ -11352,7 +11461,7 @@ class Handler(SimpleHTTPRequestHandler):
                 with HISTORY_MEDIA_AUDIT_LOCK: media_runtime=copy.deepcopy(HISTORY_MEDIA_AUDIT)
                 media_objectives['runtime']=media_runtime
                 official_catchup=_history_served_catchup(operator_snapshot)
-                rule_game_catchup=_history_rule_game_catchup_snapshot(official_catchup)
+                rule_game_catchup=_history_rule_game_catchup_snapshot(official_catchup,cursors=metadata['cursors'])
                 problems=[]
                 threads=_history_threads_status()
                 for row in threads:
@@ -11370,7 +11479,7 @@ class Handler(SimpleHTTPRequestHandler):
                     if st.get('cooldownSeconds',0) or st.get('quotaExhausted'):
                         label='quota exhausted' if st.get('quotaExhausted') else f"cooldown {int(st.get('cooldownSeconds') or 0)}s"
                         problems.append(f"YouTube {op} {label}: {st.get('lastError') or ''}")
-                budget_state=_history_youtube_budget_status()
+                budget_state=metadata['budget']
                 if int(budget_state.get('limit') or budget_state.get('budget') or 0)>0 and int(budget_state.get('used') or 0)>=int(budget_state.get('limit') or budget_state.get('budget') or 0):
                     problems.append(f"Historical YouTube search budget exhausted ({budget_state.get('used')}/{budget_state.get('limit') or budget_state.get('budget')})")
                 if HIGHLIGHTLY_GATE.seconds(): problems.append('Highlightly rate limited')
@@ -11381,11 +11490,12 @@ class Handler(SimpleHTTPRequestHandler):
                     'playbackSuspended':_history_playback_suspended(),'searchSuspended':_history_search_suspended(),
                     'threads':threads,'workers':workers,'background':bg,
                     'greenGap':copy.deepcopy(HISTORY_GREEN_GAP_STATE),'greenPool':green_pool,'greenGapQueue':qsum,'associations':associations,
-                    'eventClaims':claims,'providerConcurrency':providers,'discoveryEfficiency':_history_efficiency_snapshot(),'silver':silver,'mediaObjectives':media_objectives,'officialSourceCatchup':official_catchup,'ruleGameCatchup':rule_game_catchup,'ruleCollectionCatchup':_history_rule_collection_catchup_snapshot(operator_snapshot.get('silverIdentity') or {}),
-                    'databaseAudit':_history_database_audit_snapshot(),'recovery':_history_recovery_status(operator_snapshot),'silverIdentity':operator_snapshot.get('silverIdentity') or {},'operatorSnapshot':{'ready':bool(operator_snapshot.get('ready')),'generatedAt':operator_snapshot.get('generatedAt',0),'ageSeconds':round(max(0,now-float(operator_snapshot.get('generatedAt') or 0)),1) if operator_snapshot.get('generatedAt') else None,'generationMs':operator_snapshot.get('generationMs',0),'maxComponentMs':operator_snapshot.get('maxComponentMs',0),'componentTimings':operator_snapshot.get('componentTimings') or {},'componentErrors':operator_snapshot.get('componentErrors') or {},'error':operator_snapshot.get('error','')},
-                    'scheduleSync':dict(HISTORY_SCHEDULE_SYNC_STATE),'playlistCrawler':dict(OPERATOR_MEDIA_PLAYLIST_CRAWL_STATE),'operatorPlaylists':len(_operator_media_playlist_rows(enabled_only=False)),
+                    'eventClaims':claims,'providerConcurrency':providers,'discoveryEfficiency':_history_efficiency_snapshot(),'silver':silver,'mediaObjectives':media_objectives,'officialSourceCatchup':official_catchup,'ruleGameCatchup':rule_game_catchup,'ruleCollectionCatchup':_history_rule_collection_catchup_snapshot(operator_snapshot.get('silverIdentity') or {},metadata=metadata),
+                    'databaseAudit':_history_database_audit_snapshot(),'recovery':_history_recovery_status(operator_snapshot,cursors=metadata['cursors']),'silverIdentity':operator_snapshot.get('silverIdentity') or {},'operatorSnapshot':{'ready':bool(operator_snapshot.get('ready')),'generatedAt':operator_snapshot.get('generatedAt',0),'ageSeconds':round(max(0,now-float(operator_snapshot.get('generatedAt') or 0)),1) if operator_snapshot.get('generatedAt') else None,'generationMs':operator_snapshot.get('generationMs',0),'maxComponentMs':operator_snapshot.get('maxComponentMs',0),'componentTimings':operator_snapshot.get('componentTimings') or {},'componentErrors':operator_snapshot.get('componentErrors') or {},'error':operator_snapshot.get('error','')},
+                    'scheduleSync':dict(HISTORY_SCHEDULE_SYNC_STATE),'playlistCrawler':dict(OPERATOR_MEDIA_PLAYLIST_CRAWL_STATE),'operatorPlaylists':metadata['playlistCount'],
                     'backfill':copy.deepcopy(HISTORY_BACKFILL_STATE),'backfillFloorDate':HISTORY_BACKFILL_FLOOR_DATE,'activeDiscoveries':active,'focus':focus,
                     'youtubeGateway':gateway,'youtubeSearchBudget':budget_state,
+                    'providerStatusAt':telemetry['providerStatusAt'],'metadataSampledAt':metadata['sampledAt'],
                     'highlightly':{'limited':bool(HIGHLIGHTLY_GATE.seconds()),'remaining':RATE_LIMIT_STATE.get('remaining'),'limit':RATE_LIMIT_STATE.get('limit')},
                     'problems':problems,'recent':lines,
                 },200)
@@ -11396,11 +11506,12 @@ class Handler(SimpleHTTPRequestHandler):
             with HISTORY_DISCOVERY_LOCK:
                 active={d:copy.deepcopy(st) for d,st in HISTORY_DISCOVERY_STATE.items() if st.get('running')}
             operator_snapshot=_history_operator_snapshot()
+            metadata=_OPERATOR_METADATA
             repository_summary=copy.deepcopy(operator_snapshot.get('dbSummary') or {}) or _history_served_summary()
             official_catchup=_history_served_catchup(operator_snapshot)
             media_objectives=copy.deepcopy(operator_snapshot.get('mediaObjectives') or {})
             with HISTORY_MEDIA_AUDIT_LOCK: media_objectives['runtime']=copy.deepcopy(HISTORY_MEDIA_AUDIT)
-            return send_json(self,{'ok':True,'version':APP_VERSION,'historyDiscoveryVersion':HISTORY_DISCOVERY_VERSION,'workMode':dict(HISTORY_WORK_MODE_STATE),'repository':repository_summary,'backfill':dict(HISTORY_BACKFILL_STATE),'backfillFloorDate':HISTORY_BACKFILL_FLOOR_DATE,'greenGap':dict(HISTORY_GREEN_GAP_STATE),'officialSourceCatchup':official_catchup,'ruleGameCatchup':_history_rule_game_catchup_snapshot(official_catchup),'ruleCollectionCatchup':_history_rule_collection_catchup_snapshot(operator_snapshot.get('silverIdentity') or {}),'mediaObjectives':media_objectives,'background':_history_background_status(),'activeDiscoveries':active,'daysTarget':len(_history_backfill_seed_dates(datetime.strptime(_client_date_iso(0,MEDIA_PREWARM_STATE.get('timezone') or '',MEDIA_PREWARM_STATE.get('utcOffsetMinutes')),'%Y-%m-%d').date())),'mediaBackfill':HISTORY_BACKFILL_MEDIA,'idleSeconds':HISTORY_IDLE_SECONDS,'idle':_history_server_idle()},200)
+            return send_json(self,{'ok':True,'version':APP_VERSION,'historyDiscoveryVersion':HISTORY_DISCOVERY_VERSION,'workMode':dict(HISTORY_WORK_MODE_STATE),'repository':repository_summary,'backfill':dict(HISTORY_BACKFILL_STATE),'backfillFloorDate':HISTORY_BACKFILL_FLOOR_DATE,'greenGap':dict(HISTORY_GREEN_GAP_STATE),'officialSourceCatchup':official_catchup,'ruleGameCatchup':_history_rule_game_catchup_snapshot(official_catchup,cursors=metadata['cursors']),'ruleCollectionCatchup':_history_rule_collection_catchup_snapshot(operator_snapshot.get('silverIdentity') or {},metadata=metadata),'mediaObjectives':media_objectives,'background':_history_background_status(),'activeDiscoveries':active,'daysTarget':max(0,(datetime.strptime(_client_date_iso(0,MEDIA_PREWARM_STATE.get('timezone') or '',MEDIA_PREWARM_STATE.get('utcOffsetMinutes')),'%Y-%m-%d').date()-_history_backfill_floor_date()).days),'mediaBackfill':HISTORY_BACKFILL_MEDIA,'idleSeconds':HISTORY_IDLE_SECONDS,'idle':_history_server_idle()},200)
 
         if parsed.path == "/api/settings":
             return send_json(self,_settings_payload(),200)
@@ -11525,6 +11636,7 @@ class Handler(SimpleHTTPRequestHandler):
             return send_json(self, *readiness(STATE_DIR))
 
         if parsed.path == "/api/status":
+            cooldown=HIGHLIGHTLY_GATE.seconds()
             return send_json(self, {
                 "ok": True,
                 "version": APP_VERSION,
@@ -11535,9 +11647,9 @@ class Handler(SimpleHTTPRequestHandler):
                 "deploymentMode": DEPLOYMENT_MODE,
                 "cloudMode": CLOUD_MODE,
                 "persistentState": bool(STATE_DIR),
-                "rateLimit": {"remaining": RATE_LIMIT_STATE.get("remaining", ""), "limit": RATE_LIMIT_STATE.get("limit", ""), "limited": bool(HIGHLIGHTLY_GATE.seconds())},
-                "highlightlyRateLimited": bool(HIGHLIGHTLY_GATE.seconds()),
-                "highlightlyCooldownSeconds": HIGHLIGHTLY_GATE.seconds(),
+                "rateLimit": {"remaining": RATE_LIMIT_STATE.get("remaining", ""), "limit": RATE_LIMIT_STATE.get("limit", ""), "limited": bool(cooldown)},
+                "highlightlyRateLimited": bool(cooldown),
+                "highlightlyCooldownSeconds": cooldown,
                 **_API_STATUS_TELEMETRY,
                 "phase": f"V{APP_VERSION} MILESTONE 1 PLAYBACK + PLATFORM RELIABILITY",
                 "workMode":dict(HISTORY_WORK_MODE_STATE),

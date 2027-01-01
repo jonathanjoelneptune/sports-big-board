@@ -41,6 +41,11 @@
   function apply(payload){
     const date=day(payload?.date);
     if(!date||payload?.pending||(!payload?.scoreRowsByLeague&&!payload?.eventPlans))return 0;
+    const existing=state.cache.get(date);
+    if(existing&&(Number(existing.generatedAt)>Number(payload.generatedAt)||
+        (payload.ribbonRevision&&existing.ribbonRevision===payload.ribbonRevision))){
+      return Number(existing.scoreGameCount||0);
+    }
     const applyStarted=performance.now();
     let count=0;
     const rows=payload?.scoreRowsByLeague||{};
@@ -78,20 +83,23 @@
     return count;
   }
 
-  async function load(date,{force=false,timeoutMs=700}={}){
+  async function load(date,{force=false,timeoutMs=700,applyResult=true}={}){
     date=day(date);if(!date)return null;
-    if(!force&&state.inflight.has(date))return state.inflight.get(date);
-    const promise=json(`/api/day-state?date=${encodeURIComponent(date)}`,{},timeoutMs)
-      .then(payload=>{
-        state.lastError='';
-        if(payload?.pending)return null;
-        apply(payload);
-        return payload;
-      })
-      .catch(err=>{state.lastError=String(err?.message||err);throw err;})
-      .finally(()=>state.inflight.delete(date));
-    state.inflight.set(date,promise);
-    return promise;
+    let promise=state.inflight.get(date);
+    if(force||!promise){
+      promise=json(`/api/day-state?date=${encodeURIComponent(date)}`,{},timeoutMs)
+        .then(payload=>{
+          state.lastError='';
+          if(payload?.pending||day(payload?.date)!==date)return null;
+          return payload;
+        })
+        .catch(err=>{state.lastError=String(err?.message||err);throw err;})
+        .finally(()=>{if(state.inflight.get(date)===promise)state.inflight.delete(date);});
+      state.inflight.set(date,promise);
+    }
+    const payload=await promise;
+    if(applyResult&&payload&&state.cache.get(date)!==payload)apply(payload);
+    return payload;
   }
 
   async function rebuild(date){
@@ -264,7 +272,7 @@
     setTimeout(()=>clearInterval(operatorTimer),15000);
     window.addEventListener('focus',ensureOperatorViews);
     const initial=day((typeof scoreBrowseDate!=='undefined'&&scoreBrowseDate)||((typeof localDateISO==='function')?localDateISO(0):''));
-    if(initial)load(initial).catch(()=>{});
+    if(initial&&!window.SBB_DATE_TRANSITIONS)load(initial).catch(()=>{});
   }
 
   window.SBB_DAY_STATE=Object.freeze({

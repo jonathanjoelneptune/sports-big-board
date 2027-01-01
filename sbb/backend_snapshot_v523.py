@@ -1,7 +1,7 @@
 """Sports Big Board v5.2.3 — materialized Historical Database Audit.
 
 The Backend Inspector is a viewer, not an analysis job.  A daemon periodically
-materializes the expensive catalog audit into one persistent compressed snapshot.
+materializes the catalog audit into a full gzip checkpoint and an SQLite overlay.
 Interactive /api/history/audit requests filter/paginate that in-memory snapshot and
 never scan the live 8k+ game / 28k+ asset database.
 """
@@ -12,9 +12,12 @@ import gzip
 import json
 import os
 import re
+import sqlite3
 import sys
 import threading
 import time
+import zlib
+from contextlib import closing
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
@@ -42,6 +45,91 @@ _STATE = {
 }
 
 
+def _overlay_path():
+    return _SNAPSHOT_PATH.with_suffix(".changes.sqlite3")
+
+
+def _sorted(rows):
+    ordered = sorted(rows, key=lambda r: (r['league'], r['eventId']))
+    ordered.sort(key=lambda r: r['date'], reverse=True)
+    return ordered
+
+
+def _summary(repo, old, previous, rows, changed, deleted, incremental):
+    """Apply the same additive counters to just the outgoing and incoming rows."""
+    if not incremental or len(changed) + len(deleted) > len(rows) // 3:
+        return repo._audit_summary(rows, len(rows))
+    before = [previous[k] for k in deleted | changed.keys() if k in previous]
+    summary = copy.deepcopy(old['base']['summary'])
+
+    def add(target, delta, sign):
+        for key, value in delta.items():
+            if isinstance(value, dict):
+                add(target.setdefault(key, {}), value, sign)
+            elif isinstance(value, int):
+                target[key] = target.get(key, 0) + sign * value
+
+    add(summary, repo._audit_summary(before, len(before)), -1)
+    add(summary, repo._audit_summary(changed.values(), len(changed)), 1)
+    for name in ('greenCoverageByLeague', 'coverageCompleteByLeague'):
+        summary[name] = {k:v for k,v in summary[name].items() if v['games']}
+    summary['effectiveStatuses'] = {k:v for k,v in summary['effectiveStatuses'].items() if v}
+    return summary
+
+
+def _load_overlay(checkpoint):
+    """Never combine a different checkpoint with a stale or partial overlay."""
+    if not _overlay_path().is_file():
+        return checkpoint
+    with closing(sqlite3.connect(_overlay_path(), timeout=1)) as db:
+        db.execute("BEGIN")
+        header = json.loads(db.execute("SELECT data FROM header WHERE id=1").fetchone()[0])
+        if header['checkpointAt'] != checkpoint['generatedAt']:
+            return checkpoint
+        rows = {r['canonicalEventKey']: r for r in checkpoint['rows']}
+        stamps = dict(checkpoint['stamps'])
+        for key, stamp, data in db.execute("SELECT event,stamp,data FROM changes"):
+            if data is None:
+                rows.pop(key, None)
+                stamps.pop(key, None)
+            else:
+                item = json.loads(gzip.decompress(data))
+                if item['canonicalEventKey'] != key or not stamp:
+                    raise ValueError('Mismatched Inspector row')
+                rows[key] = item
+                stamps[key] = stamp
+        if len(rows) != header['total'] or rows.keys() != stamps.keys():
+            raise ValueError('Incomplete Inspector overlay')
+        return dict(header, rows=_sorted(rows.values()), stamps=stamps)
+
+
+def _persist_overlay(payload, changed, deleted, previous):
+    """Write only changed games, tombstones and a single atomic summary.
+
+    SQLite owns this disposable file, separate from the live catalog. No
+    uncommitted or half-written updates are visible after a restart.
+    """
+    header = {k:v for k,v in payload.items() if k not in ('rows','stamps')}
+    def updates():
+        for key, row in changed.items():
+            data = json.dumps(row,ensure_ascii=False,separators=(',',':'),default=str).encode()
+            yield key, payload['stamps'][key], gzip.compress(data,compresslevel=1)
+        for key in deleted:
+            yield key, None, None
+    with closing(sqlite3.connect(_overlay_path(), timeout=1)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute("CREATE TABLE IF NOT EXISTS header(id INTEGER PRIMARY KEY, data TEXT NOT NULL)")
+        db.execute("CREATE TABLE IF NOT EXISTS changes(event TEXT PRIMARY KEY, stamp TEXT, data BLOB)")
+        old = db.execute("SELECT data FROM header WHERE id=1").fetchone()
+        if previous is None:
+            db.execute("DELETE FROM changes")
+        elif not old or json.loads(old[0])['generatedAt'] != previous:
+            raise ValueError("Inspector overlay changed or missing")
+        db.executemany("INSERT OR REPLACE INTO changes VALUES(?,?,?)", updates())
+        db.execute("INSERT OR REPLACE INTO header VALUES(1,?)",
+                   (json.dumps(header,separators=(',',':'),default=str),))
+
+
 def _load_disk():
     global _CACHE
     try:
@@ -49,8 +137,18 @@ def _load_disk():
             payload = json.load(fh)
         if not isinstance(payload, dict) or not isinstance(payload.get("rows"), list):
             return False
+        checkpoint_at = payload['generatedAt']
+        try:
+            payload = _load_overlay(payload)
+        except (OSError, sqlite3.Error, ValueError, TypeError, KeyError, EOFError, zlib.error):
+            # Keep the last complete checkpoint and rebuild the damaged overlay.
+            _STATE['lastError'] = 'Inspector overlay unreadable; recovering from checkpoint'
         with _CACHE_LOCK:
             _CACHE = {
+                "checkpointAt": checkpoint_at,
+                "overlayAt": payload["generatedAt"] if payload["generatedAt"] != checkpoint_at else None,
+                "revisions": payload.get('revisions'),
+                "profile": payload.get('profile'),
                 "generatedAt": float(payload.get("generatedAt") or 0),
                 "base": dict(payload.get("base") or {}),
                 "stamps": dict(payload.get("stamps") or {}),
@@ -77,11 +175,16 @@ def _persist(payload):
             encode = lambda obj: json.dumps(obj, ensure_ascii=False, separators=(",", ":"), default=str).encode()
             fh.write(encode(header)[:-1] + b',"rows":[')
             for i, row in enumerate(payload["rows"]):
+                if i and i % 256 == 0:
+                    _beat(_SERVER, "checkpoint", current=str(i))
                 if i:
                     fh.write(b",")
                 fh.write(encode(row))
             fh.write(b"]}")
         os.replace(tmp, _SNAPSHOT_PATH)
+        # Only remove the old overlay after the checkpoint is installed.
+        # Its checkpointAt also protects a reader after an interrupted swap.
+        _overlay_path().unlink(missing_ok=True)
         return True
     except Exception as exc:
         _STATE["lastError"] = f"persist: {type(exc).__name__}: {exc}"[:300]
@@ -116,69 +219,106 @@ def _build(server):
     _STATE.update(building=True, scannedRows=0)
     try:
         repo = server.HISTORY_REPOSITORY
+        profile = [getattr(server, "HISTORY_DISCOVERY_VERSION", 0),
+                   getattr(server, "HISTORY_QUALITY_TARGET_TIER", "gold")]
         with _CACHE_LOCK:
-            full_at = float(_CACHE.get("fullAt") or 0)
-            previous = {r['canonicalEventKey']: r for r in _CACHE['rows'] if r.get('canonicalEventKey')}
-            signatures = _CACHE.get('stamps') or {}
-        # Force a periodic complete replay for legacy writers which do not
-        # consistently advance timestamps. Older snapshots have no stamps.
+            old = dict(_CACHE)
+        full_at = float(old.get("fullAt") or 0)
+        previous = {r['canonicalEventKey']: r for r in old['rows'] if r.get('canonicalEventKey')}
+        signatures = old.get('stamps') or {}
+        # Periodic complete replay protects against legacy writers. The first
+        # transition from 6.1.26 scans stamps once to establish the change map.
         reuse = bool(signatures and 0 <= time.time() - full_at < 6 * 3600)
-        prior = {k: v for k, v in signatures.items() if k in previous} if reuse else {}
-        stamps = {}
-        rows = []
-        changed_count = 0
+        _beat(server, 'checking', current='')
+        try:
+            revisions = repo.inspector_revisions()
+            _STATE['trackingError'] = ''
+        except sqlite3.Error as exc:
+            revisions = None
+            _STATE['trackingError'] = type(exc).__name__
+        old_revs = old.get('revisions') or {}
+        if old_revs and revisions and (old_revs.get('') != revisions.get('') or
+                                      not old_revs.keys() <= revisions.keys()):
+            # A restored catalog or interrupted change tracking cannot safely
+            # skip rows whose writer did not advance an update timestamp.
+            reuse = False
+        incremental = bool(reuse and old.get('profile') == profile and revisions and old_revs)
+        pending = ([k for k,v in revisions.items() if old_revs.get(k) != v]
+                   if incremental else None)
+        _STATE['scanMode'] = 'changes' if incremental else 'stamps' if reuse else 'full'
+        stamps = signatures.copy() if incremental else {}
+        records = previous.copy() if incremental else {}
+        prior = signatures if reuse and not incremental else {}
+        changed = {}
         cursor, upper = 0, None
         while not _STOP.is_set():
-            # Keep the only unaudited part of a cycle to one bounded keyset
-            # page. Wait briefly for archival work, never for an entire import.
+            # All reads are bounded. Never sleep while holding either the
+            # maintenance lock or a SQLite transaction.
             busy = _interactive_recent(server)
-            _beat(server, "materializing", current=str(len(rows)))
-            acquired = repo.background_scan.acquire(timeout=0.1)
+            limit = 48 if busy else 96
+            _beat(server, "materializing", current=str(cursor))
+            keys = pending[cursor:cursor+limit] if incremental else None
+            acquired = keys != [] and repo.background_scan.acquire(timeout=0.1)
             try:
-                cursor, upper, batch, changed = repo.inspector_batch(
-                    cursor, upper, prior, limit=48 if busy else 96,
-                    current_discovery_version=getattr(server, "HISTORY_DISCOVERY_VERSION", 0),
-                    quality_target=getattr(server, "HISTORY_QUALITY_TARGET_TIER", "gold"),
-                )
+                next_cursor, upper, batch, refreshed = repo.inspector_batch(
+                    cursor, upper, prior, limit=limit, event_keys=keys,
+                    current_discovery_version=profile[0], quality_target=profile[1])
             finally:
                 if acquired:
                     repo.background_scan.release()
-            refreshed = {row['canonicalEventKey']: row for row in changed}
-            for key, stamp in batch.items():
-                if key in stamps:
+            if incremental:
+                for key in set(keys) - batch.keys():
+                    stamps.pop(key, None)
+                    records.pop(key, None)
+                cursor, upper = cursor + len(keys), len(pending)
+                _STATE['scannedRows'] = cursor
+            else:
+                if not stamps.keys().isdisjoint(batch):
                     raise RuntimeError("Duplicate catalog key during snapshot")
-                rows.append(refreshed[key] if key in refreshed else previous[key])
-                stamps[key] = stamp
-            changed_count += len(refreshed)
-            _STATE["scannedRows"] = len(rows)
+                cursor = next_cursor
+                _STATE['scannedRows'] += len(batch)
+            stamps.update(batch)
+            changed.update((r['canonicalEventKey'],r) for r in refreshed)
+            for key in batch:
+                records[key] = changed[key] if key in changed else previous[key]
             if cursor >= upper:
                 break
-            # Always make progress under continuous viewing. Never sleep
-            # while holding a SQLite transaction or a maintenance lock.
             _STOP.wait(0.1 if busy or not acquired else 0.004)
-
         if _STOP.is_set():
             return False
-        rows.sort(key=lambda r: (r['league'], r['eventId']))
-        rows.sort(key=lambda r: r['date'], reverse=True)
-        _beat(server, "summarizing", current=str(len(rows)))
-        base = {"queryMode": "SQL_PAGE", "summary": repo._audit_summary(rows, len(rows))}
+        deleted = previous.keys() - records.keys()
+        if changed or deleted or not reuse:
+            _beat(server, "summarizing", current=str(len(records)))
+            rows = _sorted(records.values())
+            summary = _summary(repo, old, previous, rows, changed, deleted, incremental)
+            base = {"queryMode": "SQL_PAGE", "summary": summary}
+        else:
+            rows, base = old['rows'], old['base']
         generated = time.time()
-        if not reuse:
-            full_at = generated
+        checkpoint = not reuse or not old.get('checkpointAt') or bool(_STATE['lastError'])
         payload = {"version": VERSION, "generatedAt": generated, "base": base, "rows": rows,
-                   "total": len(rows), "stamps": stamps, "fullAt": full_at}
-        # A no-op check may update freshness in RAM without rewriting the
-        # entire disk cache. Always retry persistence after an I/O failure.
-        dirty = not reuse or changed_count or len(stamps) != len(signatures) or _STATE["lastError"]
-        saved = not dirty or _persist(payload)
+                   "total": len(rows), "stamps": stamps, "fullAt": full_at if reuse else generated,
+                   "profile": profile, "revisions": revisions,
+                   "checkpointAt": generated if checkpoint else old['checkpointAt']}
+        save_start = time.perf_counter()
+        overlay_at = old.get('overlayAt')
+        if checkpoint:
+            _beat(server, "checkpoint", current=str(len(rows)))
+            if not _persist(payload):
+                return False
+            overlay_at = None
+        elif changed or deleted or revisions != old.get('revisions') or profile != old.get('profile'):
+            _beat(server, "saving", current=str(len(changed)))
+            _persist_overlay(payload, changed, deleted, overlay_at)
+            overlay_at = generated
+        done = time.perf_counter()
         with _CACHE_LOCK:
-            _CACHE.update(payload)
+            _CACHE.update(payload, overlayAt=overlay_at)
             _STATE.update(
-                ready=True, generatedAt=generated, rows=len(rows), hydratedRows=changed_count,
-                reusedRows=len(rows)-changed_count, fullAt=full_at,
-                buildMs=round((time.perf_counter() - started) * 1000, 1),
-                lastError="" if saved else _STATE["lastError"],
+                ready=True, generatedAt=generated, rows=len(rows), hydratedRows=len(changed),
+                reusedRows=len(rows)-len(changed), fullAt=payload['fullAt'],
+                buildMs=round((done-started)*1000,1), saveMs=round((done-save_start)*1000,1),
+                lastError="",
             )
         _beat(server, "idle", progress=True, current="")
         return True
@@ -225,6 +365,8 @@ def _filter_rows(rows, qs):
     status = _norm((qs.get("status") or [""])[-1])
     query = _norm((qs.get("q") or [""])[-1])[:120]
 
+    if not (date_from or date_to or league or best or status or query):
+        return rows
     out = []
     for row in rows:
         day = str(row.get("date") or "")[:10]
@@ -291,6 +433,7 @@ def _worker():
     # Loading the compressed report can consume a full CPU and substantial
     # memory. Keep it off the cold start path and reuse fresh reports.
     _SERVER.HISTORY_HTTP_READY.wait()
+    getattr(_SERVER, '_lower_background_priority', lambda: None)()
     with _BUILD_LOCK:
         if not _STATE["ready"]:
             _load_disk()

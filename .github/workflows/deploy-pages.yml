@@ -191,6 +191,12 @@ jobs:
         with:
           project_id: ${{ vars.GCP_PROJECT_ID }}
 
+      - name: Sample public board latency before the release
+        continue-on-error: true
+        env:
+          SBB_API_BASE_URL: ${{ vars.SBB_API_BASE_URL }}
+        run: python3 tools/measure_board.py
+
       - name: Deploy backend release to Compute Engine
         env:
           SBB_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
@@ -198,6 +204,12 @@ jobs:
           SBB_VM_NAME: ${{ vars.SBB_GCP_VM_NAME || 'sports-big-board' }}
           GITHUB_SHA: ${{ github.sha }}
         run: bash cloud/gcp/DEPLOY-FROM-GITHUB.sh
+
+      - name: Sample public board latency after the release
+        continue-on-error: true
+        env:
+          SBB_API_BASE_URL: ${{ vars.SBB_API_BASE_URL }}
+        run: python3 tools/measure_board.py
 
       - name: Verify public backend health and release version
         env:

@@ -62,6 +62,12 @@ def _json_dumps(value):
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
+def _wire_prefix(payload):
+    # All fields except cache age are immutable for a published revision.
+    stable={k:v for k,v in payload.items() if k!="cache"}
+    return _json_dumps(stable)[:-1]+',"cache":'
+
+
 def _revision(snapshot):
     summary = snapshot.get("summary") or {}
     basis = "|".join([
@@ -109,11 +115,23 @@ def _project(snapshot):
 
 
 class RibbonSnapshotStore:
+    # Retain the startup bank plus room for a maximum-size browse bundle.
+    # Older days still live in the existing SQLite read model.
+    MAX_DAYS=56
+
     def __init__(self, path=_DB_PATH):
         self.path = Path(path)
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.read_only = os.environ.get("SBB_RELEASE_STANDBY") == "1"
         self.lock = threading.RLock()
         self.memory = {}
+        self._wire = {}
+        if self.read_only:
+            # Warm only from a real committed snapshot bank. Never create a
+            # substitute or initialize a journal during a release transition.
+            with closing(self._connect()) as con:
+                con.execute("SELECT day,payload_json,revision FROM ribbon_snapshot LIMIT 0")
+            return
+        self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.lock, closing(self._connect()) as con:
             con.execute("""
                 CREATE TABLE IF NOT EXISTS ribbon_snapshot(
@@ -130,6 +148,11 @@ class RibbonSnapshotStore:
     def _connect(self):
         # Dedicated tiny read-model DB. WAL prevents its background writer from
         # stalling simultaneous interactive reads.
+        if self.read_only:
+            con=sqlite3.connect(self.path.resolve().as_uri()+"?mode=ro",uri=True,timeout=.35)
+            con.row_factory=sqlite3.Row
+            con.execute("PRAGMA query_only=ON")
+            return con
         con = sqlite3.connect(self.path, timeout=0.35)
         con.row_factory = sqlite3.Row
         try:
@@ -140,7 +163,27 @@ class RibbonSnapshotStore:
             pass
         return con
 
+    def _publish(self,day,payload,prefix=None):
+        # Called only by the writer under self.lock. Readers never mutate
+        # a published snapshot and can use the previous one during a commit.
+        packed=(prefix or _wire_prefix(payload)).encode("utf-8")
+        self._wire[day]=(payload.get("ribbonRevision"),packed)
+        self.memory[day]=dict(payload)
+        while len(self.memory)>self.MAX_DAYS:
+            oldest=next(iter(self.memory))
+            self.memory.pop(oldest)
+            self._wire.pop(oldest,None)
+
+    def body(self,day,payload):
+        packed=self._wire.get(day)
+        if not packed or not packed[0] or packed[0]!=payload.get("ribbonRevision"):
+            # A newer revision may have arrived after the caller read it.
+            return _json_dumps(payload).encode("utf-8")
+        return packed[1]+_json_dumps(payload.get("cache",{})).encode("utf-8")+b'}'
+
     def put(self, payload):
+        if self.read_only:
+            raise RuntimeError("Standby cannot update the ribbon bank")
         day = _clean_date((payload or {}).get("date"))
         if not day:
             return False
@@ -150,11 +193,12 @@ class RibbonSnapshotStore:
             if current and str(current.get("ribbonRevision")) == revision:
                 _STATS["unchanged"] += 1
                 return False
-            raw = _json_dumps(payload)
+            prefix = _wire_prefix(payload)
+            raw = prefix+_json_dumps(payload.get("cache",{}))+"}"
             with closing(self._connect()) as con:
                 row = con.execute("SELECT revision FROM ribbon_snapshot WHERE day=?", (day,)).fetchone()
                 if row and str(row["revision"]) == revision:
-                    self.memory[day] = payload
+                    self._publish(day,payload,prefix)
                     _STATS["unchanged"] += 1
                     return False
                 now = time.time()
@@ -168,7 +212,7 @@ class RibbonSnapshotStore:
                         updated_at=excluded.updated_at
                 """, (day, revision, float(payload.get("generatedAt") or now), raw, now))
                 con.commit()
-            self.memory[day] = payload
+            self._publish(day,payload,prefix)
         _STATS["writes"] += 1
         _STATS["lastWriteAt"] = time.time()
         return True
@@ -177,6 +221,9 @@ class RibbonSnapshotStore:
         day = _clean_date(day)
         if not day:
             return None
+        hit=self.memory.get(day)
+        if hit:
+            return dict(hit)
         with self.lock:
             hit = self.memory.get(day)
             if hit:
@@ -189,7 +236,7 @@ class RibbonSnapshotStore:
                 payload = json.loads(row["payload_json"])
             except Exception:
                 return None
-            self.memory[day] = payload
+            self._publish(day,payload)
             return dict(payload)
 
     def get_many(self, days):
@@ -197,10 +244,14 @@ class RibbonSnapshotStore:
         wanted = list(dict.fromkeys(x for x in wanted if x))
         if not wanted:
             return {}
-        out = {}
-        missing = []
+        out={day:dict(row) for day in wanted if (row:=self.memory.get(day))}
+        if len(out)==len(wanted):
+            return out
+        missing=[]
         with self.lock:
             for day in wanted:
+                if day in out:
+                    continue
                 hit = self.memory.get(day)
                 if hit:
                     out[day] = dict(hit)
@@ -217,7 +268,7 @@ class RibbonSnapshotStore:
                         except Exception:
                             continue
                         day = str(row["day"])
-                        self.memory[day] = payload
+                        self._publish(day,payload)
                         out[day] = dict(payload)
                 except Exception:
                     pass
@@ -240,6 +291,8 @@ def _engine():
 
 
 def _refresh_from_day_state(day):
+    if getattr(_STORE,"read_only",False):
+        return None
     engine = _engine()
     if not engine or _STORE is None:
         return None
@@ -271,6 +324,8 @@ def _recent_days(engine, past=14, future=2):
 
 
 def _focus_missing(day):
+    if getattr(_STORE,"read_only",False):
+        return
     engine = _engine()
     if not engine:
         return
@@ -351,11 +406,13 @@ def _serve(server, handler, parsed):
         _STATS["hits"] += 1
         age = max(0.0, time.time() - float(payload.get("generatedAt") or 0))
         payload["cache"] = {"state": "RIBBON_SNAPSHOT_HIT", "ageSeconds": round(age, 1)}
-        return server.send_json(handler, payload, 200, {
+        headers={
             "X-SBB-Ribbon-Snapshot": "HIT",
             "X-SBB-Ribbon-Revision": str(payload.get("ribbonRevision") or ""),
-            "Cache-Control": "no-store",
-        })
+        }
+        if hasattr(server,'send_bytes') and hasattr(_STORE,'body'):
+            return server.send_bytes(handler,_STORE.body(day,payload),'application/json; charset=utf-8',200,headers)
+        return server.send_json(handler,payload,200,headers)
 
     # One local Day State read is allowed; build/provider work is not.
     payload = _refresh_from_day_state(day)
@@ -420,16 +477,25 @@ def _serve_bundle(server, handler, parsed):
 
     _STATS["bundleServed"] += 1
     _STATS["bundleDays"] += len(rows)
-    return server.send_json(handler, {
+    envelope = {
         "ok": True,
         "version": VERSION,
         "center": center,
         "past": past,
         "future": future,
-        "snapshots": rows,
         "missing": missing,
         "count": len(rows),
-    }, 200, {"X-SBB-Ribbon-Bundle": "HIT", "Cache-Control": "no-store"})
+    }
+    headers={"X-SBB-Ribbon-Bundle":"HIT"}
+    if hasattr(server,'send_bytes') and hasattr(_STORE,'body'):
+        parts=[(_json_dumps(envelope)[:-1]+',"snapshots":{').encode('utf-8')]
+        for day,payload in rows.items():
+            if len(parts)>1:
+                parts.append(b',')
+            parts.extend([_json_dumps(day).encode('utf-8'),b':',_STORE.body(day,payload)])
+        parts.append(b'}}')
+        return server.send_bytes(handler,b''.join(parts),'application/json; charset=utf-8',200,headers)
+    return server.send_json(handler,dict(envelope,snapshots=rows),200,headers)
 
 
 def _install_into_server():

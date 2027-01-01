@@ -21,7 +21,7 @@
   function normalize(v){const d=day(v||today());return /^\d{4}-\d{2}-\d{2}$/.test(d)?d:today();}
   function unwrapSetter(fn){const seen=new Set();let cur=fn;while(cur?.__sbbOriginal&&!seen.has(cur)){seen.add(cur);cur=cur.__sbbOriginal;}return cur||fn;}
   function inventory(payload){const games=Math.max(0,Number(payload?.summary?.games??payload?.scoreGameCount??0)||0),complete=payload?.scoreInventoryComplete===true;return {games,complete,hasGames:games>0,authoritativeEmpty:complete&&games===0,pending:!!payload?.pending};}
-  function eventDate(evt){return day(evt?.date||evt?.scheduledAt||evt?.startTime||evt?.startDate||evt?.__sbbDate);}
+  function eventDate(evt){return day(evt?.__sbbDate||evt?.date||evt?.scheduledAt||evt?.startTime||evt?.startDate);}
   function clearStaleSelection(date){try{const selected=window.SBB_SELECTED_EVENT?.get?.();if(selected&&eventDate(selected)&&eventDate(selected)!==date){window.SBB_SELECTED_EVENT?.clear?.({reason:'date-change',source:'date-transition-v525'});state.staleSelectionsCleared++;}}catch(_){}}
   function scoreHost(){return document.getElementById('scoreCells');}
   function hasRealCards(){const host=scoreHost();return !!host&&[...host.querySelectorAll('.score-card')].some(c=>!!c.__sbbMatch||!!clean(c.dataset?.sbbGameKey));}
@@ -37,7 +37,7 @@
       @media(max-width:760px){.sbb-ribbon-skeleton i{flex-basis:162px;height:70px}}
     `;document.head.appendChild(style);
   }
-  function clearPendingRibbon(){const host=scoreHost();if(!host)return;host.removeAttribute('aria-busy');host.classList.remove('sbb-day-state-pending');host.querySelector('.sbb-ribbon-skeleton')?.remove();}
+  function clearPendingRibbon(){const host=scoreHost();if(!host)return;host.removeAttribute('aria-busy');host.classList.remove('sbb-day-state-pending');host.querySelectorAll('.sbb-ribbon-skeleton,.sbb-ribbon-retry').forEach(node=>node.remove());}
   function paintPendingRibbon(date,generation){
     if(generation!==state.generation||date!==state.activeDate||hasRealCards())return false;
     const host=scoreHost();if(!host)return false;host.setAttribute('aria-busy','true');host.classList.add('sbb-day-state-pending');
@@ -45,26 +45,54 @@
     if(!host.querySelector('.sbb-ribbon-skeleton')){const shell=document.createElement('div');shell.className='sbb-ribbon-skeleton';for(let i=0;i<7;i++)shell.appendChild(document.createElement('i'));host.appendChild(shell);}
     state.pendingRibbonPaints++;return true;
   }
-  async function snapshotFirst(date,{apply=true,timeoutMs=900}={}){
+  const active=(date,generation)=>date===state.activeDate&&generation===state.generation;
+  function publish(payload,date,generation){
+    if(!payload||payload.pending||payload.date!==date||!active(date,generation))return false;
+    const inv=inventory(payload);
+    if(!inv.hasGames&&!inv.authoritativeEmpty)return false;
+    window.SBB_DAY_STATE?.apply?.(payload);
+    clearPendingRibbon();
+    state.lastConvergenceDate=date;state.lastConvergenceGames=inv.games;state.lastConvergenceComplete=inv.complete;
+    return true;
+  }
+
+  // Only this coordinator may commit an asynchronous result to the active
+  // date. A response to A from before A -> B -> A cannot overwrite the new A.
+  let lastRequestAt=0;
+  async function refresh(date,generation,{fallback=false,background=true}={}){
+    if(!active(date,generation))return null;
+    lastRequestAt=Date.now();
     const vr=window.SBB_VIRTUAL_RIBBON;
-    try{const resident=vr?.peekSnapshot?.(date);if(resident){if(apply)window.SBB_DAY_STATE?.apply?.(resident);return resident;}}catch(_){}
-    try{const cached=await vr?.readCachedSnapshot?.(date,{apply});if(cached)return cached;}catch(_){}
-    try{const remote=await vr?.fetchSnapshot?.(date,{apply,timeoutMs});if(remote)return remote;}catch(_){}
+    const payload=await vr?.fetchSnapshot?.(date,{apply:false,background});
+    if(publish(payload,date,generation))return payload;
+    if(!active(date,generation)||!fallback)return null;
+    try{
+      const dayState=await window.SBB_DAY_STATE?.load?.(date,{force:false,timeoutMs:6500,applyResult:false});
+      if(publish(dayState,date,generation)){
+        state.dayStateFallbacks++;state.firstPaintSource='DAY_STATE_FALLBACK';
+        return dayState;
+      }
+    }catch(_){}
     return null;
   }
-  async function converge(date,generation,seed=null){
-    state.convergenceRuns++;let latest=seed,inv=inventory(latest);state.lastConvergenceDate=date;
-    if(inv.complete){clearPendingRibbon();state.convergenceCompleted++;return latest;}
+
+  async function converge(date,generation){
+    state.convergenceRuns++;
     for(const delay of CONVERGENCE_DELAYS){
-      await sleep(delay);if(generation!==state.generation||date!==state.activeDate){state.convergenceSuperseded++;return latest;}
-      state.convergenceReads++;const payload=await snapshotFirst(date,{apply:true,timeoutMs:1300});
-      if(generation!==state.generation||date!==state.activeDate){state.convergenceSuperseded++;return latest;}
-      if(!payload){paintPendingRibbon(date,generation);continue;}
-      latest=payload;inv=inventory(payload);state.lastConvergenceGames=inv.games;state.lastConvergenceComplete=inv.complete;
-      if(inv.hasGames||inv.authoritativeEmpty){clearPendingRibbon();try{window.SBB_RENDER_PIPELINE?.request?.('snapshot-converged',{animate:false});}catch(_){} }
-      if(inv.complete){state.convergenceCompleted++;return latest;}
+      await sleep(delay);
+      if(!active(date,generation)){state.convergenceSuperseded++;return;}
+      if(document.hidden)continue;
+      state.convergenceReads++;
+      if(await refresh(date,generation)){state.convergenceCompleted++;return;}
     }
-    if(generation===state.generation&&date===state.activeDate){state.convergenceExhausted++;paintPendingRibbon(date,generation);}return latest;
+    if(!active(date,generation))return;
+    state.convergenceExhausted++;
+    const host=scoreHost();
+    if(!host||hasRealCards())return;
+    clearPendingRibbon();
+    const note=document.createElement('span');
+    note.setAttribute('role','status');note.className='sbb-ribbon-retry';
+    note.textContent='Scores temporarily unavailable. Retrying…';host.appendChild(note);
   }
   function install(){
     if(typeof window.setScoreBrowseDate!=='function')return false;
@@ -73,24 +101,36 @@
     async function transition(value,options={}){
       const date=normalize(value);if(state.currentPromise&&state.activeDate===date)return state.currentPromise;
       const generation=++state.generation;state.activeDate=date;state.firstPaintSource='';const started=performance.now();
+      const vr=window.SBB_VIRTUAL_RIBBON;
+      vr?.cancelExcept?.(date);
       window.SBB_REQUEST_BROKER?.beginDate?.(date,generation);window.SBB_RENDER_PIPELINE?.beginGeneration?.(generation,date);
       state.currentPromise=(async()=>{
-        let payload=await snapshotFirst(date,{apply:true,timeoutMs:900});
-        if(generation!==state.generation)return true;
-        if(payload){state.firstPaintSource='RIBBON_SNAPSHOT';state.snapshotFirstPaints++;}
-        clearStaleSelection(date);
-        await Promise.resolve(date>today()&&window.SBB_FUTURE_DATES?.setFutureShell
-          ? window.SBB_FUTURE_DATES.setFutureShell(date,{hold:options?.hold})
-          : shellSetter(date,{...options,load:false,dayStateFirstPaint:true})).catch(()=>false);
-        if(generation!==state.generation)return true;
-        if(payload)try{window.SBB_DAY_STATE?.apply?.(payload);}catch(_){}
-        if(!payload){try{const cached=window.SBB_DAY_STATE?.cache?.(date);if(cached){window.SBB_DAY_STATE?.apply?.(cached);payload=cached;state.firstPaintSource='DAY_STATE_CACHE';}}catch(_){} }
-        if(!payload){try{payload=await window.SBB_DAY_STATE?.load?.(date,{force:false,timeoutMs:1100});if(payload){state.dayStateFallbacks++;state.firstPaintSource='DAY_STATE_FALLBACK';}}catch(_){} }
-        if(generation!==state.generation)return true;
+        const cached=vr?.readCachedSnapshot?.(date,{apply:false});
+        if(!options.initial){
+          clearStaleSelection(date);
+          await Promise.resolve(date>today()&&window.SBB_FUTURE_DATES?.setFutureShell
+            ? window.SBB_FUTURE_DATES.setFutureShell(date,{hold:options?.hold})
+            : shellSetter(date,{...options,load:false,dayStateFirstPaint:true})).catch(()=>false);
+        }
+        if(!active(date,generation))return true;
+        let payload=await cached;
+        if(!active(date,generation))return true;
+        if(publish(payload,date,generation)){
+          state.firstPaintSource='RIBBON_CACHE';
+          void refresh(date,generation).catch(()=>{});
+        }else{
+          paintPendingRibbon(date,generation);
+          payload=await refresh(date,generation,{fallback:true,background:false});
+          if(!active(date,generation))return true;
+          if(payload&&state.firstPaintSource!=='DAY_STATE_FALLBACK'){
+            state.firstPaintSource='RIBBON_SNAPSHOT';state.snapshotFirstPaints++;
+          }
+        }
         try{await window.SBB_RENDER_PIPELINE?.commitGeneration?.(generation,{reason:state.firstPaintSource||'snapshot-pending',force:true});}catch(_){try{window.renderScoresFromMatchesCombined?.(false);}catch(__){}}
+        if(!active(date,generation))return true;
         try{window.updateScoreDayPager?.();}catch(_){}
-        const inv=inventory(payload);if(!payload||(!inv.hasGames&&!inv.authoritativeEmpty))paintPendingRibbon(date,generation);else clearPendingRibbon();
-        if(!inv.complete)void converge(date,generation,payload).catch(()=>{});
+        if(!payload)void converge(date,generation).catch(()=>{});
+        else vr?.prefetchAround?.(date);
         state.lastElapsedMs=Math.round((performance.now()-started)*10)/10;return true;
       })().finally(()=>{if(generation===state.generation)state.currentPromise=null;else window.SBB_RENDER_PIPELINE?.cancelGeneration?.(generation,'superseded-date');});
       return state.currentPromise;
@@ -99,9 +139,21 @@
     window.setScoreBrowseDate=transition;try{setScoreBrowseDate=transition;}catch(_){}state.ownershipReasserts++;return true;
   }
   function boot(){
-    injectStyle();install();
-    // v5.2.2 virtual-ribbon boot can attach a second date wrapper for ~3.5 s. Keep
-    // reasserting the single-owner coordinator until all legacy installers have quit.
+    injectStyle();
+    if(install()&&!state.activeDate){
+      const initial=typeof scoreBrowseDate==='string'?scoreBrowseDate:today();
+      void window.setScoreBrowseDate(initial,{initial:true}).catch(()=>{});
+    }
+    // Revalidate visible scores at most once per minute. If playback is
+    // just starting, yield and check again on the next 15-second tick.
+    function revalidate(){
+      const date=state.activeDate;
+      if(!date||document.hidden||state.currentPromise||Date.now()-lastRequestAt<60000)return;
+      if(window.SBB_VIRTUAL_RIBBON?.interactionActive?.(3000))return;
+      void refresh(date,state.generation).catch(()=>{});
+    }
+    setInterval(revalidate,15000);
+    document.addEventListener('visibilitychange',revalidate);
     let ticks=0;const timer=setInterval(()=>{ticks++;install();if(ticks>=32)clearInterval(timer);},250);
     setTimeout(()=>{try{install();}catch(_){}},8500);
   }
