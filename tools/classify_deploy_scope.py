@@ -32,6 +32,12 @@ DATA_ONLY = {
     "data/sports-ticker.txt",
     "data/sports-ticker-run-log.json",
 }
+# These files only run on the viewer's PC. Keep other desktop paths subject
+# to normal deployment checks.
+WINDOWS_LAUNCHER_FILES = {
+    "desktop/windows/Start Sports Big Board.cmd",
+    "desktop/windows/README.md",
+}
 # The Sports Ticker is an Actions-owned data sidecar. Its collector/editor code
 # and regressions never run on the VM or in the Pages bundle, so changing them
 # must not force the unrelated full backend/canonical verification lane. The
@@ -64,7 +70,7 @@ def is_frontend_only_path(path: str) -> bool:
         return True
     if path in DATA_ONLY:
         return True
-    if path in SIDECAR_EXACT:
+    if path in WINDOWS_LAUNCHER_FILES or path in SIDECAR_EXACT:
         return True
     if any(fnmatch.fnmatch(path, pattern) for pattern in SIDECAR_PATTERNS):
         return True
