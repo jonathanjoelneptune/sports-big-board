@@ -14,6 +14,10 @@
     return TYPE.UNSUPPORTED;
   }
   function playbackKey(item){
+    if(item?.hostedChapter){
+      const key=window.SBB_HOSTED_PLAYER?.key?.(item);
+      if(key)return key;
+    }
     const type=transportForAsset(item);
     if(type===TYPE.DIRECT_VIDEO)return `direct:${item?.mediaUrl||''}`;
     if(type===TYPE.YOUTUBE_EMBED)return `youtube:${item?.youtubeId||item?.id||''}`;

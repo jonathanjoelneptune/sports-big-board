@@ -19,6 +19,28 @@ from sbb.media_scope import (
 from sbb.media_classifier import annotate as annotate_recap_tier
 
 
+def _whole_video(item):
+    """A stored source asset represents the whole video, never a reviewed chapter."""
+    if isinstance(item, dict) and str(item.get("recapTier") or "").lower() == "gold":
+        # Clear the claim before classification, including for a copied hosted
+        # chapter. Playback approval of a segment does not cover the full show.
+        item = annotate_recap_tier(dict(item, recapTier=""))
+    return item
+
+
+# Keep the ordinary SQL path inside SQLite. CASE invokes Python only for the
+# handful of legacy Gold assets, with no backfill, extra lookup or DB mutation.
+_VIDEO_TIER = """(CASE json_extract(s.asset_json,'$.recapTier') COLLATE NOCASE
+    WHEN 'gold' THEN sbb_legacy_tier(s.asset_json)
+    WHEN 'green' THEN 'green' WHEN 'extended' THEN 'extended' ELSE 'blue' END)"""
+_VERIFIED_GAME = """em.association_state='ASSIGNED' AND s.validation_state='VERIFIED'
+    AND s.runtime_state<>'FAILED' AND s.scope='GAME'"""
+_VIDEO_FLAGS = ", ".join(
+    f"MAX(CASE WHEN {_VERIFIED_GAME} AND {_VIDEO_TIER}='{tier}' THEN 1 ELSE 0 END) has_{tier}"
+    for tier in ("green", "extended", "blue")
+)
+
+
 class HistoryRepository:
     """Sports Big Board v4 normalized historical catalog.
 
@@ -67,6 +89,23 @@ class HistoryRepository:
         conn.execute("PRAGMA busy_timeout=5000")
         conn.execute("PRAGMA query_only=ON")
         return conn
+
+    def _tier_scan(self):
+        conn = self._read_connect()
+        conn.create_function("sbb_legacy_tier", 1, lambda raw: _whole_video(
+            HistoryRepository._load_obj(raw)).get("recapTier", "blue"), deterministic=True)
+        return conn
+
+    @staticmethod
+    def _discovery(value):
+        # Preserve the raw historical attempt in SQLite. An old whole-video
+        # quality flag cannot close discovery or imply current chapter approval.
+        details = HistoryRepository._load_obj(value)
+        if details.get("bestTier") == "gold" or details.get("qualityComplete") is True:
+            details.update(qualityComplete=False, upgradeEligible=True)
+            if details.get("bestTier") == "gold":
+                details.pop("bestTier")
+        return details
 
     @staticmethod
     def _dump(rows):
@@ -361,7 +400,7 @@ class HistoryRepository:
 
     def _upsert_source_media_conn(self, conn, raw, *, league="", date="", away="", home="", catalog_state=None, quarantine_reason=""):
         if not isinstance(raw,dict): return ""
-        item=annotate_media_scope(dict(raw),league=league,date=date,away=away,home=home)
+        item=_whole_video(annotate_media_scope(dict(raw),league=league,date=date,away=away,home=home))
         # GAME assets persist their authoritative playback tier at ingestion. This is
         # required for objective-aware scheduling/audit queries, which operate on the
         # normalized catalog rather than re-running server discovery classifiers.
@@ -686,7 +725,7 @@ class HistoryRepository:
             row=conn.execute("SELECT * FROM history_catalog_event WHERE canonical_event_key=?",(key,)).fetchone()
         if not row: return None
         return {"date":row["event_date"],"league":row["league"],"eventId":row["event_id"],"canonicalEventKey":row["canonical_event_key"],"event":self._load_obj(row["event_json"]),
-            "discoveryState":row["discovery_state"],"discovery":self._load_obj(row["discovery_json"]),"lastDiscoveryAt":float(row["last_discovery_at"] or 0),
+            "discoveryState":row["discovery_state"],"discovery":self._discovery(row["discovery_json"]),"lastDiscoveryAt":float(row["last_discovery_at"] or 0),
             "finalAt":float(row["final_at"] or 0),"lastSuccessAt":float(row["last_success_at"] or 0),"nextRetryAt":float(row["next_retry_at"] or 0),"lastError":row["last_error"] or "","updatedAt":float(row["updated_at"] or 0)}
 
     def put_event_media(self, date, league, event_id, rows):
@@ -700,7 +739,7 @@ class HistoryRepository:
             away,home=team_name(event,"away"),team_name(event,"home")
             for raw in rows or []:
                 if not isinstance(raw,dict): continue
-                item=annotate_media_scope(dict(raw),league=league,date=event_date,away=away,home=home)
+                item=_whole_video(annotate_media_scope(dict(raw),league=league,date=event_date,away=away,home=home))
                 if str(item.get("mediaScope") or "").upper()==GAME and not item.get("recapTier"):
                     item=annotate_recap_tier(item)
                 evidence=match_event(item,event,league=league,date=event_date)
@@ -916,7 +955,7 @@ class HistoryRepository:
              "mlsSnapshots":0,"mlsMatchHighlights":0,"mlsSnapshotGames":0,"mlsHighlightGames":0,"mlsBothGames":0,"mlsMissingSnapshot":0,"mlsMissingHighlights":0,
              "eplQuickGames":0,"eplExtendedGames":0,"eplBothGames":0,"eplMissingQuick":0,"eplMissingExtended":0,
              "bestGoalsCollections":0,"bestGoalsAssets":0,"bestSavesCollections":0,"bestSavesAssets":0}
-        with closing(self._read_connect()) as conn:
+        with closing(self._tier_scan()) as conn:
             def event_flags(league,quick_sql,extended_sql):
                 rows=conn.execute(f"""SELECT e.canonical_event_key,
                   MAX(CASE WHEN em.association_state='ASSIGNED' AND s.validation_state='VERIFIED' AND s.runtime_state<>'FAILED' AND ({quick_sql}) THEN 1 ELSE 0 END) has_quick,
@@ -924,7 +963,7 @@ class HistoryRepository:
                   FROM history_catalog_event e LEFT JOIN history_event_media em ON em.canonical_event_key=e.canonical_event_key LEFT JOIN history_source_media s ON s.asset_key=em.asset_key
                   WHERE e.league=? GROUP BY e.canonical_event_key""",(league,)).fetchall()
                 return rows
-            flags=event_flags('NFL',"json_extract(s.asset_json,'$.recapTier')='green'","json_extract(s.asset_json,'$.recapTier')='extended'")
+            flags=event_flags('NFL',f"{_VIDEO_TIER}='green'",f"{_VIDEO_TIER}='extended'")
             out['nflQuickGames']=sum(1 for r in flags if r['has_quick']); out['nflExtendedGames']=sum(1 for r in flags if r['has_extended']); out['nflBothGames']=sum(1 for r in flags if r['has_quick'] and r['has_extended'])
             out['nflGreenWithoutPurple']=sum(1 for r in flags if r['has_quick'] and not r['has_extended']); out['nflMissingQuick']=sum(1 for r in flags if not r['has_quick']); out['nflMissingExtended']=sum(1 for r in flags if not r['has_extended'])
             src=conn.execute("""SELECT
@@ -934,7 +973,7 @@ class HistoryRepository:
             out['mlsSnapshots']=int(src['snapshots'] or 0); out['mlsMatchHighlights']=int(src['highlights'] or 0)
             flags=event_flags('MLS',"json_extract(s.asset_json,'$.sourceType')='official-mls-match-snapshot'","json_extract(s.asset_json,'$.sourceType')='official-mls-match-highlights'")
             out['mlsSnapshotGames']=sum(1 for r in flags if r['has_quick']); out['mlsHighlightGames']=sum(1 for r in flags if r['has_extended']); out['mlsBothGames']=sum(1 for r in flags if r['has_quick'] and r['has_extended']); out['mlsMissingSnapshot']=sum(1 for r in flags if not r['has_quick']); out['mlsMissingHighlights']=sum(1 for r in flags if not r['has_extended'])
-            flags=event_flags('EPL',"json_extract(s.asset_json,'$.recapTier')='green' AND json_extract(s.asset_json,'$.sourceType') IN ('official-premierleague-match-highlights','official-premierleague-youtube-highlights')","json_extract(s.asset_json,'$.recapTier')='extended' AND json_extract(s.asset_json,'$.sourceType') IN ('trusted-nbc-epl-extended','official-premierleague-youtube-highlights','trusted-nbc-epl-youtube-highlights')")
+            flags=event_flags('EPL',f"{_VIDEO_TIER}='green' AND json_extract(s.asset_json,'$.sourceType') IN ('official-premierleague-match-highlights','official-premierleague-youtube-highlights')",f"{_VIDEO_TIER}='extended' AND json_extract(s.asset_json,'$.sourceType') IN ('trusted-nbc-epl-extended','official-premierleague-youtube-highlights','trusted-nbc-epl-youtube-highlights')")
             out['eplQuickGames']=sum(1 for r in flags if r['has_quick']); out['eplExtendedGames']=sum(1 for r in flags if r['has_extended']); out['eplBothGames']=sum(1 for r in flags if r['has_quick'] and r['has_extended']); out['eplMissingQuick']=sum(1 for r in flags if not r['has_quick']); out['eplMissingExtended']=sum(1 for r in flags if not r['has_extended'])
             for kind,prefix in (("BEST_GOALS","bestGoals"),("BEST_SAVES","bestSaves")):
                 r=conn.execute("""SELECT COUNT(DISTINCT c.collection_key) collections,COUNT(cm.asset_key) assets FROM history_collection c LEFT JOIN history_collection_media cm ON cm.collection_key=c.collection_key WHERE c.collection_kind=?""",(kind,)).fetchone()
@@ -955,7 +994,7 @@ class HistoryRepository:
 
     @staticmethod
     def _hydrate_asset(row):
-        item=HistoryRepository._load_obj(row["asset_json"]); item["assetKey"]=row["asset_key"]
+        item=_whole_video(HistoryRepository._load_obj(row["asset_json"])); item["assetKey"]=row["asset_key"]
         item["mediaScope"]=row["scope"]; item["mediaIntent"]=row["intent"]; item["mediaScopeConfidence"]=float(row["scope_confidence"] or 0)
         item["mediaScopeReason"]=row["scope_reason"]; item["mediaIntentConfidence"]=float(row["intent_confidence"] or 0); item["mediaIntentReason"]=row["intent_reason"]; item["mediaClassifierVersion"]=int(row["classifier_version"] or 0)
         item["validationState"]=row["validation_state"]; item["historyVerifiedAt"]=float(row["verified_at"] or 0); runtime=str(row["runtime_state"] or "UNKNOWN").upper()
@@ -1259,7 +1298,7 @@ class HistoryRepository:
         if not row:
             base={"date":date,"league":league,"scores":[],"media":[],"discovery":{},"scoresSavedAt":0,"mediaSavedAt":0,"discoverySavedAt":0}
         else:
-            base={"date":row["date"],"league":row["league"],"scores":self._load(row["scores_json"]),"media":self._load(row["media_json"]),"discovery":self._load_obj(row["discovery_json"]),
+            base={"date":row["date"],"league":row["league"],"scores":self._load(row["scores_json"]),"media":[_whole_video(item) for item in self._load(row["media_json"])],"discovery":self._load_obj(row["discovery_json"]),
                 "scoresSavedAt":float(row["scores_saved_at"] or 0),"mediaSavedAt":float(row["media_saved_at"] or 0),"discoverySavedAt":float(row["discovery_saved_at"] or 0)}
         if prefer_catalog:
             base["media"]=self._catalog_media_for_league(date,league)
@@ -1289,23 +1328,20 @@ class HistoryRepository:
               FROM history_catalog_event WHERE event_date=?""",(date,)).fetchall()
         out={}
         for row in rows:
-            out[str(row["canonical_event_key"])]={"date":row["event_date"],"league":row["league"],"eventId":row["event_id"],"canonicalEventKey":row["canonical_event_key"],"event":self._load_obj(row["event_json"]),"discoveryState":row["discovery_state"],"discovery":self._load_obj(row["discovery_json"]),"lastDiscoveryAt":float(row["last_discovery_at"] or 0),"finalAt":float(row["final_at"] or 0),"lastSuccessAt":float(row["last_success_at"] or 0),"nextRetryAt":float(row["next_retry_at"] or 0),"lastError":row["last_error"] or "","updatedAt":float(row["updated_at"] or 0)}
+            out[str(row["canonical_event_key"])]={"date":row["event_date"],"league":row["league"],"eventId":row["event_id"],"canonicalEventKey":row["canonical_event_key"],"event":self._load_obj(row["event_json"]),"discoveryState":row["discovery_state"],"discovery":self._discovery(row["discovery_json"]),"lastDiscoveryAt":float(row["last_discovery_at"] or 0),"finalAt":float(row["final_at"] or 0),"lastSuccessAt":float(row["last_success_at"] or 0),"nextRetryAt":float(row["next_retry_at"] or 0),"lastError":row["last_error"] or "","updatedAt":float(row["updated_at"] or 0)}
         return out
 
     def green_gap_events(self, *, current_discovery_version=0, now=None, limit=24, recent_cooldown=2*60*60, archive_cooldown=24*60*60, recent_cutoff=""):
         now=float(now or time.time()); current=int(current_discovery_version or 0); limit=max(1,min(200,int(limit or 24))); cutoff=str(recent_cutoff or time.strftime("%Y-%m-%d",time.gmtime(now-2*86400)))[:10]
-        with closing(self._read_connect()) as conn:
-            rows=conn.execute("""WITH flags AS (
+        with closing(self._tier_scan()) as conn:
+            rows=conn.execute(f"""WITH flags AS (
                 SELECT em.canonical_event_key,
                   SUM(CASE WHEN em.association_state='ASSIGNED' AND s.validation_state='VERIFIED' AND s.runtime_state<>'FAILED' AND s.scope='GAME' THEN 1 ELSE 0 END) verified_count,
-                  MAX(CASE WHEN em.association_state='ASSIGNED' AND s.validation_state='VERIFIED' AND s.runtime_state<>'FAILED' AND s.scope='GAME' AND json_extract(s.asset_json,'$.recapTier')='gold' THEN 1 ELSE 0 END) has_gold,
-                  MAX(CASE WHEN em.association_state='ASSIGNED' AND s.validation_state='VERIFIED' AND s.runtime_state<>'FAILED' AND s.scope='GAME' AND json_extract(s.asset_json,'$.recapTier')='green' THEN 1 ELSE 0 END) has_green,
-                  MAX(CASE WHEN em.association_state='ASSIGNED' AND s.validation_state='VERIFIED' AND s.runtime_state<>'FAILED' AND s.scope='GAME' AND json_extract(s.asset_json,'$.recapTier')='extended' THEN 1 ELSE 0 END) has_extended,
-                  MAX(CASE WHEN em.association_state='ASSIGNED' AND s.validation_state='VERIFIED' AND s.runtime_state<>'FAILED' AND s.scope='GAME' AND COALESCE(json_extract(s.asset_json,'$.recapTier'),'blue')='blue' THEN 1 ELSE 0 END) has_blue
+                  {_VIDEO_FLAGS}
                 FROM history_event_media em JOIN history_source_media s ON s.asset_key=em.asset_key GROUP BY em.canonical_event_key)
-              SELECT e.*,COALESCE(f.verified_count,0) verified_count,COALESCE(f.has_gold,0) has_gold,COALESCE(f.has_green,0) has_green,COALESCE(f.has_extended,0) has_extended,COALESCE(f.has_blue,0) has_blue
+              SELECT e.*,COALESCE(f.verified_count,0) verified_count,COALESCE(f.has_green,0) has_green,COALESCE(f.has_extended,0) has_extended,COALESCE(f.has_blue,0) has_blue
               FROM history_catalog_event e LEFT JOIN flags f ON f.canonical_event_key=e.canonical_event_key
-              WHERE COALESCE(f.has_gold,0)=0 AND COALESCE(f.has_green,0)=0
+              WHERE COALESCE(f.has_green,0)=0
                 AND (COALESCE(e.claim_expires_at,0)<=? OR COALESCE(e.claim_owner,'')='')
                 AND (
                   COALESCE(CAST(json_extract(e.discovery_json,'$.discoveryVersion') AS INTEGER),0)<?
@@ -1324,7 +1360,7 @@ class HistoryRepository:
         for row in rows:
             best="blue" if row["has_blue"] else ("extended" if row["has_extended"] else "")
             out.append({"date":row["event_date"],"league":row["league"],"eventId":row["event_id"],"canonicalEventKey":row["canonical_event_key"],"event":self._load_obj(row["event_json"]),
-                "discoveryState":row["discovery_state"],"discovery":self._load_obj(row["discovery_json"]),"nextRetryAt":float(row["next_retry_at"] or 0),"lastDiscoveryAt":float(row["last_discovery_at"] or 0),
+                "discoveryState":row["discovery_state"],"discovery":self._discovery(row["discovery_json"]),"nextRetryAt":float(row["next_retry_at"] or 0),"lastDiscoveryAt":float(row["last_discovery_at"] or 0),
                 "verifiedCount":int(row["verified_count"] or 0),"hasBlue":bool(row["has_blue"]),"hasExtended":bool(row["has_extended"]),"bestTier":best or "none",
                 "claimOwner":str(row["claim_owner"] or ""),"claimStartedAt":float(row["claim_started_at"] or 0),"claimExpiresAt":float(row["claim_expires_at"] or 0)})
         return out
@@ -1337,25 +1373,22 @@ class HistoryRepository:
         coverage gap. Blue/None remain incomplete coverage.
         """
         now=float(now or time.time()); current=int(current_discovery_version or 0); cutoff=str(recent_cutoff or time.strftime("%Y-%m-%d",time.gmtime(now-2*86400)))[:10]
-        with closing(self._read_connect()) as conn:
-            rows=conn.execute("""SELECT e.canonical_event_key,e.event_date,e.discovery_state,e.discovery_json,e.last_discovery_at,e.next_retry_at,e.claim_owner,e.claim_started_at,e.claim_expires_at,
+        with closing(self._tier_scan()) as conn:
+            rows=conn.execute(f"""SELECT e.canonical_event_key,e.event_date,e.discovery_state,e.discovery_json,e.last_discovery_at,e.next_retry_at,e.claim_owner,e.claim_started_at,e.claim_expires_at,
                 SUM(CASE WHEN em.association_state='ASSIGNED' AND s.validation_state='VERIFIED' AND s.runtime_state<>'FAILED' AND s.scope='GAME' THEN 1 ELSE 0 END) verified_count,
-                MAX(CASE WHEN em.association_state='ASSIGNED' AND s.validation_state='VERIFIED' AND s.runtime_state<>'FAILED' AND s.scope='GAME' AND json_extract(s.asset_json,'$.recapTier')='gold' THEN 1 ELSE 0 END) has_gold,
-                MAX(CASE WHEN em.association_state='ASSIGNED' AND s.validation_state='VERIFIED' AND s.runtime_state<>'FAILED' AND s.scope='GAME' AND json_extract(s.asset_json,'$.recapTier')='green' THEN 1 ELSE 0 END) has_green,
-                MAX(CASE WHEN em.association_state='ASSIGNED' AND s.validation_state='VERIFIED' AND s.runtime_state<>'FAILED' AND s.scope='GAME' AND json_extract(s.asset_json,'$.recapTier')='extended' THEN 1 ELSE 0 END) has_extended,
-                MAX(CASE WHEN em.association_state='ASSIGNED' AND s.validation_state='VERIFIED' AND s.runtime_state<>'FAILED' AND s.scope='GAME' AND COALESCE(json_extract(s.asset_json,'$.recapTier'),'blue')='blue' THEN 1 ELSE 0 END) has_blue
+                {_VIDEO_FLAGS}
               FROM history_catalog_event e LEFT JOIN history_event_media em ON em.canonical_event_key=e.canonical_event_key LEFT JOIN history_source_media s ON s.asset_key=em.asset_key GROUP BY e.canonical_event_key""").fetchall()
         summary={"total":0,"due":0,"availableDue":0,"claimed":0,"recent":0,"recentNoMedia":0,"blueOnly":0,"purpleOnly":0,"qualityUpgradeDue":0,"workTotal":0,"workDue":0,
                  "unindexed":0,"searchedEmpty":0,"coverageComplete":0,"playablePartial":0,"candidateOnly":0,"staleVersion":0}
         for row in rows:
             disc=self._load_obj(row["discovery_json"]); version=int(disc.get("discoveryVersion") or 0); verified=int(row["verified_count"] or 0)
-            has_green_or_gold=bool(row["has_gold"] or row["has_green"]); has_coverage=bool(has_green_or_gold or row["has_extended"]); recent=str(row["event_date"])>=cutoff
-            coverage_gap=not has_coverage; quality_upgrade=bool(row["has_extended"] and not has_green_or_gold)
+            has_green=bool(row["has_green"]); has_coverage=bool(has_green or row["has_extended"]); recent=str(row["event_date"])>=cutoff
+            coverage_gap=not has_coverage; quality_upgrade=bool(row["has_extended"] and not has_green)
             if coverage_gap: summary["total"]+=1
-            if not has_green_or_gold: summary["workTotal"]+=1
+            if not has_green: summary["workTotal"]+=1
             if recent and coverage_gap: summary["recent"]+=1
             if recent and not verified: summary["recentNoMedia"]+=1
-            if row["has_blue"] and not row["has_extended"] and not has_green_or_gold: summary["blueOnly"]+=1
+            if row["has_blue"] and not row["has_extended"] and not has_green: summary["blueOnly"]+=1
             if quality_upgrade: summary["purpleOnly"]+=1
             if version<current: summary["staleVersion"]+=1
             state=str(row["discovery_state"] or "UNKNOWN").upper()
@@ -1369,7 +1402,7 @@ class HistoryRepository:
             elif state=="CANDIDATE_ONLY" and not verified: summary["candidateOnly"]+=1
             cooldown=float(recent_cooldown if recent else archive_cooldown); stale=bool(version<current)
             due=stale or (float(row["next_retry_at"] or 0)<=now and (float(row["last_discovery_at"] or 0)<=0 or float(row["last_discovery_at"] or 0)<=now-cooldown))
-            if not has_green_or_gold and due:
+            if not has_green and due:
                 summary["workDue"]+=1
                 if quality_upgrade: summary["qualityUpgradeDue"]+=1
             if coverage_gap and due:
@@ -1451,26 +1484,23 @@ class HistoryRepository:
         sql=f"""WITH flags AS (
             SELECT em.canonical_event_key,
               SUM(CASE WHEN em.association_state='ASSIGNED' AND s.validation_state='VERIFIED' AND s.runtime_state<>'FAILED' AND s.scope='GAME' THEN 1 ELSE 0 END) verified_count,
-              MAX(CASE WHEN em.association_state='ASSIGNED' AND s.validation_state='VERIFIED' AND s.runtime_state<>'FAILED' AND s.scope='GAME' AND json_extract(s.asset_json,'$.recapTier')='gold' THEN 1 ELSE 0 END) has_gold,
-              MAX(CASE WHEN em.association_state='ASSIGNED' AND s.validation_state='VERIFIED' AND s.runtime_state<>'FAILED' AND s.scope='GAME' AND json_extract(s.asset_json,'$.recapTier')='green' THEN 1 ELSE 0 END) has_green,
-              MAX(CASE WHEN em.association_state='ASSIGNED' AND s.validation_state='VERIFIED' AND s.runtime_state<>'FAILED' AND s.scope='GAME' AND json_extract(s.asset_json,'$.recapTier')='extended' THEN 1 ELSE 0 END) has_extended,
-              MAX(CASE WHEN em.association_state='ASSIGNED' AND s.validation_state='VERIFIED' AND s.runtime_state<>'FAILED' AND s.scope='GAME' AND COALESCE(json_extract(s.asset_json,'$.recapTier'),'blue')='blue' THEN 1 ELSE 0 END) has_blue
+              {_VIDEO_FLAGS}
             FROM history_catalog_event candidate
             JOIN history_event_media em ON em.canonical_event_key=candidate.canonical_event_key
             JOIN history_source_media s ON s.asset_key=em.asset_key
             WHERE candidate.league IN ({marks}) AND candidate.event_date>=? AND candidate.event_date<=?
             GROUP BY em.canonical_event_key)
-          SELECT e.canonical_event_key,e.event_id,e.event_date,e.league,e.event_json,COALESCE(f.verified_count,0) verified_count,COALESCE(f.has_gold,0) has_gold,COALESCE(f.has_green,0) has_green,COALESCE(f.has_extended,0) has_extended,COALESCE(f.has_blue,0) has_blue
+          SELECT e.canonical_event_key,e.event_id,e.event_date,e.league,e.event_json,COALESCE(f.verified_count,0) verified_count,COALESCE(f.has_green,0) has_green,COALESCE(f.has_extended,0) has_extended,COALESCE(f.has_blue,0) has_blue
           FROM history_catalog_event e LEFT JOIN flags f ON f.canonical_event_key=e.canonical_event_key
           WHERE e.league IN ({marks}) AND e.event_date>=? AND e.event_date<=?
-            AND (((e.league IN ('NFL','MLS','EPL')) AND (COALESCE(f.has_green,0)=0 OR COALESCE(f.has_extended,0)=0)) OR ((e.league NOT IN ('NFL','MLS','EPL')) AND COALESCE(f.has_gold,0)=0 AND COALESCE(f.has_green,0)=0))
+            AND (((e.league IN ('NFL','MLS','EPL')) AND (COALESCE(f.has_green,0)=0 OR COALESCE(f.has_extended,0)=0)) OR ((e.league NOT IN ('NFL','MLS','EPL')) AND COALESCE(f.has_green,0)=0))
             AND (COALESCE(e.claim_expires_at,0)<=? OR COALESCE(e.claim_owner,'')='')
           ORDER BY CASE e.league WHEN 'NFL' THEN 0 WHEN 'MLS' THEN 1 WHEN 'EPL' THEN 2 ELSE 3 END,
             CASE WHEN e.event_date>=? THEN 0 WHEN e.event_date>=? THEN 1 WHEN e.event_date>=? THEN 2 ELSE 3 END,
             CASE WHEN COALESCE(f.verified_count,0)=0 THEN 0 WHEN COALESCE(f.has_blue,0)=1 AND COALESCE(f.has_extended,0)=0 THEN 1 WHEN COALESCE(f.has_extended,0)=1 THEN 2 ELSE 3 END,
             e.event_date {date_order},e.updated_at ASC LIMIT ?"""
         params=[*leagues,floor,today,*leagues,floor,today,now,cut7,cut30,cut90,max(limit*5,limit)]
-        with closing(self._read_connect()) as conn:
+        with closing(self._tier_scan()) as conn:
             conn.execute("BEGIN")  # The durable claim is still made separately by claim_event.
             rows=conn.execute(sql,params).fetchall()
             if preferred and not strict_preferred:
@@ -1486,14 +1516,14 @@ class HistoryRepository:
             pending=[]
             for spec in self._source_specs_for_league(source_versions,row["league"]):
                 source_key=spec["key"]; version=spec["version"]; objective=spec["objective"]
-                goal_met=(objective=='quick' and bool(row['has_green'])) or (objective=='extended' and bool(row['has_extended'])) or (not objective and bool(row['has_gold'] or row['has_green']))
+                goal_met=(objective=='quick' and bool(row['has_green'])) or (objective=='extended' and bool(row['has_extended'])) or (not objective and bool(row['has_green']))
                 if goal_met: continue
                 er=enrich.get((str(row["canonical_event_key"]),source_key))
                 if er and int(er["source_version"] or 0)>=version and str(er["state"] or "").upper()=="COMPLETE": continue
                 if er and int(er["source_version"] or 0)>=version and str(er["state"] or "").upper() in {"ERROR","PENDING"} and float(er["next_retry_at"] or 0)>now: continue
                 pending.append({"key":source_key,"version":version,"objective":objective,"state":str(er["state"] or "PENDING") if er else "PENDING"})
             if not pending: continue
-            best='gold' if row['has_gold'] else ('green' if row['has_green'] else ('extended' if row['has_extended'] else ('blue' if row['has_blue'] else 'none')))
+            best=('green' if row['has_green'] else ('extended' if row['has_extended'] else ('blue' if row['has_blue'] else 'none')))
             out.append({"date":row["event_date"],"league":row["league"],"eventId":row["event_id"],"canonicalEventKey":row["canonical_event_key"],"event":self._load_obj(row["event_json"]),"bestTier":best,"verifiedCount":int(row["verified_count"] or 0),"hasGreen":bool(row['has_green']),"hasExtended":bool(row['has_extended']),"pendingSources":pending})
             if len(out)>=limit: break
         return out
@@ -1504,11 +1534,9 @@ class HistoryRepository:
         result={"floorDate":floor,"status":"COMPLETE","total":0,"attempted":0,"checked":0,"remaining":0,"coverageUpgrades":0,"qualityUpgrades":0,"accepted":0,"leagues":{}}
         if not leagues or not floor or not today: return result
         marks=','.join('?' for _ in leagues)
-        with closing(self._read_connect()) as conn:
+        with closing(self._tier_scan()) as conn:
             rows=conn.execute(f"""SELECT e.canonical_event_key,e.league,e.event_date,
-              MAX(CASE WHEN em.association_state='ASSIGNED' AND s.validation_state='VERIFIED' AND s.runtime_state<>'FAILED' AND s.scope='GAME' AND json_extract(s.asset_json,'$.recapTier')='gold' THEN 1 ELSE 0 END) has_gold,
-              MAX(CASE WHEN em.association_state='ASSIGNED' AND s.validation_state='VERIFIED' AND s.runtime_state<>'FAILED' AND s.scope='GAME' AND json_extract(s.asset_json,'$.recapTier')='green' THEN 1 ELSE 0 END) has_green,
-              MAX(CASE WHEN em.association_state='ASSIGNED' AND s.validation_state='VERIFIED' AND s.runtime_state<>'FAILED' AND s.scope='GAME' AND json_extract(s.asset_json,'$.recapTier')='extended' THEN 1 ELSE 0 END) has_extended
+              {_VIDEO_FLAGS}
               FROM history_catalog_event e LEFT JOIN history_event_media em ON em.canonical_event_key=e.canonical_event_key LEFT JOIN history_source_media s ON s.asset_key=em.asset_key
               WHERE e.league IN ({marks}) AND e.event_date>=? AND e.event_date<=? GROUP BY e.canonical_event_key""",[*leagues,floor,today]).fetchall()
             enrich={}
@@ -1520,7 +1548,7 @@ class HistoryRepository:
             for row in by_league.get(lg,[]):
                 needs=[]; current=[]
                 for spec in specs:
-                    goal=(spec['objective']=='quick' and bool(row['has_green'])) or (spec['objective']=='extended' and bool(row['has_extended'])) or (not spec['objective'] and bool(row['has_gold'] or row['has_green']))
+                    goal=(spec['objective']=='quick' and bool(row['has_green'])) or (spec['objective']=='extended' and bool(row['has_extended'])) or (not spec['objective'] and bool(row['has_green']))
                     er=enrich.get((str(row['canonical_event_key']),spec['key']))
                     done=goal or bool(er and int(er['source_version'] or 0)>=spec['version'] and str(er['state'] or '').upper()=='COMPLETE')
                     needs.append(done)
@@ -1608,7 +1636,7 @@ class HistoryRepository:
     def _audit_effective_status(discovery_state, discovery, *, best_tier="", verified_count=0, current_discovery_version=0, quality_target="gold"):
         discovery=discovery if isinstance(discovery,dict) else {}; raw=str(discovery_state or "UNKNOWN").upper(); version=int(discovery.get("discoveryVersion") or 0); current=int(current_discovery_version or 0)
         current_ok=not current or version>=current; best=str(best_tier or "").lower(); priority={"gold":4,"green":3,"extended":2,"blue":1,"":0}
-        quality_complete=bool(best==str(quality_target or "gold").lower() or (current_ok and discovery.get("qualityComplete") is True))
+        quality_complete=bool(best==str(quality_target or "gold").lower())
         # Coverage completeness is intentionally less strict than editorial quality:
         # a verified Purple/extended package already satisfies the core watch-the-game
         # intent even though Green/Gold remain desirable optional upgrades.

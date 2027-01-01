@@ -349,6 +349,7 @@
     const el=nodes.find(visibleFocusable);if(!el)return false;try{el.click();return true;}catch(_){return false;}
   }
   function navigateBack(){
+    if(clickVisible('#sbbRoundupsClose'))return 'roundups';
     // Close the deepest transient context first. This is the canonical behavior
     // future Controller-B will call; no controller binding is installed here.
     if(clickVisible('#milestoneConsoleClose'))return 'milestone-console';

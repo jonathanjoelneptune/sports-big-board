@@ -59,12 +59,16 @@
     }
     return out;
   }
+  function currentAsset(asset){
+    if(asset?.hostedChapter)return window.SBB_HOSTED_PLAYER?.eligible?.(asset)===true;
+    return !window.SBB_HOSTED_CATALOG?.isProgram?.(asset?.youtubeId);
+  }
   function resolve(eventLike,request,{assets=[],externalAssets=[],includeExternalFallback=true}={}){
     const manifest=window.SBB_MEDIA_MANIFEST;
-    const uniqueAssets=uniquePhysical(assets),uniqueExternal=uniquePhysical(externalAssets);
+    const uniqueAssets=uniquePhysical(assets).filter(currentAsset),uniqueExternal=uniquePhysical(externalAssets);
     if(uniqueAssets.length)manifest?.ingest?.(eventLike,uniqueAssets);
     if(uniqueExternal.length)manifest?.ingest?.(eventLike,uniqueExternal,{external:true});
-    const internal=uniquePhysical(manifest?.playable?.(eventLike)||[]).filter(a=>a.runtimeState!=='failed'&&window.SBB_PLAYBACK_READINESS?.eligible?.(a)!==false);
+    const internal=uniquePhysical(manifest?.playable?.(eventLike)||[]).filter(currentAsset).filter(a=>a.runtimeState!=='failed'&&window.SBB_PLAYBACK_READINESS?.eligible?.(a)!==false);
     const external=uniquePhysical(manifest?.external?.(eventLike)||[]);
     const ranked=internal.map(asset=>({asset,score:rankScore(eventLike,asset,request)})).sort((a,b)=>b.score-a.score);
     let primary=ranked.find(x=>requestMatches(x.asset,request))?.asset||null;

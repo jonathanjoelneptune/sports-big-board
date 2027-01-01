@@ -33,7 +33,7 @@ from zoneinfo import ZoneInfo
 from media_repair_liveness import repair_backlog_snapshot
 from sbb_load import pressure as repair_pressure
 import sbb_browser_space
-from sbb.history_repository import HistoryRepository
+from sbb.history_repository import HistoryRepository, _whole_video
 from sbb.youtube_gateway import YouTubeGateway, YouTubeRateLimited
 from sbb.secrets import get_secret
 from sbb.catalog_contract import VERIFICATION_VERSION
@@ -338,7 +338,9 @@ def _tier(item: dict) -> str:
     value = str(item.get("recapTier") or item.get("tier") or "blue").lower()
     if value == "purple":
         value = "extended"
-    return value if value in {"gold", "green", "extended", "blue"} else "blue"
+    if value == "gold":
+        return _whole_video(dict(item, recapTier="gold"))["recapTier"]
+    return value if value in {"green", "extended", "blue"} else "blue"
 
 
 class AuditStore:
@@ -1102,12 +1104,12 @@ class AuditStore:
                 if row and str(row['runtime_state'] or '').upper()=='FAILED' and _hard_media_failure_reason(str(row['runtime_failure_reason'] or '')):
                     return ''
                 return str(existing_key)
-            gold=usable(data.get('gold_asset_key') or '')
+            gold=''  # This package contains whole videos only.
             green=usable(data.get('green_asset_key') or '')
             purple=usable(data.get('purple_asset_key') or '')
             blue=[usable(x) for x in _jloads(data.get('blue_asset_keys_json') or '[]',[]) if usable(x)]
-            if tier=='gold': gold=key
-            elif tier=='green': green=key
+            if tier=='gold': tier=_tier(dict(asset.get('item') or asset, recapTier='gold'))
+            if tier=='green': green=key
             elif tier=='extended': purple=key
             else:
                 if key not in blue: blue.insert(0,key)
@@ -1680,7 +1682,7 @@ class AuditStore:
     def canonicalize(self, run_id, queue_item, selections, health, rehydration_state="", rehydration_reason=""):
         """Publish package preference without treating healthy alternatives as invalid."""
         event_key = queue_item["canonical_event_key"]
-        chosen = {k: (v or {}).get("assetKey", "") for k, v in selections.items() if k in {"gold", "green", "extended"}}
+        chosen = {k: (v or {}).get("assetKey", "") for k, v in selections.items() if k in {"green", "extended"}}
         blue_keys = [x["assetKey"] for x in selections.get("blue", [])]
         chosen_keys = {v for v in chosen.values() if v} | set(blue_keys)
         preferred = bool(chosen.get("green") or chosen.get("extended"))
@@ -1798,7 +1800,7 @@ class AuditStore:
             out.append({
                 "canonicalEventKey": row["canonical_event_key"], "date": row["event_date"], "league": row["league"],
                 "eventId": row["event_id"], "game": game, "final": final, "health": row_health,
-                "certifiedAt": float(row["certified_at"] or 0), "gold": str(row["gold_asset_key"] or ""),
+                "certifiedAt": float(row["certified_at"] or 0), "gold": "",
                 "green": str(row["green_asset_key"] or ""), "purple": str(row["purple_asset_key"] or ""),
                 "blueCount": len(_jloads(row["blue_asset_keys_json"], [])),
                 "rehydrationState": str(row["rehydration_state"] or ""),

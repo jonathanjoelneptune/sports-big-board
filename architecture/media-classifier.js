@@ -15,13 +15,8 @@
     return !!(item?.overview||item?.programType==='recap'||/full game highlights|game recap|game summary|game highlights|match recap|match highlights|condensed game|extended highlights|postgame recap/i.test(text(item)));
   }
   function commentary(item){
-    if(!item||nonGameProgram(item))return false;
-    if(item.recapTier==='gold'||item.commentaryLikely===true||Number(item.commentaryConfidence||0)>=0.85)return true;
-    const d=duration(item); if(d&&(d<45||d>900))return false;
-    if(/condensed game|extended highlights|full game highlights|full match highlights/.test(text(item)))return false;
-    const network=/espn|sportscenter|fox sports|fs1|nbc sports|cbs sports|sportsnet|mlb network|nfl network|nba tv|nhl network|spectrum|sny|nesn|masn|yes network|marquee|fanduel sports|bally/.test(source(item));
-    const produced=/game recap|postgame recap|postgame report|game story|what happened|highlights (?:and|&) analysis/.test(text(item));
-    return network&&produced;
+    // Provider names and titles do not establish narration over game footage.
+    return !!item?.hostedChapter && window.SBB_HOSTED_PLAYER?.isChapter?.(item)===true;
   }
   function extended(item){
     if(!item||!recapCandidate(item)||commentary(item))return false;

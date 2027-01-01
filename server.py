@@ -2326,10 +2326,8 @@ def _youtube_video_available_in_us(video_detail):
 def _narrated_recap_confidence(title, desc, channel, duration):
     """Conservative metadata-only estimate that a recap is presenter/commentary led.
 
-    Public video APIs do not tell us whether a clip contains narration. We only
-    mark GOLD when title/source/duration strongly look like a produced recap or
-    broadcaster game story. This can later be upgraded with transcript/audio
-    classification when a legal/available transcript path exists.
+    This heuristic can help find review candidates. Promotion requires an
+    independent review, verified playback and a bounded chapter.
     """
     text=f"{title} {desc}".lower(); ch=str(channel or '').lower(); dur=int(duration or 0)
     if not (60 <= dur <= 720): return 0.0
@@ -5518,6 +5516,9 @@ def _game_media_source_registry():
     for x in CURATED_GAME_PLAYLISTS['MLB']: add('MLB',x['priority'],'YOUTUBE PLAYLIST',x['title'],x['url'],'GAME COVERAGE',str(x['seasonStart']), 'mlb-youtube-playlist-highlights',x['trust'],'Pinned season inventory; exact teams + date required.')
     add('MLB','PRIMARY','OFFICIAL API','MLB game highlights / Stats API','https://www.mlb.com/video','GREEN / EXTENDED','ALL','mlb-official','OFFICIAL','Fast native source; short-circuits at qualifying Green.')
     add('MLB','FALLBACK','YOUTUBE CHANNEL','Official MLB uploads','https://www.youtube.com/@MLB','GAME COVERAGE','ALL','youtube-official-uploads','OFFICIAL','Used after primary playlist/native lanes.')
+    # Hosted roundups are separate from single-game coverage and search.
+    add('NFL','SILVER','YOUTUBE CHANNEL','NFL PrimeTime and Boomer’s 3 Fastest Minutes','https://www.youtube.com/channel/UCiio0ydw439X13KyZgMIcHw','WEEKLY RECAP','ALL','hosted-roundups','OFFICIAL','NFL on ESPN. Only reviewed game chapters qualify for Gold.')
+    add('NBA','SILVER','YOUTUBE CHANNEL','NBA Nightly Recap','https://www.youtube.com/channel/UCWJ2lWNubArHWmf3FIHbfcQ','DAILY RECAP','ALL','hosted-roundups','OFFICIAL','Full show and chapter links. Inline playback requires publisher permission and verification.')
     # NFL
     add('NFL','PRIMARY','YOUTUBE CHANNEL','Official NFL recap playlist catalog','https://www.youtube.com/@NFL/playlists','QUICK / EXTENDED','ALL','nfl-youtube-playlist','OFFICIAL','playlists.list + playlistItems.list + videos.list; search.list not required.')
     for pid,title in NFL_YOUTUBE_KNOWN_RECAP_PLAYLISTS.items(): add('NFL','PRIMARY','YOUTUBE PLAYLIST',title,f'https://www.youtube.com/playlist?list={pid}','QUICK / EXTENDED','2025','nfl-youtube-playlist','OFFICIAL','Operator-pinned weekly/playoff recap anchor.')
@@ -10297,6 +10298,67 @@ def _history_backfill_day(date):
     return {'date':date,'scores':known_games,'knownGames':known_games,'newGames':new_games,'media':media_count,'errors':errors}
 
 
+# Hosted programs are an independent read model. The viewer only reads a
+# bounded projection, never a provider or a catalog scan.
+_HOSTED_ROUNDUPS = None
+
+
+def _hosted_events(first, last, league):
+    games = HISTORY_REPOSITORY.catalog_events(league=league, date_from=first, date_to=last, limit=301)
+    if len(games) > 300:
+        return []  # A partial schedule cannot prove a unique event.
+    result = []
+    for game in games:
+        row = game['event']
+        day = game['date']
+        status = row.get('status') if isinstance(row.get('status'), dict) else {}
+        kind = status.get('type') if isinstance(status.get('type'), dict) else {}
+        state = row.get('state') if isinstance(row.get('state'), dict) else {}
+        signals = [row.get('completed'), state.get('completed'), kind.get('completed')]
+        text = ' '.join(str(x or '') for x in
+                        (state.get('description'), state.get('status'), state.get('report'), kind.get('name'), kind.get('description'),
+                         row.get('status') if isinstance(row.get('status'), str) else ''))
+        terminal = any(flag is True for flag in signals) or bool(re.search(r'\b(?:final|finished|completed)\b', text, re.I))
+        completed = terminal and not any(flag is False for flag in signals) and not re.search(
+            r'cancel|postpon|abandon|suspend|scheduled|in progress|delayed|pregame|halftime|\b(?:pre|live|in)\b', text, re.I)
+        season = week = None
+        if league == 'NFL':
+            def number(value, field, default):
+                raw = value.get(field) if isinstance(value, dict) else value
+                return int(raw) if str(raw).isdigit() else default
+            season = number(row.get('season'), 'year', _nfl_season_year_for_date(day))
+            week = number(row.get('week'), 'number', _nfl_regular_week_for_date(day)) or None
+        result.append(dict(league=league, canonicalEventKey=game['canonicalEventKey'], eventId=game['eventId'],
+                           date=day, away=_history_team_name(row, 'away'), home=_history_team_name(row, 'home'),
+                           season=season, week=week, completed=bool(completed)))
+    return result
+
+
+def _hosted_can_poll():
+    return bool(_history_background_status()['canWork'] and not sbb_load.pressure(STATE_DIR)
+                and read_youtube_key() and all(YOUTUBE_GATEWAY.operation_available(op)
+                for op in ('channels', 'playlistitems', 'videos')))
+
+
+def _hosted_fetch(resource, params):
+    key = read_youtube_key()
+    if resource not in ('channels', 'playlistItems', 'videos') or not key:
+        raise InterruptedError()
+    return youtube_fetch_json(YOUTUBE_API_BASE + '/' + resource + '?' +
+                              urlencode(dict(params, key=key)), timeout=7)
+
+
+def _start_hosted_roundups():
+    global _HOSTED_ROUNDUPS
+    if _HOSTED_ROUNDUPS is not None or os.environ.get('SBB_RELEASE_STANDBY') == '1':
+        return
+    from sbb.hosted_roundups import HostedRoundups
+    _HOSTED_ROUNDUPS = HostedRoundups(
+        STATE_DIR, ROOT / 'data' / 'hosted-roundups.json', load_events=_hosted_events,
+        fetch=_hosted_fetch, can_poll=_hosted_can_poll, reviews_path=STATE_DIR / 'hosted-reviews.json')
+    threading.Thread(target=_HOSTED_ROUNDUPS.run, daemon=True, name='sbb-hosted-roundups').start()
+
+
 def _history_background_status():
     """Return whether low-priority catalog work may run right now.
 
@@ -11452,6 +11514,18 @@ class Handler(SimpleHTTPRequestHandler):
             _touch_history_focus(date,seconds=120)
             return send_json(self,{'ok':True,'plan':_history_playback_plan(date,league,event_id)},200)
 
+        if parsed.path == '/api/hosted-roundups':
+            query = parse_qs(parsed.query, keep_blank_values=True)
+            day = query.get('date', [''])[-1]
+            period = query.get('period', ['day'])[-1]
+            league = query.get('league', ['ALL'])[-1].upper()
+            if _HOSTED_ROUNDUPS is None:
+                return send_json(self, dict(ok=True, ready=False, episodes=[]), 200, {'Cache-Control':'no-store'})
+            payload = _HOSTED_ROUNDUPS.payload(day, period, league)
+            if not payload['ok']:
+                return send_json(self, dict(ok=False, error='INVALID_ROUNDUP_FILTERS'), 400)
+            return send_json(self, payload, 200, {'Cache-Control':'no-store'})
+
         if parsed.path == "/api/history/ribbon":
             qs=parse_qs(parsed.query); date=str((qs.get('date') or [''])[-1])[:10]
             if not re.match(r'^\d{4}-\d{2}-\d{2}$',date): return send_json(self,{'ok':False,'error':'DATE_REQUIRED'},400)
@@ -12350,6 +12424,7 @@ if __name__ == "__main__":
     HISTORY_STARTUP_MS = round((time.perf_counter() - HISTORY_BOOT_STARTED) * 1000, 1)
     print(f"[SBB] HTTP listener ready in {HISTORY_STARTUP_MS} ms", flush=True)
     HISTORY_HTTP_READY.set()
+    _start_hosted_roundups()
     threading.Thread(target=_history_startup_maintenance, daemon=True, name="sbb-history-startup").start()
     from sbb_http_handoff import serve
     serve(listener)

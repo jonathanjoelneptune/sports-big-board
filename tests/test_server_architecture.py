@@ -23,7 +23,7 @@ class ArchitectureTests(unittest.TestCase):
     def test_media_classifier(self):
         self.assertEqual(tier({"overview":True,"title":"Official Full Game Highlights","durationSeconds":720,"source":"MLB"}),"extended")
         self.assertEqual(tier({"overview":True,"title":"Game Recap","durationSeconds":210,"source":"MLB"}),"green")
-        self.assertEqual(tier({"overview":True,"title":"Postgame Recap and Analysis","durationSeconds":240,"source":"ESPN"}),"gold")
+        self.assertEqual(tier({"overview":True,"title":"Postgame Recap and Analysis","durationSeconds":240,"source":"ESPN"}),"green")
         self.assertEqual(tier({"programType":"reel","title":"Walk-off homer","durationSeconds":45,"source":"MLB"}),"blue")
 
     def test_mlb_game_center_contract(self):
@@ -756,7 +756,10 @@ class ArchitectureTests(unittest.TestCase):
             date='2025-12-25'
             for lg in server.HISTORY_LEAGUES: repo.put_scores(date,lg,score_rows.get(lg) or [])
             server.HISTORY_DISCOVERY_STATE.pop(date,None)
+            # This pass must exercise every mocked lane independently of the
+            # process-wide public-search cooldowns from other tests.
             with patch.object(server,'HISTORY_REPOSITORY',repo), \
+                 patch.object(server,'HISTORY_STRATEGIES',server.discovery_policy.Strategies()), \
                  patch.object(server,'_history_ensure_scores',return_value=(score_rows,[])), \
                  patch.object(server,'normalized_stats_highlights',return_value=[]), \
                  patch.object(server,'normalized_rapid_highlights',return_value=[]), \
@@ -769,10 +772,13 @@ class ArchitectureTests(unittest.TestCase):
                 state=server._history_discover_day(date,deep=True)
                 saved=repo.get_league(date,'NBA')
             tiers={x.get('recapTier') for x in saved['media']}
-            self.assertTrue({'green','extended','gold','blue'}.issubset(tiers))
+            self.assertEqual({'green','extended','blue'},tiers)
             self.assertTrue(all(x.get('matchId')=='nba-xmas-1' for x in saved['media']))
             self.assertEqual(state['inventory']['leagues']['NBA']['playableGames'],1)
             self.assertTrue(saved['discovery']['deepComplete'])
+            self.assertTrue(saved['discovery']['catalogComplete'])
+            self.assertFalse(saved['discovery']['qualityComplete'])
+            self.assertEqual(saved['discovery']['upgradeEligibleGames'],1)
             server.HISTORY_DISCOVERY_STATE.pop(date,None)
 
 
@@ -802,11 +808,14 @@ class ArchitectureTests(unittest.TestCase):
                 plan=server._history_playback_plan(date,'NBA','nba-upgrade-1')
                 saved=repo.get_event(date,'NBA','nba-upgrade-1')
             self.assertFalse(result.get('cached'))
-            self.assertEqual(result['state'],'VERIFIED')
+            self.assertEqual(result['state'],'VERIFIED_UPGRADE_PENDING')
+            self.assertTrue(result['coverageComplete'])
+            self.assertTrue(result['upgradeEligible'])
+            self.assertEqual(saved['discovery']['missingBetterTiers'], ['gold'])
             self.assertTrue(result['catalogComplete'])
-            self.assertTrue({'gold','green','extended','blue'}.issubset(set(result['tiersFound'])))
-            self.assertEqual(plan['primary']['recapTier'],'gold')
-            self.assertEqual(saved['discovery']['bestTier'],'gold')
+            self.assertEqual({'green','extended','blue'},set(result['tiersFound']))
+            self.assertEqual(plan['primary']['recapTier'],'green')
+            self.assertEqual(saved['discovery']['bestTier'],'green')
             self.assertTrue(saved['discovery']['catalogComplete'])
 
     def test_v411_green_pass_short_circuits_after_primary_target_hit(self):
@@ -934,7 +943,7 @@ class ArchitectureTests(unittest.TestCase):
             self.assertFalse(row["upgradeEligible"])
             self.assertEqual(data["summary"]["noVerifiedMediaGames"],1)
 
-    def test_history_audit_actual_gold_overrides_stale_unknown_bookkeeping(self):
+    def test_history_audit_unreviewed_gold_has_coverage_only(self):
         with tempfile.TemporaryDirectory() as td:
             repo=HistoryRepository(Path(td)/"history.sqlite3")
             event={"scoreEventId":"evt-gold","awayTeam":{"name":"Away"},"homeTeam":{"name":"Home"},"completed":True}
@@ -943,9 +952,11 @@ class ArchitectureTests(unittest.TestCase):
                 {"id":"gold1","scoreEventId":"evt-gold","recapTier":"gold","title":"Postgame Recap","youtubeId":"abcdefghijk","verifiedPlayable":True,"validationState":"VERIFIED","historyVerifiedAt":100}
             ])
             row=repo.audit_catalog(current_discovery_version=9)["rows"][0]
-            self.assertEqual(row["effectiveStatus"],"QUALITY_COMPLETE")
-            self.assertTrue(row["qualityComplete"])
-            self.assertFalse(row["upgradeEligible"])
+            self.assertEqual(row["effectiveStatus"],"COVERAGE_COMPLETE")
+            self.assertEqual(row["bestTier"],"green")
+            self.assertFalse(row["tiers"]["gold"])
+            self.assertFalse(row["qualityComplete"])
+            self.assertTrue(row["upgradeEligible"])
 
     def test_history_audit_export_preserves_raw_state_and_adds_projected_status(self):
         with tempfile.TemporaryDirectory() as td:
@@ -979,11 +990,14 @@ class ArchitectureTests(unittest.TestCase):
                 result=server._history_discover_event(date,'NBA',row,allow_search_rescue=True)
                 saved=repo.get_event(date,'NBA','nba-old-v7')
             self.assertFalse(result.get('cached'))
-            self.assertEqual(result['state'],'VERIFIED')
-            self.assertEqual(result['bestTier'],'gold')
-            self.assertTrue(result['qualityComplete'])
+            self.assertEqual(result['state'],'VERIFIED_UPGRADE_PENDING')
+            self.assertTrue(result['coverageComplete'])
+            self.assertTrue(result['upgradeEligible'])
+            self.assertEqual(saved['discovery']['missingBetterTiers'], ['gold'])
+            self.assertEqual(result['bestTier'],'green')
+            self.assertFalse(result['qualityComplete'])
             self.assertEqual(saved['discovery']['discoveryVersion'],15)
-            self.assertTrue(saved['discovery']['qualityComplete'])
+            self.assertFalse(saved['discovery']['qualityComplete'])
 
     def test_quality_upgrade_due_respects_persistent_retry_window(self):
         row={'id':'nba-retry','espnEventId':'nba-retry','completed':True,

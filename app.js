@@ -420,7 +420,7 @@ function roundupMediaForScoreDate(date,league=scoreRibbonLeagueFilter){
   }
   const out=[];const seen=new Set();
   for(const source of raw){
-    if(!source)continue;
+    if(!source||source.hostedEpisode||source.hostedChapter||window.SBB_HOSTED_CATALOG?.isProgram?.(source.youtubeId))continue;
     let item=window.SBB_MEDIA_SCOPE?.annotate?.(source,{date})||{...source};
     if((typeof isTopPlaysItem==='function'&&isTopPlaysItem(item)) && !window.SBB_MEDIA_SCOPE?.isCollection?.(item)){
       item={...item,mediaScope:'DAY_LEAGUE',collectionTier:'silver',displayTier:'silver',collectionKind:'TOP_PLAYS',collectionPeriodKey:date};
@@ -593,6 +593,7 @@ async function setScoreBrowseDate(value,{animate=true,hold=9000,load=true}={}){
   const today=localDateISO(0);
   let date=String(value||today).slice(0,10); if(!/^\d{4}-\d{2}-\d{2}$/.test(date)) date=today; if(date>today) date=today;
   scoreBrowseDate=date;
+  window.SBB_HOSTED_CATALOG?.warm?.(date);
   SCORE_DATE_STORE?.setBrowseDate?.(date,{notifyListeners:false});
   scoreRibbonInteractionUntil=Date.now()+hold;
   renderScoresFromMatchesCombined(animate);
@@ -1524,6 +1525,7 @@ async function waitForScoreMediaHot(item,timeoutMs=SCORE_MEDIA_PREFLIGHT_WAIT_MS
 
 function playbackItemKey(item){
   if(!item) return 'none';
+  if(item.hostedChapter)return window.SBB_HOSTED_PLAYER?.key?.(item)||'invalid-chapter';
   return window.SBB_PLAYBACK_TRANSPORTS?.playbackKey?.(item) || (isContextItem(item)?`context:${item.id||item.eventId||item.title||''}`:(isNativeItem(item)?`direct:${nativePlaybackUrl(item)}`:`youtube:${item.youtubeId||item.id||''}`));
 }
 
@@ -1775,6 +1777,7 @@ function noteTransientPlaybackFailure(item,reason='startup failure'){
 window.SBB_PLAYBACK_ENGINE=Object.freeze({version:'1.0',snapshot:playbackEngineSnapshot,reset:resetPlaybackEngine,noteTransientFailure:noteTransientPlaybackFailure});
 
 function runtimeMediaUsable(item){
+  if((item?.hostedChapter||item?.hostedEpisode)&&!window.SBB_HOSTED_PLAYER?.eligible?.(item))return false;
   if(!window.SBB_PLAYBACK_TRANSPORTS?.inAppPlayable?.(item) && (!item?.verifiedPlayable || !(item.youtubeId||item.mediaUrl))) return false;
   const key=playbackItemKey(item);
   const transientUntil=Number(TRANSIENT_UNPLAYABLE_MEDIA.get(key)||0);
@@ -1791,6 +1794,7 @@ function historicalAssetKey(item){
   return '';
 }
 function reportHistoricalRuntime(item,state,reason=''){
+  if(item?.hostedChapter||item?.hostedEpisode)return;
   try{
     const match=userPlaybackSession?.match||knownMatchForMedia(item)||window.SBB_SELECTED_EVENT?.get?.();
     const date=String(userPlaybackSession?.playbackDate||scorePlaybackDate||item?.gameDate||item?.date||'').slice(0,10);
@@ -1807,7 +1811,7 @@ function reportHistoricalRuntime(item,state,reason=''){
 }
 
 function markRuntimeMediaFailed(item,reason='runtime playback failure',{providerFailure=true}={}){
-  if(!item) return false;
+  if(!item||item.hostedChapter||item.hostedEpisode)return false;
   const key=playbackItemKey(item);
   if(!key || key==='none') return false;
   if(playbackFailureIsLocalProgressStall(reason)){
@@ -1851,6 +1855,8 @@ function markRuntimeMediaFailed(item,reason='runtime playback failure',{provider
   return true;
 }
 function mediaMatchesScoreGame(item,match){
+  if(item?.hostedEpisode||(!item?.hostedChapter&&item?.youtubeId&&window.SBB_HOSTED_CATALOG?.isProgram?.(item.youtubeId)))return false;
+  if(item?.hostedChapter)return !!window.SBB_HOSTED_PLAYER?.isChapter?.(item)&&window.SBB_HOSTED_PLAYER.matches(match,item);
   // Moment clips may legitimately name only one player/team. A full-game YouTube
   // recap is different: both clubs must match the score card it is attached to.
   // This is a client-side second line of defense against stale/bad server cache
@@ -1887,6 +1893,7 @@ function mediaMatchesKnownGame(item){
   return !match || mediaMatchesScoreGame(item,match);
 }
 function claimSlot(slot,item,role='standby'){
+  slotAssignment[slot]?.hosted?.stop();
   const epoch=(slotEpoch[slot]||0)+1;
   slotEpoch[slot]=epoch;
   slotAssignment[slot]={
@@ -1944,6 +1951,7 @@ function providerForItem(item){
   return 'UNSUPPORTED';
 }
 function playbackExternalSourceUrl(item){
+  if(item?.hostedChapter||item?.hostedEpisode)return item.externalUrl||'';
   if(!item) return '';
   const youtubeId=String(item.youtubeId||((!item.mediaUrl&&String(item.id||'').length===11)?item.id:'')||'');
   if(youtubeId) return `https://www.youtube.com/watch?v=${encodeURIComponent(youtubeId)}`;
@@ -2298,7 +2306,8 @@ function startAssignedPlayback(slot,item,{userInitiated=false,reason='playback',
         videoReady[slot]=false;
         let actual='';
         try{ actual=String(p.getVideoData?.()?.video_id||''); }catch(e){}
-        if(forceReload || actual!==wanted) p.loadVideoById({videoId:wanted,startSeconds:0});
+        if(item.hostedChapter||item.hostedEpisode)loadHostedVideo(slot,item,p);
+        else if(forceReload || actual!==wanted) p.loadVideoById({videoId:wanted,startSeconds:0});
         else if(restart){ try{ p.seekTo(0,true); }catch(e){} }
         p.playVideo();
         // Keep the iframe muted until YouTube confirms PLAYING. onState() restores
@@ -2358,6 +2367,85 @@ function playSlot(slot,{userInitiated=false}={}){
 
 function pauseSlot(slot){ try{window.SBB_PLAYBACK_SESSION?.setAudible?.('video',slot,false);}catch(_){} adapterForSlot(slot).pause(); }
 
+function loadHostedVideo(slot,item,player){
+  const hosted=window.SBB_HOSTED_PLAYER,params=hosted.loadParams(item);
+  const claim=slotAssignment[slot];
+  claim.hosted?.stop();
+  const current=()=>slot===activeSlot&&slotAssignment[slot]===claim&&players[slot]===player&&
+    playbackItemKey(clip(currentIndex))===claim.key;
+  claim.hosted=hosted.watch(item,player,current,()=>{
+    if(!current())return;
+    clearPlaybackRecovery();transitionInFlight=false;launchRequested[slot]=false;
+    manualPauseRequested=false;
+    window.SBB_PLAYBACK_SESSION?.setAudible?.('video',slot,false);
+    setPlaybackUi('ended');
+    advanceAfterCompletedItem();
+  },err=>handleHostedFailure(slot,err.message));
+  // Always reload with both bounds, even when the previous game used the
+  // identical YouTube ID. seekTo alone clears the provider end boundary.
+  player.loadVideoById(params);
+}
+
+function hostedPlayerError(slot,player,reason){
+  if(slot!==activeSlot||player!==players[slot]||!slotAssignment[slot]?.hosted)return false;
+  const actual=player.getVideoData?.()?.video_id;
+  if(actual&&actual!==slotAssignment[slot].youtubeId)return false;
+  // Some blocked embeds have no video metadata yet.
+  return handleHostedFailure(slot,reason);
+}
+function handleHostedFailure(slot,reason){
+  const item=clip(currentIndex),claim=slotAssignment[slot];
+  if(slot!==activeSlot||(!item?.hostedChapter&&!item?.hostedEpisode)||claim?.key!==playbackItemKey(item))return false;
+  if(claim.hostedFailed||claim.hosted?.closed())return true;
+  claim.hostedFailed=true;
+  claim.hosted?.stop();
+  clearPlaybackRecovery();transitionInFlight=false;launchRequested[slot]=false;
+  try{players[slot]?.mute();players[slot]?.pauseVideo();}catch(_){}
+  window.SBB_PLAYBACK_SESSION?.setAudible?.('video',slot,false);
+  window.SBB_HOSTED_PLAYER?.reject(item);
+  // Neither a blocked embed nor an autoplay refusal invalidates the ordinary
+  // recap or the historical full-program asset.
+  const score=item.hostedChapter&&userPlaybackSession?.source==='score'&&
+    window.SBB_HOSTED_PLAYER.matches(userPlaybackSession.match,item);
+  if(score&&tryScoreMediaFallback(item,reason,{runtimeFailureAlreadyMarked:true}))return true;
+  const current=()=>slot===activeSlot&&slotAssignment[slot]===claim&&playbackItemKey(clip(currentIndex))===claim.key;
+  const tune=alt=>{
+    if(!current())return;
+    PROGRAM[currentIndex]=alt;
+    showBumper(currentIndex,0,'LOADING ANOTHER VIDEO');
+    tuneProgramIndexV5(currentIndex,{userInitiated:false,reason:'hosted program fallback'});
+  };
+  const unavailable=()=>{
+    if(!current())return;
+    if(!score&&!item.hostedEpisode){
+      for(let i=1;i<PROGRAM.length;i++){
+        const next=(currentIndex+i)%PROGRAM.length;
+        if(!isGamePlayed(PROGRAM[next])&&scoreMediaAirReady(PROGRAM[next])){
+          PROGRAM.splice(currentIndex,1);
+          tuneProgramIndexV5(next>currentIndex?next-1:next,{userInitiated:false,reason:'skip unavailable hosted chapter'});
+          return;
+        }
+      }
+    }
+    playbackExternalFallbackUrl=playbackExternalSourceUrl(item);
+    setPlaybackUi('ready');setVideoLoadingOverlay(false);
+    const kicker=$('bumperKicker');if(kicker)kicker.textContent='EMBED UNAVAILABLE';
+    const subtitle=$('bumperSubtitle');if(subtitle)subtitle.textContent='Open this program on the official source.';
+    const action=$('bumperAction');if(action){action.textContent='↗ OPEN OFFICIAL VIDEO';action.classList.toggle('hidden',!playbackExternalFallbackUrl);}
+    $('bumper')?.classList.remove('hidden','needs-tap');
+    $('bumper')?.classList.add('external-fallback');
+  };
+  const options=score?[]:(item.hostedFallbacks||[]).filter(x=>!x.hostedChapter&&!x.hostedEpisode&&x.youtubeId!==item.youtubeId&&runtimeMediaUsable(x));
+  const ready=options.find(scoreMediaAirReady);
+  if(ready)tune(ready);
+  else{
+    const cold=options.find(isNativeItem);
+    if(cold)waitForScoreMediaHot(cold).then(proof=>proof.ok?tune(cold):unavailable(),unavailable);
+    else unavailable();
+  }
+  return true;
+}
+
 function createPlayer(slot, videoId, autoplay){
   players[slot] = new YT.Player(`player${slot}`, {
     width:'100%', height:'100%', videoId,
@@ -2395,7 +2483,10 @@ function createPlayer(slot, videoId, autoplay){
         updateDiagnostics();
       },
       onStateChange: e => onState(slot, e),
-      onError: e => onPlayerError(slot, e.data)
+      onAutoplayBlocked: e => hostedPlayerError(slot,e.target,'YouTube autoplay blocked'),
+      onError: e => {
+        if(!hostedPlayerError(slot,e.target,'YouTube error '+e.data))onPlayerError(slot,e.data);
+      }
     }
   });
 }
@@ -2405,6 +2496,12 @@ function onState(slot, event){
   if(!youtubeEventMatchesClaim(slot)) return;
   const claim=slotAssignment[slot];
   const epoch=claim?.epoch;
+  if(claim.hosted&&!claim.hosted.state(state)){
+    if(state===YT.PlayerState.PLAYING&&claim.hosted.closed()&&slotAssignment[slot]===claim){
+      try{players[slot].mute();players[slot].pauseVideo();}catch(_){}
+    }
+    return;
+  }
   if(slot === activeSlot){
     activePlaybackState = state;
     const stateNames={[-1]:'unstarted',[YT.PlayerState.ENDED]:'ended',[YT.PlayerState.PLAYING]:'playing',[YT.PlayerState.PAUSED]:'paused',[YT.PlayerState.BUFFERING]:'buffering',[YT.PlayerState.CUED]:'cued'};
@@ -2415,7 +2512,7 @@ function onState(slot, event){
     clearPlaybackStartupRecovery();
     if(mediaInteractionUnlocked){ try{ players[slot]?.unMute(); startupMutedSlots[slot]=false; }catch(e){} }
     try{window.SBB_PLAYBACK_SESSION?.setAudible?.('video',slot,mediaInteractionUnlocked);}catch(_){}
-    try{ const currentItem=clip(currentIndex); syncGameCenterToActivePlayback(currentItem,{reason:'YouTube PLAYING confirmed',source:'playback-confirmed'}); window.SBB_PROVIDER_HEALTH?.success?.(currentItem?.provider||currentItem?.source||'YOUTUBE'); window.SBB_MEDIA_MANIFEST?.markPlaying?.(knownMatchForMedia(currentItem)||window.SBB_SELECTED_EVENT?.get?.()||currentItem,currentItem); reportHistoricalRuntime(currentItem,'PLAYED'); }catch(_){ }
+    try{ const currentItem=clip(currentIndex); syncGameCenterToActivePlayback(currentItem,{reason:'YouTube PLAYING confirmed',source:'playback-confirmed'}); window.SBB_PROVIDER_HEALTH?.success?.(currentItem?.provider||currentItem?.source||'YOUTUBE'); if(!claim.hosted)window.SBB_MEDIA_MANIFEST?.markPlaying?.(knownMatchForMedia(currentItem)||window.SBB_SELECTED_EVENT?.get?.()||currentItem,currentItem); reportHistoricalRuntime(currentItem,'PLAYED'); }catch(_){ }
     videoReady[slot] = true;
     // PLAYING is the visual authority. swapRequestedAt intentionally survives across
     // transitions, so using it as a bumper gate can strand every later video behind
@@ -2456,6 +2553,8 @@ function prepareStandby(slot, index,{transitionCritical=false}={}){
     if(fallback<0)return false;
     index=fallback;item=clip(index);
   }
+  // Never warm an excerpt by starting its full parent at zero.
+  if(item?.hostedChapter||item?.hostedEpisode)return false;
   if(!transitionCritical&&!backgroundWarmAllowed()){deferStandbyWithoutPenalty(slot,index,900);return false;}
   if(standbyDeferredTimer[slot]){clearTimeout(standbyDeferredTimer[slot]);standbyDeferredTimer[slot]=null;}
   videoReady[slot]=false;
@@ -2519,6 +2618,7 @@ function prepareStandby(slot, index,{transitionCritical=false}={}){
 
 function programGameIdentity(item){
   if(!item) return '';
+  if(item.hostedEpisode)return item.id;
   const lg=String(item.competitionId||item.league||'SPORTS').toUpperCase();
   if(window.SBB_MEDIA_SCOPE?.isCollection?.(item)) return `roundup:${String(item.mediaScope||'DAY_LEAGUE')}:${lg}:${String(item.collectionPeriodKey||roundupDate(item)||'')}`;
   if(isTopPlaysItem(item)) return topPlaysGroupIdentity(item);
@@ -2582,6 +2682,8 @@ function continueNewlyDiscoveredDateMedia(){
 
 function sameGameProgramItem(a,b){
   if(!a || !b) return false;
+  if(a.hostedEpisode||b.hostedEpisode)return !!a.hostedEpisode&&a.id===b.id;
+  if(a.hostedChapter&&b.hostedChapter)return a.canonicalEventKey===b.canonicalEventKey;
   if(isTopPlaysItem(a)||isTopPlaysItem(b)) return isTopPlaysItem(a)&&isTopPlaysItem(b)&&topPlaysGroupIdentity(a)===topPlaysGroupIdentity(b);
   if(a.eventType || b.eventType || a.programType==='event' || b.programType==='event' || a.programType==='context' || b.programType==='context') return programGameIdentity(a)===programGameIdentity(b);
   if(a.gamePk && b.gamePk && String(a.gamePk)===String(b.gamePk)) return true;
@@ -2810,6 +2912,7 @@ function scorePlanCandidateIndex(session,item){
 }
 
 function tryScoreMediaFallback(failedItem,reason='playback failure',{runtimeFailureAlreadyMarked=false}={}){
+  if(!runtimeFailureAlreadyMarked&&(failedItem?.hostedChapter||failedItem?.hostedEpisode))return handleHostedFailure(activeSlot,reason);
   const session=userPlaybackSession;
   if(session?.source!=='score') return false;
   try{window.SBB_PLAYBACK_ORCHESTRATOR?.recovering?.(session.transactionId,reason);}catch(_){}
@@ -2820,6 +2923,7 @@ function tryScoreMediaFallback(failedItem,reason='playback failure',{runtimeFail
   if(!runtimeFailureAlreadyMarked) markRuntimeMediaFailed(failedItem,reason);
   const eligible=(session.fallbackItems||[]).filter(x=>{
     const key=playbackItemKey(x);
+    if(failedItem?.hostedChapter&&(x.hostedChapter||x.hostedEpisode||x.youtubeId===failedItem.youtubeId))return false;
     return key && !session.failedMediaKeys.has(key) && runtimeMediaUsable(x);
   });
   let candidate=eligible.find(scoreMediaAirReady);
@@ -3103,6 +3207,11 @@ function promotePreparedV5(slot,index,options={}){
 
 function advanceAfterCompletedItem(){
   const finished=clip(currentIndex);
+  if(finished?.hostedEpisode){
+    markGamePlayed(finished);
+    showAllCaughtUp();
+    return;
+  }
   const wasManualRecap=!!manualRecapAlternate;
   if(wasManualRecap){
     markGamePlayed(finished);
@@ -3178,6 +3287,11 @@ function advance(direction=1){
     if(targetIndex<0){ showAllCaughtUp(); return; }
   }else{
     targetIndex=(currentIndex-1+PROGRAM.length)%PROGRAM.length;
+  }
+  if(clip(targetIndex)?.hostedChapter||clip(targetIndex)?.hostedEpisode){
+    showBumper(targetIndex,350,'UP NEXT');
+    tuneProgramIndexV5(targetIndex,{userInitiated:false,reason:'verified hosted program'});
+    return;
   }
   if(document.fullscreenElement){ advanceFullscreenSingleSlot(targetIndex); return; }
   transitionInFlight=true; transitionRecoveryAttempts=0; manualPauseRequested=false;
@@ -3312,7 +3426,9 @@ function waitForFirstPlayback(slot, options={}){
     if(selectionToken!=null && selectionToken!==playbackSelectionToken) return;
     if(expectedEpoch!=null && !slotClaimIsCurrent(slot,expectedEpoch)) return;
     if(slot !== activeSlot && options.requireActive !== false) return;
-    const playing=adapterForSlot(slot).isPlaying();
+    const hosted=slotAssignment[slot]?.hosted;
+    if(hosted?.closed())return;
+    const playing=adapterForSlot(slot).isPlaying()&&(!hosted||hosted.ready());
     if(playing){
       clearPlaybackStartupRecovery();
       launchRequested[slot]=false;
@@ -3429,6 +3545,7 @@ function handleCuratedPlaybackFailure(item,reason='Curated playback failed'){
 
 function handlePlaybackFailure(slot, err, userInitiated=false){
   if(slot!==activeSlot) return;
+  if(handleHostedFailure(slot,err?.message||'Hosted playback failed'))return;
   clearPlaybackStartupRecovery();
   clearPlaybackBufferRecovery();
   transitionInFlight=false;
@@ -3510,7 +3627,8 @@ function retryActivePlaybackFromGesture(){
       p.unMute(); startupMutedSlots[slot]=false;
       let actual='';
       try{ actual=String(p.getVideoData?.()?.video_id||''); }catch(_){ }
-      if(actual!==wanted) p.loadVideoById({videoId:wanted,startSeconds:0});
+      if(item.hostedChapter||item.hostedEpisode)loadHostedVideo(slot,item,p);
+      else if(actual!==wanted) p.loadVideoById({videoId:wanted,startSeconds:0});
       else { try{ p.seekTo(0,true); }catch(_){ } }
       p.playVideo();
       setPlaybackDiag({provider:'YOUTUBE',slot,state:'play-requested',error:'—',source:wanted,lastAction:'recovery tap: exact YouTube reload/play'});
@@ -3545,6 +3663,7 @@ function showBumper(index, minMs=1200, kicker='COMING UP NEXT', pendingItem=null
 function hideBumper(){ $('bumper').classList.add('hidden'); bumperMinMs = 0; }
 
 function onPlayerError(slot, code){
+  if(hostedPlayerError(slot,players[slot],'YouTube error '+code))return;
   if(!youtubeEventMatchesClaim(slot)) return;
   console.warn('YouTube player error', slot, code);
   if(slot === activeSlot){
@@ -3670,6 +3789,8 @@ function recapDatesCompatible(a,b){
 }
 function sameCanonicalGame(a,b){
   if(!a||!b) return false;
+  if(a.hostedEpisode||b.hostedEpisode)return false;
+  if(a.hostedChapter&&b.hostedChapter)return a.canonicalEventKey===b.canonicalEventKey;
   if(window.SBB_EVENT_IDENTITY?.same?.(a,b)) return true;
   const lgA=String(a.competitionId||a.league||'SPORTS').toUpperCase(), lgB=String(b.competitionId||b.league||'SPORTS').toUpperCase();
   if(lgA!==lgB) return false;
@@ -3691,7 +3812,7 @@ function canonicalRecapMatchKey(item){
   const tokens=txt.replace(/&amp;/g,' ').replace(/[^a-z0-9]+/g,' ').trim().split(/\s+/).filter(x=>x.length>=3);
   return `${lg}:${date||'nodate'}:${tokens.slice(0,8).sort().join('-')}`;
 }
-function isGoldRecap(item){ return window.SBB_MEDIA_CLASSIFIER?.commentary?.(item) ?? false; }
+function isGoldRecap(item){ return window.SBB_HOSTED_PLAYER?.isChapter?.(item)===true; }
 function recapTier(item){ return window.SBB_MEDIA_CLASSIFIER?.tier?.(item) || 'blue'; }
 function scoreHighlightTypeForItem(item){ return window.SBB_MEDIA_CLASSIFIER?.scoreType?.(item) || 'clips'; }
 function mediaTierLabel(tier){ return window.SBB_MEDIA_CLASSIFIER?.label?.(tier) || ''; }
@@ -3790,6 +3911,7 @@ function recapAlternatesFor(item){
   const candidates=[];
   const add=(x)=>{
     if(!x || x.id===item.id || !isFullRecapCandidate(x) || !x.verifiedPlayable || !(x.youtubeId||x.mediaUrl)) return;
+    if(x.hostedEpisode||x.hostedChapter&&!runtimeMediaUsable(x)||item.hostedChapter&&x.youtubeId===item.youtubeId)return;
     if(!sameCanonicalGame(item,x)) return;
     if(!candidates.some(y=>y.id===x.id)) candidates.push(x);
   };
@@ -3857,6 +3979,7 @@ function switchRecapVersion(targetTier=null){
   const tier=targetTier || null;
   const target=tier?recapTargetForTier(current,tier):bestRecapSwitchTarget(current);
   if(!target) return;
+  if(target.hostedChapter&&!runtimeMediaUsable(target))return;
   if(!manualRecapAlternate) manualRecapAlternate={index:currentIndex,base:current};
   PROGRAM[currentIndex]={...target,recapAlternates:[current,...recapAlternatesFor(current).filter(x=>x.id!==target.id)]};
   renderMetadata(); renderQueue(); updateRecapAlternateButton();
@@ -4227,6 +4350,10 @@ $('playBtn').onclick = () => {
     const v=nativeEl(activeSlot); if(!v) return;
     if(!v.paused && !v.ended){ manualPauseRequested=true; setPlaybackUi('paused'); v.pause(); }
     else { manualPauseRequested=false; setPlaybackUi('starting'); v.muted=false; v.play().catch(()=>setPlaybackUi('ready')); }
+    return;
+  }
+  if(slotAssignment[activeSlot]?.hosted?.closed()){
+    tuneProgramIndexV5(currentIndex,{userInitiated:true,reason:'replay hosted selection'});
     return;
   }
   const p = players[activeSlot]; if(!p) return;
@@ -6041,6 +6168,7 @@ function attachRecapAlternates(primary,overviews){
   const alternatives=[];
   const add=(x)=>{
     if(!x||x.id===primary.id||!isFullRecapCandidate(x)||!x.verifiedPlayable||!(x.youtubeId||x.mediaUrl)) return;
+    if(x.hostedEpisode||primary.hostedChapter&&x.youtubeId===primary.youtubeId)return;
     if(!sameCanonicalGame(primary,x)) return;
     if(!alternatives.some(y=>y.id===x.id)) alternatives.push(x);
   };
@@ -6441,6 +6569,19 @@ function mergeLiveProgram(candidates, first){
     const uid=`${lg}:${x.id}`;
     if(!seen.has(uid)){ seen.add(uid); unique.push(x); }
   }
+  // Add only approved final-game chapters to automatic programming. A new
+  // catalog may improve future tunes but must never replace an active video.
+  if(window.SBB_HOSTED_PLAYER&&!FORCE_BLUE_TEST){
+    for(const day of [localDateISO(0),localDateISO(-1)]){
+      for(const match of scoreMatchesForDate(day)){
+        const chapter=hostedGameChoices(match)[0];
+        if(!chapter||seen.has(chapter.id)||(current&&sameGameProgramItem(current,chapter)))continue;
+        const fallbacks=unique.filter(x=>x.youtubeId!==chapter.youtubeId&&sameGameProgramItem(chapter,x));
+        unique.push({...chapter,hostedFallbacks:fallbacks});
+        seen.add(chapter.id);
+      }
+    }
+  }
   if(!unique.length) return;
   const generatedTopPlays=buildGeneratedTopPlays(unique);
   if(generatedTopPlays.length) unique.push(...generatedTopPlays);
@@ -6527,7 +6668,7 @@ function mergeLiveProgram(candidates, first){
   // Game programs own startup. Silver collections remain available in the queue but
   // never preempt the first verified game merely because their collection is fresh.
   GENERAL_PROGRAM=[...baseGeneral,...launchRoundups.filter(x=>!baseGeneral.some(g=>playbackItemKey(g)===playbackItemKey(x)))];
-  if(userPlaybackSession){ renderQueue(); updateRecapAlternateButton(); return; } // Direct user selection owns PROGRAM; GENERAL_PROGRAM still refreshes.
+  if(userPlaybackSession||current?.hostedEpisode){ renderQueue(); updateRecapAlternateButton(); return; } // Direct user selection owns PROGRAM; GENERAL_PROGRAM still refreshes.
 
   // v4.3.6: once the viewer starts a date-specific session, background live-feed
   // refreshes may enrich that date but may not silently replace its queue with the
@@ -6925,6 +7066,7 @@ async function scoreCardPlayableItemsForIntent(match){
 
 function scoreSelectionItemsForCandidate(match,candidate,ranked){
   if(!candidate)return [];
+  if(candidate.hostedChapter)return [attachRecapAlternates({...candidate,hostedFallbacks:ranked.filter(x=>!x.hostedChapter&&!x.hostedEpisode)},ranked)];
   if(isFullRecapCandidate(candidate))return [attachRecapAlternates(candidate,ranked)];
   let list=(ranked||[]).filter(x=>sameGameProgramItem(x,candidate)&&scoreMediaAirReady(x));
   list=[...new Map(list.map(x=>[String(x.id||x.youtubeId||x.mediaUrl),x])).values()];
@@ -6954,8 +7096,21 @@ async function resolveScoreIntentMediaPlan(match,selection,transactionId){
   return {primary:null,selectionItems:[],ranked,candidateIndex:-1,attempted,rejected,exhausted:true};
 }
 
-function scoreCardPlaybackSelection(match,items){
-  const rankedLegacy=preferGameOverviews(expandMediaVersions((items||[]).filter(Boolean)));
+function hostedGameChoices(match){
+  if(!match||FORCE_BLUE_TEST||!(window.SBB_HOSTED_CATALOG?.isFinal?.(match)??isFinal(match)))return [];
+  return (window.SBB_HOSTED_PLAYER?.forGame?.(match)||[]).filter(scoreMediaAirReady);
+}
+function scoreCardPlaybackSelection(match,items,preferredChapter=null){
+  // Keep full episodes and their unbounded legacy duplicates out of GAME.
+  // Resolve ordinary media separately so the generic manifest never stores
+  // an excerpt as a playable full-length YouTube video.
+  const chapters=window.SBB_HOSTED_PLAYER?hostedGameChoices(match):[];
+  if(preferredChapter&&window.SBB_HOSTED_PLAYER?.isChapter?.(preferredChapter)&&
+     window.SBB_HOSTED_CATALOG?.isFinal?.(match)&&window.SBB_HOSTED_PLAYER.matches(match,preferredChapter)&&
+     scoreMediaAirReady(preferredChapter)&&!chapters.some(c=>c.id===preferredChapter.id))chapters.unshift(preferredChapter);
+  const legacy=x=>x&&!x.hostedEpisode&&!x.hostedChapter&&
+    !(x.youtubeId&&window.SBB_HOSTED_CATALOG?.isProgram?.(x.youtubeId))&&!chapters.some(c=>c.youtubeId===x.youtubeId);
+  const rankedLegacy=preferGameOverviews(expandMediaVersions((items||[]).filter(legacy)).filter(legacy));
   const request=match&&!isFinal(match)
     ? window.SBB_SPORT_MEDIA_POLICY?.REQUEST?.MOMENTS
     : null;
@@ -6966,8 +7121,12 @@ function scoreCardPlaybackSelection(match,items){
     : (window.SBB_MEDIA_RESOLVER?.resolveBest?.(match||{},{assets:rankedLegacy})||null);
   // Keep the resolver order but retain every same-game candidate so a cold direct
   // upstream source can be bypassed in favor of a browser-proven alternative.
-  const ranked=[...new Map([...(resolved?.ranked||[]),...rankedLegacy].filter(Boolean).map(x=>[playbackItemKey(x),x])).values()];
-  let primary=resolved?.primary||null;
+  const ordinary=[...new Map([...(resolved?.ranked||[]),...rankedLegacy].filter(legacy).map(x=>[playbackItemKey(x),x])).values()];
+  // Keep the ordinary resolver's preferred source first among fallbacks.
+  const preferred=legacy(resolved?.primary)?resolved.primary:null;
+  const ranked=chapters.length?[...chapters,...(preferred?[preferred]:[]),...ordinary.filter(x=>!preferred||playbackItemKey(x)!==playbackItemKey(preferred))]:ordinary;
+  let primary=chapters.find(x=>x.id===preferredChapter?.id)||chapters[0]||preferred;
+  if(primary?.hostedChapter)primary={...primary,hostedFallbacks:ranked.filter(legacy)};
   if(!primary && ranked.length){
     primary=match&&!isFinal(match)
       ? ranked.find(x=>!isFullRecapCandidate(x)&&!isExtendedRecap(x)&&!isGoldRecap(x))||null
@@ -7020,9 +7179,10 @@ function scoreCardAvailability(match){
   // Sports Big Board. External-only packages remain archived for diagnostics and
   // future provider fallback, but they no longer turn the whole score card into a
   // link that ejects the viewer to another website.
-  const availability=manifestAvailability?.internal||mediaAvailability(items);
+  const baseAvailability=manifestAvailability?.internal||mediaAvailability(items);
+  const availability={...baseAvailability,gold:!!selection.primary?.hostedChapter};
   const type=selection.primary?highlightType(items,selection.primary):'none';
-  return {items,externalItems,externalPrimary,availability,primary:selection.primary,editorialPrimary:selection.editorialPrimary,primaryRejected:!!selection.primaryRejected,readinessBefore:selection.readinessBefore||'',type,externalOnly:false,archivedExternal:!selection.primary&&!!externalPrimary};
+  return {items:availability.gold?[selection.primary,...items]:items,externalItems,externalPrimary,availability,primary:selection.primary,editorialPrimary:selection.editorialPrimary,primaryRejected:!!selection.primaryRejected,readinessBefore:selection.readinessBefore||'',type,externalOnly:false,archivedExternal:!selection.primary&&!!externalPrimary};
 }
 
 function silverRoundupKindLabel(kind){
@@ -7188,9 +7348,12 @@ async function playGameHighlights(matchId, match, providedItems=null, options={}
   // This restores the v5.0.4 containment behavior while retaining deterministic
   // correction of the physical video. Generic fallback candidates hydrate later.
   const curatedClickItems=match?curatedScoreClickItems(match):[];
-  const curatedFastLane=curatedClickItems.length>0;
+  const explicitChapter=options?.hostedChapter;
+  const curatedFastLane=curatedClickItems.length>0&&!explicitChapter;
   let items=options?.trustedProvidedItems===true&&Array.isArray(providedItems)?providedItems.filter(Boolean):[];
-  if(curatedFastLane){
+  if(explicitChapter&&curatedClickItems.length){
+    items=[...curatedClickItems];
+  }else if(curatedFastLane){
     markScoreClickStage('CURATED_FAST_LANE',match,{items:curatedClickItems.length,overrideId:String(curatedClickItems[0]?.curatedOverrideId||'')});
     try{await window.SBB_MAIN_THREAD_GUARD?.yieldToBrowser?.();}catch(_){}
     items=[...curatedClickItems];
@@ -7206,6 +7369,7 @@ async function playGameHighlights(matchId, match, providedItems=null, options={}
     try{window.__SBB_LAST_SCORE_INTENT_PLAN__={at:Date.now(),matchId:String(matchId||''),eventKey:String(window.SBB_EVENT_IDENTITY?.key?.(match)||''),...(planned.metrics||{})};}catch(_){}
     markScoreClickStage('PLAN_BUILT',match,{items:items.length,elapsedMs:Math.round(Number(planned.metrics?.elapsedMs)||0),yields:Number(planned.metrics?.yields)||0});
   }
+  if(!items.length&&window.SBB_HOSTED_PLAYER)items=explicitChapter?[explicitChapter]:hostedGameChoices(match);
   if(!items.length){
     markScoreClickStage('UNAVAILABLE_NO_MEDIA',match);
     try{v5?.unavailable?.(v5TransactionId,'No playable media was resolved for the selected event.');}catch(_){}
@@ -7220,10 +7384,11 @@ async function playGameHighlights(matchId, match, providedItems=null, options={}
   if(curatedFastLane){
     const primary=items[0];
     resolvedSelection={ranked:[...items],primary,editorialPrimary:primary,selectionItems:[primary],resolved:null,primaryRejected:false,readinessBefore:scoreMediaReadiness(primary).disposition,curatedOverride:true,curatedOverrideId:String(primary.curatedOverrideId||'')};
-  }else resolvedSelection=scoreCardPlaybackSelection(match,items);
+  }else resolvedSelection=scoreCardPlaybackSelection(match,items,explicitChapter);
   if(!scoreIntentCurrent(v5TransactionId))return false;
   markScoreClickStage('SELECTION_RESOLVED',match,{ranked:(resolvedSelection.ranked||[]).length,curatedFastLane});
   const editorialPrimary=resolvedSelection.editorialPrimary||resolvedSelection.primary;
+  if(explicitChapter&&editorialPrimary?.id!==explicitChapter.id)return false;
   try{if(v5TransactionId)v5?.setPlan?.(v5TransactionId,resolvedSelection.ranked||items,{matchId});}catch(_){}
   if(!(resolvedSelection.ranked||[]).length){try{v5?.planExhausted?.(v5TransactionId,'No eligible media candidate remained after resolution.');v5?.unavailable?.(v5TransactionId,'No eligible media candidate remained after resolution.');}catch(_){}return false;}
   let planResult;
@@ -7287,6 +7452,35 @@ async function playGameHighlights(matchId, match, providedItems=null, options={}
   markScoreClickStage('TUNE_DISPATCHED',match,{mediaKey:playbackItemKey(primary),curatedFastLane});
   return true;
 }
+
+let hostedSelectionId=0;
+window.SBB_HOSTED_PLAYER?.bind(async(episode,chapter)=>{
+  if(!sbbPlaybackAllowed({notify:true})||!sportsBigBoardStarted)return false;
+  const hosted=window.SBB_HOSTED_PLAYER,selection=++hostedSelectionId;
+  if(chapter){
+    const token=playbackSelectionToken,transaction=window.SBB_PLAYBACK_ORCHESTRATOR?.snapshot?.()?.transactionId;
+    const match=await window.SBB_HOSTED_CATALOG.matchFor(chapter);
+    if(selection!==hostedSelectionId||token!==playbackSelectionToken||
+       transaction!==window.SBB_PLAYBACK_ORCHESTRATOR?.snapshot?.()?.transactionId||!match||!window.SBB_HOSTED_CATALOG.isFinal(match))return false;
+    const requested=hosted.build(episode,chapter,match);
+    if(!requested||!runtimeMediaUsable(requested))return false;
+    window.SBB_CURATED_BROWSE?.releaseCuratedQueue?.('hosted roundup');
+    return playGameHighlights(chapter.canonicalEventKey,match,null,{hostedChapter:requested});
+  }
+  const item=hosted.build(episode);
+  if(!item||!runtimeMediaUsable(item))return false;
+  window.SBB_CURATED_BROWSE?.releaseCuratedQueue?.('hosted roundup');
+  item.hostedFallbacks=roundupMediaForScoreDate(episode.date,item.league)
+    .filter(x=>x.youtubeId!==item.youtubeId&&x.mediaScope===item.mediaScope);
+  userPlaybackSession=null;manualRecapAlternate=null;
+  activatePlaybackDateContext(episode.date,{source:'hosted-roundup'});
+  window.SBB_SELECTED_EVENT?.clear?.({reason:'full hosted program',source:'collection'});
+  PROGRAM=[item];currentIndex=standbyIndex=0;manualPauseRequested=false;visibilityResumeWanted=false;
+  showBumper(0,350,'HOSTED ROUNDUP');renderQueue();
+  // Dispatch during this gesture. The iframe may still refuse autoplay.
+  try{return (await tuneProgramIndexV5(0,{userInitiated:true,reason:'hosted roundup'}))!==false;}
+  catch(_){return false;}
+});
 
 function gameLabel(m){
   const away=m.awayTeam||m.away||{}, home=m.homeTeam||m.home||{};

@@ -9,15 +9,15 @@ for(const f of ['core-model.js','architecture/score-date-store.js','architecture
 assert.equal(SBB_CORE.version,releaseVersion);
 assert.match(releaseVersion,/^\d+\.\d+\.\d+$/);
 const enabledCompetitionIds=SBB_CORE.enabledCompetitions().map(x=>x.id);
-for(const id of ['MLB','NFL','CFB','NBA','NHL','EPL','MLS']){
+for(const id of ['MLB','NFL','NCAAF','NBA','NHL','EPL','MLS']){
   assert(enabledCompetitionIds.includes(id),`missing enabled competition ${id}`);
 }
 assert.equal(new Set(enabledCompetitionIds).size,enabledCompetitionIds.length);
 assert(!enabledCompetitionIds.includes('SPORTS'));
-assert.equal(SBB_CORE.COMPETITIONS.CFB.enabled,true);
-assert.equal(SBB_CORE.COMPETITIONS.CFB.sportId,'american-football');
-assert.equal(SBB_CORE.COMPETITIONS.CFB.selectionPolicy,'AP_TOP_25_EITHER_PARTICIPANT');
-assert.equal(SBB_CORE.COMPETITIONS.CFB.rankingSnapshotPolicy,'IMMUTABLE_WEEKLY');
+assert.equal(SBB_CORE.COMPETITIONS.NCAAF.enabled,true);
+assert.equal(SBB_CORE.COMPETITIONS.NCAAF.sportId,'american-football');
+assert.equal(SBB_CORE.COMPETITIONS.NCAAF.selectionPolicy,'AP_TOP_25_EITHER_PARTICIPANT');
+assert.equal(SBB_CORE.COMPETITIONS.NCAAF.rankingSnapshotPolicy,'IMMUTABLE_WEEKLY');
 assert.equal(SBB_CORE.COMPETITIONS.MLS.enabled,true);
 assert.equal(SBB_MEDIA_WORK.PRIORITY.VISIBLE_SCORE,'VISIBLE_SCORE');
 assert.equal(SBB_EDITORIAL_PACKAGES.SERIES.MLB_TOP_PLAYS_DAILY.cadence,'daily');
@@ -71,7 +71,8 @@ const commentary={overview:true,title:'Postgame Recap and Analysis',durationSeco
 const clip={overview:false,programType:'reel',title:'Machado homers',durationSeconds:42,source:'MLB'};
 assert.equal(SBB_MEDIA_CLASSIFIER.tier(extended),'extended');
 assert.equal(SBB_MEDIA_CLASSIFIER.tier(quick),'green');
-assert.equal(SBB_MEDIA_CLASSIFIER.tier(commentary),'gold');
+assert.equal(SBB_MEDIA_CLASSIFIER.tier(commentary),'green');
+assert.equal(SBB_MEDIA_CLASSIFIER.commentary({...commentary,recapTier:'gold',commentaryLikely:true}),false);
 assert.equal(SBB_MEDIA_CLASSIFIER.tier(clip),'blue');
 const silverDaily=SBB_MEDIA_SCOPE.annotate({title:"NBA's Nightly Recap | January 26, 2026",youtubeId:'daily-recap',verifiedPlayable:true},{date:'2026-01-26',away:'Los Angeles Lakers',home:'Chicago Bulls'});
 assert.equal(silverDaily.mediaScope,'DAY_LEAGUE');assert.equal(silverDaily.displayTier,'silver');
@@ -84,7 +85,8 @@ SBB_MEDIA_MANIFEST.ingest(preferenceEvent,[
   {...quick,id:'pref-green',eventId:'pref-1',youtubeId:'pref-green',verifiedPlayable:true},
   {...commentary,id:'pref-gold',eventId:'pref-1',youtubeId:'pref-gold',verifiedPlayable:true}
 ]);
-assert.equal(SBB_MEDIA_RESOLVER.resolveBest(preferenceEvent).primary.id,'pref-gold');
+assert.equal(SBB_MEDIA_RESOLVER.resolve(preferenceEvent,'COMMENTARY').primary,null);
+assert.equal(SBB_MEDIA_CLASSIFIER.tier(SBB_MEDIA_RESOLVER.resolveBest(preferenceEvent).primary),'green');
 const scopeGuardEvent=SBB_CORE.event({eventId:'scope-guard',date:'2026-01-26T02:00:00Z',awayTeam:{name:'Los Angeles Lakers'},homeTeam:{name:'Chicago Bulls'}},'NBA');
 SBB_MEDIA_MANIFEST.ingest(scopeGuardEvent,[
   {id:'daily-green',youtubeId:'daily-green',title:"NBA's Nightly Recap | January 26, 2026",durationSeconds:1500,overview:true,recapTier:'green',verifiedPlayable:true},
@@ -127,17 +129,17 @@ assert.equal(gcNormalized.playerStatSections[0].category,'passing');
 console.log('PASS provider-independent media resolver + Game Center policy');
 
 // v4.2.2 Game Center browser handoff: two sequential score-provider aliases
-// must follow two distinct resolved provider ids. The second selection can never
+// must poll their original keys until the provider resolves them. The second selection can never
 // inherit the first game's resolved id/cache entry.
 const gcCalls=[];
 global.fetch=async function(url){
   gcCalls.push(String(url));
   const u=String(url);
   const body=(obj)=>({ok:true,status:200,json:async()=>obj});
-  if(u.includes('/MLB/hl-1/')) return {ok:true,status:202,json:async()=>({pending:true,resolvedEventId:'900001',retryAfterMs:1})};
-  if(u.includes('/MLB/900001/')) return body({ok:true,resolvedEventId:'900001',data:{competitionId:'MLB',eventId:'900001',event:{competitionId:'MLB',eventId:'900001',status:'Final'},scoreboard:{away:{team:{name:'Chicago White Sox',abbreviation:'CHW'},score:1},home:{team:{name:'Chicago Cubs',abbreviation:'CHC'},score:2},status:'Final'},teamStats:[],playerStatSections:[],timeline:[],scoringPlays:[],live:false}});
-  if(u.includes('/MLB/hl-2/')) return {ok:true,status:202,json:async()=>({pending:true,resolvedEventId:'900002',retryAfterMs:1})};
-  if(u.includes('/MLB/900002/')) return body({ok:true,resolvedEventId:'900002',data:{competitionId:'MLB',eventId:'900002',event:{competitionId:'MLB',eventId:'900002',status:'Final'},scoreboard:{away:{team:{name:'Toronto Blue Jays',abbreviation:'TOR'},score:5},home:{team:{name:'Tampa Bay Rays',abbreviation:'TB'},score:1},status:'Final'},teamStats:[],playerStatSections:[],timeline:[],scoringPlays:[],live:false}});
+  if(u.includes('/MLB/hl-1/')&&gcCalls.filter(x=>x.includes('/MLB/hl-1/')).length===1) return {ok:true,status:202,json:async()=>({pending:true,resolvedEventId:'900001',retryAfterMs:1})};
+  if(u.includes('/MLB/hl-1/')) return body({ok:true,resolvedEventId:'900001',data:{competitionId:'MLB',eventId:'900001',event:{competitionId:'MLB',eventId:'900001',status:'Final'},scoreboard:{away:{team:{name:'Chicago White Sox',abbreviation:'CHW'},score:1},home:{team:{name:'Chicago Cubs',abbreviation:'CHC'},score:2},status:'Final'},teamStats:[],playerStatSections:[],timeline:[],scoringPlays:[],live:false}});
+  if(u.includes('/MLB/hl-2/')&&gcCalls.filter(x=>x.includes('/MLB/hl-2/')).length===1) return {ok:true,status:202,json:async()=>({pending:true,resolvedEventId:'900002',retryAfterMs:1})};
+  if(u.includes('/MLB/hl-2/')) return body({ok:true,resolvedEventId:'900002',data:{competitionId:'MLB',eventId:'900002',event:{competitionId:'MLB',eventId:'900002',status:'Final'},scoreboard:{away:{team:{name:'Toronto Blue Jays',abbreviation:'TOR'},score:5},home:{team:{name:'Tampa Bay Rays',abbreviation:'TB'},score:1},status:'Final'},teamStats:[],playerStatSections:[],timeline:[],scoringPlays:[],live:false}});
   throw new Error('unexpected Game Center URL '+u);
 };
 vm.runInThisContext(fs.readFileSync(path.join(root,'architecture/game-center-contract.js'),'utf8'),{filename:'architecture/game-center-contract.js'});
@@ -147,8 +149,8 @@ vm.runInThisContext(fs.readFileSync(path.join(root,'architecture/game-center-con
   const a=await SBB_GAME_CENTER.get(first,{timeoutMs:1000});
   const b=await SBB_GAME_CENTER.get(second,{timeoutMs:1000});
   assert.equal(a.eventId,'900001'); assert.equal(b.eventId,'900002');
-  assert(gcCalls.some(x=>x.includes('/MLB/900001/game-center')));
-  assert(gcCalls.some(x=>x.includes('/MLB/900002/game-center')));
+  assert.equal(gcCalls.filter(x=>x.includes('/MLB/hl-1/game-center')).length,2);
+  assert.equal(gcCalls.filter(x=>x.includes('/MLB/hl-2/game-center')).length,2);
   assert.equal(SBB_GAME_CENTER.peek(first).eventId,'900001');
   assert.equal(SBB_GAME_CENTER.peek(second).eventId,'900002');
   console.log('PASS Game Center sequential alias handoff');

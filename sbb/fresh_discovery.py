@@ -36,12 +36,13 @@ def candidates(repo, today, now, leagues):
     out indefinitely. Only consider explicit finals with no verified recap.
     """
     dates = recent_days(today)
-    with closing(repo._read_connect()) as conn:
-        rows = conn.execute("""
+    from sbb.history_repository import _VIDEO_TIER
+    with closing(repo._tier_scan()) as conn:
+        rows = conn.execute(f"""
             SELECT e.canonical_event_key, e.event_date, e.league, e.event_id, e.event_json,
                    e.last_discovery_at, e.next_retry_at,
                    MAX(CASE WHEN s.asset_key IS NULL THEN 0
-                         WHEN lower(json_extract(s.asset_json,'$.recapTier')) IN ('gold','green','extended')
+                         WHEN {_VIDEO_TIER} IN ('green','extended')
                          THEN 2 ELSE 1 END) AS coverage
               FROM history_catalog_event AS e
               LEFT JOIN history_event_media AS m ON m.canonical_event_key=e.canonical_event_key

@@ -1,0 +1,143 @@
+/* In the regular league row, independent of any temporary team subnavigation. */
+#scoreFilters #sbbRoundupsBtn {
+  display:inline-flex; align-items:center; gap:6px; flex:none;
+  background:#0c2436!important; color:#a0d7ff!important; border:1px solid #254a63!important;
+  border-radius:8px!important; text-transform:uppercase;
+}
+#scoreFilters #sbbRoundupsBtn::before {
+  content:""; border:5px solid transparent; border-left:7px solid currentColor; border-right:0;
+}
+#scoreFilters #sbbRoundupsBtn:hover { border-color:#6bb8f4!important; }
+html[data-sbb-theme="light"] #scoreFilters #sbbRoundupsBtn {
+  background:#e6f3ff!important; color:#145080!important; border-color:#9abbd7!important;
+}
+#sbbRoundupsDialog {
+  color-scheme:dark;
+  --ru-bg:#09131d; --ru-panel:#101f2d; --ru-control:#132738; --ru-line:#294156;
+  --ru-ink:#f1f6fb; --ru-muted:#a2b8cc; --ru-accent:#85ccff; --ru-selected:#97d4ff;
+  --ru-on-selected:#052139;
+  box-sizing:border-box; width:min(840px,96vw); max-width:100vw;
+  max-height:90vh; max-height:90dvh; margin:auto; padding:0; overflow:hidden;
+  border:1px solid var(--ru-line); border-radius:20px; color:var(--ru-ink);
+  background:var(--ru-bg); box-shadow:0 20px 72px #0008;
+  text-align:left; font:500 14px/1.45 system-ui,sans-serif; letter-spacing:normal;
+}
+#sbbRoundupsDialog[open] { display:flex; flex-direction:column; }
+#sbbRoundupsDialog::backdrop { background:rgba(2,8,14,.78); }
+html[data-sbb-theme="light"] #sbbRoundupsDialog {
+  color-scheme:light;
+  --ru-bg:#f1f6fa; --ru-panel:#fff; --ru-control:#eff5fa; --ru-line:#c4d6e4;
+  --ru-ink:#10283e; --ru-muted:#405d76; --ru-accent:#085993; --ru-selected:#155884;
+  --ru-on-selected:#fff;
+}
+#sbbRoundupsDialog * { box-sizing:border-box; }
+#sbbRoundupsDialog :is(button,select,input,a) {
+  display:inline-flex; justify-content:center; align-items:center; min-width:0; min-height:40px;
+  margin:0; padding:7px 13px; border-radius:9px; border:1px solid var(--ru-line)!important;
+  background:var(--ru-control)!important; color:var(--ru-ink)!important;
+  font:700 13px/1.3 system-ui,sans-serif; letter-spacing:normal; text-decoration:none;
+  cursor:pointer; touch-action:manipulation;
+}
+#sbbRoundupsDialog :is(button,select,input,a):hover:not(:disabled) { border-color:var(--ru-accent)!important; }
+:is(#sbbRoundupsBtn,#sbbRoundupsDialog :is(button,a,input,select)):focus-visible {
+  outline:3px solid var(--ru-accent,#72c1ff)!important; outline-offset:2px;
+}
+#sbbRoundupsDialog button[aria-pressed="true"], #sbbRoundupsDialog .ru-actions .ru-play {
+  background:var(--ru-selected)!important; color:var(--ru-on-selected)!important; border-color:transparent!important;
+}
+#sbbRoundupsDialog button:disabled { cursor:default; opacity:.52; }
+#sbbRoundupsDialog .ru-head {
+  display:flex; justify-content:space-between; align-items:center; padding:22px 24px 16px;
+}
+#sbbRoundupsDialog .ru-eyebrow, #sbbRoundupsDialog h4 {
+  margin:0; font:800 11px/1.4 system-ui,sans-serif; letter-spacing:.12em; text-transform:uppercase;
+}
+#sbbRoundupsDialog .ru-eyebrow { color:var(--ru-accent); }
+#sbbRoundupsDialog h2 { margin:2px 0 0; font:790 31px/1.1 system-ui,sans-serif; letter-spacing:-.04em; }
+#sbbRoundupsDialog #sbbRoundupsClose, #sbbRoundupsDialog .ru-date button {
+  padding:0; width:40px; font:500 24px/1 system-ui,sans-serif;
+}
+#sbbRoundupsDialog #sbbRoundupsClose { border-radius:50%; }
+#sbbRoundupsDialog .ru-filters {
+  display:grid; grid-template-columns:1.4fr 1fr 1.8fr auto; align-items:center; gap:12px;
+  padding:0 24px 18px; border-bottom:1px solid var(--ru-line);
+}
+#sbbRoundupsDialog :is(.ru-period,.ru-date) { display:flex; gap:4px; min-width:0; }
+#sbbRoundupsDialog .ru-period button { flex:1; }
+#sbbRoundupsDialog .ru-date input { flex:1; padding:6px; }
+#sbbRoundupsDialog .ru-body {
+  overflow:auto; overscroll-behavior:contain; scrollbar-color:var(--ru-line) transparent;
+  padding:16px 24px 24px; min-height:0;
+}
+#sbbRoundupsStatus { color:var(--ru-muted); margin:0 0 14px; font-size:14px; }
+#sbbRoundupsResults { display:grid; gap:14px; justify-items:start; }
+#sbbRoundupsDialog .ru-show {
+  width:100%; min-width:0; padding:18px; background:var(--ru-panel); border:1px solid var(--ru-line);
+  border-radius:14px; overflow-wrap:anywhere;
+}
+#sbbRoundupsDialog .ru-top { display:flex; justify-content:space-between; align-items:center; gap:20px; }
+#sbbRoundupsDialog .ru-titles { min-width:0; }
+#sbbRoundupsDialog .ru-info {
+  display:flex; gap:6px 9px; align-items:center; flex-wrap:wrap; font-weight:700; font-size:12px;
+}
+#sbbRoundupsDialog .ru-league {
+  color:var(--ru-accent); border:1px solid var(--ru-line); border-radius:5px; padding:2px 7px;
+}
+#sbbRoundupsDialog .ru-info time,
+#sbbRoundupsDialog .ru-source { color:var(--ru-muted); font-weight:500; font-size:13px; }
+#sbbRoundupsDialog h3 { font:750 19px/1.3 system-ui,sans-serif; letter-spacing:-.018em; margin:8px 0 0; }
+#sbbRoundupsDialog h4 { margin:18px 0 6px; color:var(--ru-muted); }
+#sbbRoundupsDialog .ru-actions { display:flex; gap:8px; flex:none; }
+#sbbRoundupsDialog .ru-link,
+#sbbRoundupsDialog .ru-switch { color:var(--ru-accent)!important; }
+#sbbRoundupsDialog .ru-chapter {
+  display:flex; align-items:stretch; gap:4px; border-top:1px solid var(--ru-line); padding:4px 0;
+}
+#sbbRoundupsDialog .ru-chapter:last-child { padding-bottom:0; }
+#sbbRoundupsDialog .ru-chapter :is(a,button) {
+  padding:9px 7px; border-color:transparent!important; background:transparent!important; gap:12px;
+}
+#sbbRoundupsDialog .ru-chapter :first-child:is(a,button) { flex:1; justify-content:flex-start; text-align:left; }
+#sbbRoundupsDialog .ru-match { flex:1; color:var(--ru-ink); overflow-wrap:anywhere; }
+#sbbRoundupsDialog .ru-time { min-width:42px; color:var(--ru-accent); font-variant-numeric:tabular-nums; }
+#sbbRoundupsDialog .ru-platform { white-space:nowrap; }
+#sbbRoundupsDialog .ru-platform::after {
+  content:""; display:inline-block; width:8px; height:8px; margin:0 1px 1px 6px;
+  border-top:1.5px solid currentColor; border-right:1.5px solid currentColor;
+  background:linear-gradient(135deg,transparent 42%,currentColor 44% 56%,transparent 58%);
+}
+#sbbRoundupsDialog .ru-game-day { display:block; color:var(--ru-muted); margin-top:3px; font-weight:500; }
+#sbbRoundupsDialog .ru-chapter .ru-play::after { content:"Play"; color:var(--ru-accent); white-space:nowrap; }
+
+@media (max-width:810px) {
+  #sbbRoundupsDialog .ru-filters { grid-template-columns:1fr auto; gap:9px; }
+  #sbbRoundupsDialog .ru-top { flex-direction:column; align-items:start; gap:14px; }
+  #sbbRoundupsDialog .ru-actions { flex-wrap:wrap; }
+}
+@media (max-width:625px) {
+  /* The single-row header otherwise leaves as little as 14px for the scrollable leagues. */
+  .top-nav-header:has(#sbbRoundupsBtn) { flex-wrap:wrap!important; gap:4px!important; }
+  .top-nav-header:has(#sbbRoundupsBtn) .brand { flex:1 1 auto!important; min-width:80px!important; }
+  .top-nav-header #scoreFilters:has(#sbbRoundupsBtn) { flex:1 0 100%!important; margin:0!important; padding:0!important; }
+  #sbbRoundupsDialog { width:100vw; height:100vh; height:100dvh; max-height:none; border:0; border-radius:0; }
+  #sbbRoundupsDialog .ru-head { padding:18px 14px 14px; }
+  #sbbRoundupsDialog h2 { font-size:26px; }
+  #sbbRoundupsDialog .ru-filters { padding:0 14px 14px; gap:9px 6px; }
+  #sbbRoundupsDialog .ru-body { padding:12px 14px calc(20px + env(safe-area-inset-bottom)); }
+  #sbbRoundupsDialog .ru-show { padding:14px; }
+  #sbbRoundupsDialog :is(button,a,input,select) { min-height:44px; padding:7px 9px; }
+  #sbbRoundupsDialog .ru-date button { width:34px; }
+  #sbbRoundupsDialog .ru-chapter :is(button,a) { padding:8px 0; gap:6px; font-size:12px; }
+  #sbbRoundupsDialog .ru-time { min-width:34px; }
+  #sbbRoundupsDialog h3 { font-size:17px; }
+}
+@media (max-width:370px) {
+  #sbbRoundupsDialog .ru-filters { grid-template-columns:1fr auto; }
+  #sbbRoundupsDialog .ru-date { grid-column:1/-1; }
+  #sbbRoundupsDialog #sbbRoundupsRecent { grid-column:1/-1; }
+}
+@media (max-height:490px) {
+  #sbbRoundupsDialog { display:block; overflow:auto; }
+  #sbbRoundupsDialog:not([open]) { display:none; }
+  #sbbRoundupsDialog .ru-body { overflow:visible; }
+}

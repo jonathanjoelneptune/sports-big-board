@@ -5,6 +5,7 @@ Extended. This prevents two discovery records for one physical video from being
 persisted as contradictory Green and Purple recap tiers.
 """
 import re
+from datetime import datetime, timezone
 
 COMMENTARY="gold"
 QUICK="green"
@@ -34,15 +35,29 @@ def is_recap_candidate(item):
     return bool(item.get("overview") or item.get("programType")=="recap" or re.search(r"full game highlights|game recap|game summary|game highlights|match recap|match highlights|condensed game|extended highlights|postgame recap",_text(item)))
 
 def is_commentary(item):
-    if not item or is_non_game_program(item): return False
-    if item.get("recapTier")==COMMENTARY or item.get("commentaryLikely") is True or float(item.get("commentaryConfidence") or 0)>=0.85: return True
-    d=duration_seconds(item)
-    if d and (d<45 or d>900): return False
-    t=_text(item)
-    if re.search(r"condensed game|extended highlights|full game highlights|full match highlights",t): return False
-    network=bool(re.search(r"espn|sportscenter|fox sports|fs1|nbc sports|cbs sports|sportsnet|mlb network|nfl network|nba tv|nhl network|spectrum|sny|nesn|masn|yes network|marquee|fanduel sports|bally",_source(item)))
-    produced=bool(re.search(r"game recap|postgame recap|postgame report|game story|what happened|highlights (?:and|&) analysis",t))
-    return network and produced
+    """Isolated hosted reviews are the only authority for narrated chapters.
+
+    General provider assets never inherit Gold from a network name or from
+    their own metadata. Timed chapters are checked by the hosted catalog and
+    composed at selection time, outside the whole-video inventory.
+    """
+    if (not item or item.get("hostedChapter") is not True
+            or item.get("verifiedPlayable") is not True or item.get("narrationVerified") is not True
+            or item.get("recapTier") != COMMENTARY or not item.get("eventId")
+            or not re.fullmatch(r"[a-zA-Z0-9_-]{11}", str(item.get("youtubeId") or ""))):
+        return False
+    league = item.get("league")
+    if ((league, item.get("source")) not in (("NBA", "NBA"), ("NFL", "NFL on ESPN"))
+            or item.get("canonicalEventKey") != f"{league}:{item['eventId']}"):
+        return False
+    start, end = item.get("startSeconds"), item.get("endSeconds")
+    if type(start) is not int or type(end) is not int or not 0 <= start < end:
+        return False
+    try:
+        until = datetime.fromisoformat(str(item.get("verifiedUntil")).replace("Z", "+00:00"))
+        return bool(until.tzinfo and until > datetime.now(timezone.utc))
+    except (ValueError, OverflowError):
+        return False
 
 def is_extended(item):
     if not is_recap_candidate(item) or is_commentary(item): return False
