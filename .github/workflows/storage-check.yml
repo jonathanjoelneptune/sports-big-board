@@ -142,9 +142,19 @@ jobs:
               print('[guest] journal',unit,{s:data.lower().count(s.lower()) for s in codes if s.lower() in data.lower()})
           # Transient listeners are already collected when a warm-up fails.
           # Emit fixed error classes and line numbers, never journal content.
-          recent = subprocess.run(['journalctl','--no-pager','-u','sbb-standby-*.service',
-                                   '-o','cat','--since','90 minutes ago','-n','500'],
-                                  capture_output=True,timeout=15).stdout.decode(errors='replace')
+          # Match indexed unit fields directly. Expanding a unit wildcard can
+          # enumerate every historical service on a busy host.
+          try:
+              log = subprocess.run(['journalctl','--no-pager','--since','45 minutes ago',
+                                    '--output=json','--output-fields=_SYSTEMD_UNIT,MESSAGE,UNIT',
+                                    '-n','3000','_COMM=python','+','_COMM=python3','+','_PID=1'],
+                                   capture_output=True,timeout=35).stdout
+              entries = [json.loads(line) for line in log.splitlines() if line.startswith(b'{')]
+              recent = '\n'.join(str(r.get('MESSAGE','')) for r in entries
+                                  if str(r.get('UNIT') or r.get('_SYSTEMD_UNIT')).startswith('sbb-standby-'))
+          except (subprocess.TimeoutExpired, ValueError):
+              recent = ''
+              print('[guest] standby diagnostics unavailable')
           errors = ['ConnectionRefusedError','TimeoutError','OperationalError','ValueError','RuntimeError',
                     'sqlite3.Error','OSError','TypeError','ImportError','AttributeError','PermissionError',
                     'database is locked','address already in use','MemoryError','oom-kill','out of memory',
