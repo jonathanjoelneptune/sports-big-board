@@ -137,7 +137,7 @@ jobs:
                       print('[guest] process, seconds, cpu, RSS',term,*parts[:3])
                       break
           for unit in ('sports-big-board','sports-big-board-media-audit'):
-              data=subprocess.run(['journalctl','--no-pager','-u',unit,'-n','250','--since','20 minutes ago'],text=True,capture_output=True).stdout
+              data=subprocess.run(['journalctl','--namespace=*','--no-pager','-u',unit,'-n','250','--since','20 minutes ago'],text=True,capture_output=True).stdout
               codes=['Traceback','OperationalError','no space left','database is locked','permission denied','disk is full','unable to open','MemoryError','ModuleNotFoundError','syntaxerror','address already in use','killed','corrupt','malformed']
               print('[guest] journal',unit,{s:data.lower().count(s.lower()) for s in codes if s.lower() in data.lower()})
           # Aggregate only. Never print peers, socket identities, requests or log text.
@@ -246,7 +246,7 @@ jobs:
                       counters[tag]+=len(line)
               print('[space] log sample bytes',path,counters.most_common(6))
           for service in ('sports-big-board','sports-big-board-media-audit','sports-big-board-health-guard','caddy'):
-              data=subprocess.run(['journalctl','--no-pager','-u',service,'--since','15 minutes ago','-o','cat','-n','5000'],timeout=15,capture_output=True).stdout
+              data=subprocess.run(['journalctl','--namespace=*','--no-pager','-u',service,'--since','15 minutes ago','-o','cat','-n','5000'],timeout=15,capture_output=True).stdout
               categories=collections.Counter()
               for line in data.splitlines():
                   match=next((t for t in ['GET /api/','POST /api/','[SBB','Traceback','Error','WARNING','selenium','chromium','GET /'] if t.encode() in line),'other')
@@ -275,6 +275,24 @@ jobs:
               for vol in ['root','state','cache']:
                   print('[space] forecast',vol,{k:v for k,v in d['disks'][vol].items() if k in ('growthBytesPerDay','hoursToReserve','reserveBytes','freeBytes') and type(v) in (int,float)})
           except (ValueError,KeyError,OSError):pass
+          # Emit only allow-listed flags and aggregate counts from the services.
+          for unit in ('sports-big-board','sports-big-board-media-audit'):
+              try:
+                  props=subprocess.run(['systemctl','show',unit,'-p','LogNamespace,MainPID'],capture_output=True,text=True,check=True).stdout
+                  pid=next(line.split('=')[1] for line in props.splitlines() if line.startswith('MainPID='))
+                  env=Path('/proc',pid,'environ').read_bytes().split(b'\0')
+                  wanted=b'SBB_MEDIA_CACHE_DIR=/var/lib/sbb-media-cache' if unit=='sports-big-board' else b'SBB_AUDIT_CACHE_ROOT=/var/lib/sbb-media-cache'
+                  print('[space] runtime',unit,'dedicated',wanted in env,'log budget','LogNamespace=sbb' in props)
+              except (OSError,ValueError,StopIteration,subprocess.CalledProcessError): print('[space] runtime unavailable',unit)
+          try:
+              data=json.loads(Path('/var/lib/sbb-health-guard/history.json').read_bytes())
+              for key in ('root','state','cache'):
+                  samples=data['hourly'].get(key,[])
+                  if samples:
+                      newest=samples[-1]
+                      prior=[r for r in samples if 86400<=newest[0]-r[0]<93600]
+                      if prior: print('[space] 24h net used MiB',key,round((prior[-1][1]-newest[1])/1048576,1))
+          except (ValueError,KeyError,OSError,TypeError):pass
           time.sleep(20)
           last=totals()
           secs=time.monotonic()-t0
