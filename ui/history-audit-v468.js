@@ -12,7 +12,7 @@
   const state = {
     sources:null,
     catalog:null,
-    contextLoading:false,
+    contextLoading:null,
     statisticsLoading:false,
     statisticsRows:[],
     statisticsActive:false,
@@ -37,22 +37,19 @@
   }
 
   async function loadContext(force=false) {
-    if (state.contextLoading) return state;
+    if (state.contextLoading) return state.contextLoading;
     if (state.sources && state.catalog && !force) return state;
-    state.contextLoading=true;
-    try {
-      const [sources, catalog] = await Promise.all([
-        jsonFetch('/api/history/media-sources'),
-        jsonFetch('/api/competition-builder/catalog').catch(()=>({ok:true,competitions:[]})),
-      ]);
+    state.contextLoading=Promise.all([
+      jsonFetch('/api/history/media-sources'),
+      jsonFetch('/api/competition-builder/catalog').catch(()=>({ok:true,competitions:[]})),
+    ]).then(([sources,catalog])=>{
       state.sources=sources;
       state.catalog=catalog;
       applyDynamicLeagueOptions();
       schedulePlaylistDecoration();
       return state;
-    } finally {
-      state.contextLoading=false;
-    }
+    }).finally(()=>{state.contextLoading=null;});
+    return state.contextLoading;
   }
 
   function customMap() {
@@ -466,7 +463,6 @@
     for (const id of ['historyAuditTabGames','historyAuditTabSilver','historyAuditTabPlaylists']) {
       $(id)?.addEventListener('click',leaveStatistics);
     }
-    $('historyAuditRefresh')?.addEventListener('click',()=>{if(state.statisticsActive)loadStatistics(true);else loadContext(true);});
 
     const grid=$('historyMediaSourcesGrid');
     if (grid) {
@@ -475,22 +471,29 @@
     }
 
     const modal=$('historyAuditModal');
-    if (modal) {
-      new MutationObserver(()=>{
-        if (!modal.classList.contains('hidden')) {
-          loadContext(true);
-          if (state.statisticsActive) loadStatistics(true);
-        }
-      }).observe(modal,{attributes:true,attributeFilter:['class']});
+    if (!modal) return;
+    // Media-source statistics are operator work. Keep both their reads and
+    // their polling timer out of ordinary viewing sessions.
+    function refreshVisibleAudit() {
+      if (modal.classList.contains('hidden')) return;
+      if (state.statisticsActive) return loadStatistics(true);
+      loadContext(true).catch(err=>{
+        const summary=$('historyMediaSourcesSummary');
+        if (summary) summary.textContent=`Sources unavailable: ${err?.message||err}`;
+      });
     }
-
-    loadContext(true);
-    state.refreshTimer=setInterval(()=>{
-      if (!$('historyAuditModal')?.classList.contains('hidden')) {
-        loadContext(true);
-        if (state.statisticsActive) loadStatistics(true);
+    function syncAuditVisibility() {
+      if (modal.classList.contains('hidden')) {
+        clearInterval(state.refreshTimer);
+        state.refreshTimer=null;
+      } else if (state.refreshTimer===null) {
+        refreshVisibleAudit();
+        state.refreshTimer=setInterval(refreshVisibleAudit,30000);
       }
-    },30000);
+    }
+    $('historyAuditRefresh')?.addEventListener('click',refreshVisibleAudit);
+    new MutationObserver(syncAuditVisibility).observe(modal,{attributes:true,attributeFilter:['class']});
+    syncAuditVisibility();
   }
 
   if (document.readyState==='loading') document.addEventListener('DOMContentLoaded',init);

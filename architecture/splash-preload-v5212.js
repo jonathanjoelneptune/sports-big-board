@@ -58,22 +58,28 @@
   const PROGRESS_FLOOR=Object.freeze({
     WAITING_FOR_PROGRAM:10,WAITING_FOR_MEDIA:22,WAITING_FOR_PLAYER:34,
     WAITING_FOR_ASSIGNMENT:44,WARMING:52,CUEING:68,BUFFERING:72,
-    READY:100,TIMEOUT:100
+    READY:100,TIMEOUT:10
   });
   function updateProgress(code){
     let target=Number(PROGRESS_FLOOR[code]??progressValue);
     if(code==='BUFFERING')target=Math.min(96,Math.max(target,72+Math.floor(attempts/5)));
     if(code==='CUEING')target=Math.min(90,Math.max(target,68+Math.floor(attempts/8)));
-    if(code==='READY'||code==='TIMEOUT')progressValue=100;
-    else progressValue=Math.max(progressValue,Math.min(96,target));
+    if(code==='READY')progressValue=100;
+    else progressValue=Math.min(96,Math.max(progressValue,target));
     const bar=launchProgress(),fill=launchProgressFill(),pct=launchProgressPct();
+    if(bar?.dataset.state===code&&bar.getAttribute('aria-valuenow')===String(progressValue))return;
     if(bar){bar.setAttribute('aria-valuenow',String(Math.round(progressValue)));bar.dataset.state=code;}
     if(fill)fill.style.width=`${Math.round(progressValue)}%`;
     if(pct)pct.textContent=`${Math.round(progressValue)}%`;
   }
   function status(message,code='WARMING'){
+    if(code!=='READY'&&performance.now()-startedAt>DEADLINE_MS){
+      code='TIMEOUT';message='Video isn’t ready yet. Start to browse scores or choose another game.';
+    }
+    if(state.status===code&&lastMessage===message){updateProgress(code);return;}
     lastMessage=String(message||'');state.lastMessage=lastMessage;state.status=code;
     const el=launchStatus();if(el){el.textContent=lastMessage;el.dataset.state=code;}
+    const hint=document.getElementById('launchHint');if(hint)hint.textContent=lastMessage;
     updateProgress(code);
     const btn=launchButton();if(btn)btn.classList.toggle('sbb-launch-media-ready',code==='READY');
     document.documentElement.dataset.sbbSplashPreload=code.toLowerCase();
@@ -218,16 +224,17 @@
       // Preload is intentionally network/decoder preparation only. Do not change
       // the element volume here: the app's launch gesture owns audible state.
       // Muting alone is sufficient to guarantee silence while the splash is up.
-      v.muted=true;
-      try{v.pause();}catch(_){}
-      v.preload='auto';v.setAttribute('preload','auto');v.playsInline=true;v.setAttribute('playsinline','');
+      if(!v.muted)v.muted=true;
+      if(!v.paused)try{v.pause();}catch(_){}
+      if(v.preload!=='auto'){v.preload='auto';v.setAttribute('preload','auto');}
+      if(!v.playsInline)v.playsInline=true;
       const attr=String(v.getAttribute('src')||'');
       const current=String(v.currentSrc||'');
       let absolute='';try{absolute=new URL(url,location.href).href;}catch(_){}
       const matches=attr===url||current===url||(absolute&&current===absolute);
       if(!matches){v.setAttribute('src',url);nativeLoadIssuedFor='';}
       if(nativeLoadIssuedFor!==key){
-        try{v.load();}catch(_){}
+        if(!matches||v.networkState===0)try{v.load();}catch(_){}
         nativeLoadIssuedFor=key;state.nativeLoadIssuedAt=Date.now();
       }
       if(Number(v.readyState||0)>=3){
@@ -244,10 +251,6 @@
     if(stopped)return;
     if(experienceStarted()||!launchScreen()){stop('launch-complete');return;}
     attempts++;state.attempts=attempts;
-    if(performance.now()-startedAt>DEADLINE_MS){
-      if(state.status!=='TIMEOUT')status('Board ready • video will finish loading when started','TIMEOUT');
-      return;
-    }
     const {index,item}=currentProgram();
     if(!item){status('Loading scores and first video…','WAITING_FOR_PROGRAM');return;}
     const key=mediaKey(item);

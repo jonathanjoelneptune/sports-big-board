@@ -890,11 +890,11 @@ window.SBB_V5_LEGACY_CLIP=i=>clip(i);
 window.onYouTubeIframeAPIReady = () => {
   bindNativePlayers();
   const initial=clip(currentIndex);
-  if(initial){showBumper(currentIndex,0,'STARTING NOW');setPlaybackUi('starting');}
-  else setPlaybackUi('paused');
+  if(initial&&!isNativeItem(initial)){showBumper(currentIndex,0,'STARTING NOW');setPlaybackUi('starting');}
+  else if(!initial)setPlaybackUi('paused');
   // Empty iframe players are intentional. Live/catalog programming owns the first
   // media assignment; a test/demo video must never be the bootstrap authority.
-  const deferred=initial?.hostedChapter||initial?.hostedEpisode||window.SBB_HOSTED_CATALOG?.unboundedGame?.(initial);
+  const deferred=isNativeItem(initial)||initial?.hostedChapter||initial?.hostedEpisode||window.SBB_HOSTED_CATALOG?.unboundedGame?.(initial);
   createPlayer('A', deferred?'':String(initial?.youtubeId||initial?.id||''), false);
   createPlayer('B', '', false);
   renderQueue();
@@ -902,9 +902,61 @@ window.onYouTubeIframeAPIReady = () => {
   safeStartLiveData();
 };
 
+// Use the same exact game assignments as the score ribbon. A provider quota
+// error or an empty live slate must not strand a viewer on an empty channel.
+function launchGames(snapshot,date){
+  if(snapshot?.date!==date)return [];
+  const games=[];
+  for(const plan of Object.values(snapshot.eventPlans||{})){
+    const x=plan?.primary;
+    if(plan?.date!==date||!plan.league||!plan.eventId||!plan.databaseAuthority||
+       !plan.catalogPlayableCount||!plan.event||!window.SBB_HOSTED_CATALOG?.isFinal(plan.event))continue;
+    if(!x?.verifiedPlayable||x.externalOnly||(!x.mediaUrl&&!x.youtubeId)||
+       x.hostedChapter||x.hostedEpisode||window.SBB_HOSTED_CATALOG.isWholeProgram(x)||
+       !window.SBB_MEDIA_SCOPE?.isGame(x)||x.mediaScope&&x.mediaScope!=='GAME')continue;
+    if(!plan.canonicalEventKey||x.canonicalEventKey!==plan.canonicalEventKey||
+       String(x.scoreEventId||x.eventId||x.matchId)!==String(plan.eventId))continue;
+    const item={...x,__sbbDate:date,gameDate:date,competitionId:plan.league,__sbbCatalogExact:true};
+    if(runtimeMediaUsable(item)&&!isGamePlayed(item))games.push(item);
+  }
+  return games;
+}
+
+async function primeLaunchProgram(){
+  const ribbon=window.SBB_VIRTUAL_RIBBON, today=localDateISO(0), previous=localDateISO(-1);
+  const wanted=()=>!FORCE_BLUE_TEST&&!PROGRAM.length&&!userPlaybackSession&&!playbackDateContext?.date&&
+    !manualPauseRequested&&scoreBrowseDate===today&&today===localDateISO(0);
+  if(!ribbon||!wanted())return;
+  const read=async date=>{
+    const snapshot=ribbon.peekSnapshot(date)||await ribbon.fetchSnapshot(date,{apply:false});
+    if(!wanted())return;
+    const games=launchGames(snapshot,date);
+    if(games.length)mergeLiveProgram(games,true);
+  };
+  // Join the foreground read. If it stalls, allow yesterday to finish first.
+  const current=read(today);
+  await Promise.race([current,new Promise(resolve=>setTimeout(resolve,1500))]);
+  if(wanted())await read(previous);
+  await current;
+  // A pending snapshot (202) can become available in the adjacent-day bundle.
+  if(wanted())setTimeout(()=>{
+    if(!wanted())return;
+    const games=[today,previous].flatMap(date=>launchGames(ribbon.peekSnapshot(date),date));
+    if(games.length)mergeLiveProgram(games,true);
+  },15000);
+}
+
 function safeStartLiveData(){
   if(liveDataInitStarted) return;
   liveDataInitStarted=true;
+  bindNativePlayers();
+  setTimeout(()=>primeLaunchProgram().catch(err=>console.warn('Launch catalog unavailable',err)),0);
+  // Scoreboard refresh is independent of the baseball provider and its quota.
+  const refreshLeagues=first=>refreshOtherSports(first).catch(err=>console.warn('Scoreboard refresh failed',err));
+  setTimeout(()=>{
+    refreshLeagues(true);
+    setInterval(()=>refreshLeagues(false),60000);
+  },2500);
   try{ fetch('/api/client-log?event=APP_LIVE_START&v=4.4.3',{cache:'no-store'}).catch(()=>{}); }catch(e){}
   initLiveData().catch(err=>{
     console.warn('Live data startup failed',err);
@@ -1672,7 +1724,7 @@ function recordPlaybackPromotion(item,hotPrepared,reason=''){
 }
 
 function preflightUpcomingProgram(fromIndex=currentIndex){
-  if(!PROGRAM?.length||!backgroundWarmAllowed())return;
+  if(!sportsBigBoardStarted||!PROGRAM?.length||!backgroundWarmAllowed())return;
   const browserLimit=scorePreparedLimit();
   let prepared=0;
   for(let step=1;step<=Math.min(PROGRAM.length,5);step++){
@@ -2253,7 +2305,7 @@ function configureSlotForItem(slot,item,active=false){
       v.pause();
       const mediaSrc=nativePlaybackUrl(item);
       if(v.getAttribute('src') !== mediaSrc){ v.__sbbTuneStartedAt=performance.now(); v.__sbbPlaybackItem=item; v.__sbbBufferStalls=0; v.setAttribute('src', mediaSrc); }
-      v.preload='auto'; v.muted=!active;
+      v.preload='auto'; v.muted=!active||!sportsBigBoardStarted;
       try{v.load();}catch(e){}
     }
   } else {
@@ -2481,6 +2533,7 @@ function createPlayer(slot, videoId, autoplay){
         if(slot === activeSlot){
           const item=clip(currentIndex);
           if(!item){try{e.target.mute();e.target.pauseVideo();}catch(_){}setPlaybackUi('paused');updateDiagnostics();return;}
+          if(isNativeItem(item)){try{e.target.mute();e.target.pauseVideo();}catch(_){}return;}
           const existingClaim=slotAssignment[slot];
           const pendingControllerTune=!!youtubeStartAwaitingReady[slot] && !!existingClaim && existingClaim.key===playbackItemKey(item);
           // If PlaybackController is already waiting for this iframe, preserve its
@@ -2575,6 +2628,7 @@ function onState(slot, event){
 }
 
 function prepareStandby(slot, index,{transitionCritical=false}={}){
+  if(!sportsBigBoardStarted)return false;
   if(slot===activeSlot||!PROGRAM?.length||slotAssignment[slot]?.role==='score-probe')return false;
   let item=clip(index);
   if(!item||!runtimeMediaUsable(item)||standbyRejected(item)){
@@ -3140,7 +3194,12 @@ const PlaybackController={
     }
     if(epoch==null){
       if(preparedEntry) destroyPreparedNativeEntry(preparedEntry);
-      if(standbyExact) epoch=promoteSlotClaim(targetSlot,item);
+      // Keep the first buffered frames. Reassigning the same URL and calling
+      // load() here discards the splash preload on the viewer's first click.
+      const launchVideo=reason==='launch screen play'&&isNativeItem(item)&&targetSlot===previousActive&&nativeEl(targetSlot);
+      const launchExact=launchVideo&&slotAssignment[targetSlot]?.key===wantedKey&&
+        launchVideo.getAttribute('src')===nativePlaybackUrl(item)&&!launchVideo.error&&launchVideo.currentTime===0;
+      if(standbyExact||launchExact) epoch=promoteSlotClaim(targetSlot,item);
       else epoch=configureSlotForItem(targetSlot,item,true);
     }
     if(standbyExact && isNativeItem(item)){
@@ -4760,8 +4819,6 @@ async function refreshLiveData(first=false){
 
     // Attach richer MLB content after the ribbon is already usable.
     loadMlbContentBackground({today,yesterday,todayMatches,yesterdayMatches,todayItems,yesterdayItems,fastCandidates,first});
-    // v1.9.1: NBA/NFL/NHL share the same ribbon, queue, player, and watched-game state.
-    refreshOtherSports(first);
     refreshRapidMlbHighlights(today,FORCE_BLUE_TEST);
     refreshRapidMlbHighlights(yesterday,FORCE_BLUE_TEST);
   }catch(e){
@@ -5587,7 +5644,7 @@ async function refreshOtherSports(first=false){
           espnError=err;
           console.warn(`[SBB v4.3.6] ${league} ESPN ${day} schedule read failed`,err);
         }
-        if(!rows.length && apiConfigured){
+        if(!rows.length && apiConfigured && !highlightlyRateLimited){
           try{
             MULTISPORT_CALLS.made++;
             const fallback=await apiJson(`/api/sports/${key}/matches?date=${encodeURIComponent(date)}${clientClock}`);
@@ -5614,9 +5671,9 @@ async function refreshOtherSports(first=false){
       // zero highlight calls, while live-game coverage remains possible.
       if(historicalForegroundActive()) return;
       const highlightJobs=[];
-      if(apiConfigured && mediaEligibleToday){ MULTISPORT_CALLS.made++; highlightJobs.push(apiJson(`/api/sports/${key}/highlights?date=${encodeURIComponent(today)}${clientClock}`).then(x=>({date:today,payload:x})).catch(error=>({date:today,error}))); }
+      if(apiConfigured && !highlightlyRateLimited && mediaEligibleToday){ MULTISPORT_CALLS.made++; highlightJobs.push(apiJson(`/api/sports/${key}/highlights?date=${encodeURIComponent(today)}${clientClock}`).then(x=>({date:today,payload:x})).catch(error=>({date:today,error}))); }
       else { MULTISPORT_CALLS.skipped++; }
-      if(apiConfigured && mediaEligibleYesterday){ MULTISPORT_CALLS.made++; highlightJobs.push(apiJson(`/api/sports/${key}/highlights?date=${encodeURIComponent(yesterday)}${clientClock}`).then(x=>({date:yesterday,payload:x})).catch(error=>({date:yesterday,error}))); }
+      if(apiConfigured && !highlightlyRateLimited && mediaEligibleYesterday){ MULTISPORT_CALLS.made++; highlightJobs.push(apiJson(`/api/sports/${key}/highlights?date=${encodeURIComponent(yesterday)}${clientClock}`).then(x=>({date:yesterday,payload:x})).catch(error=>({date:yesterday,error}))); }
       else { MULTISPORT_CALLS.skipped++; }
 
       const highlightResults=await Promise.all(highlightJobs);

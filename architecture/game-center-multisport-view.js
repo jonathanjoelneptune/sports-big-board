@@ -17,6 +17,7 @@
   const pct=v=>{const n=Number(v);return Number.isFinite(n)?`${n.toFixed(n%1?1:0)}%`:'—';};
   const number=v=>{if(blank(v))return null;const n=Number(v);return Number.isFinite(n)?n:null;};
   let scheduled=false,observer=null,rendering=false,currentData=null,currentEvent=null;
+  const drawnSummaries=new WeakMap();
 
   function installStyles(){
     if(document.getElementById('sbb-gc-persistent-styles'))return;
@@ -269,14 +270,31 @@
     rendering=true;
     try{
       installStyles();
-      if(!gc){host.replaceChildren();return;}
+      if(!gc){
+        drawnSummaries.delete(host);
+        if(host.hasChildNodes())host.replaceChildren();
+        return;
+      }
       const comp=String(gc?.competitionId||gc?.event?.competitionId||'').toUpperCase();
       const status=document.getElementById('gcStatus');
-      if(status&&['CFB','NBA'].includes(comp))status.textContent=String(status.textContent||'').replace(/(^| • )P(\d+)(?= •|$)/g,'$1Q$2');
+      if(status&&['CFB','NBA'].includes(comp)){
+        const before=status.textContent;
+        const after=before.replace(/(^| • )P(\d+)(?= •|$)/g,'$1Q$2');
+        if(before!==after)status.textContent=after;
+      }
       const html=periodCard(gc)+probabilityCard(gc);
-      if(host.innerHTML!==html)host.innerHTML=html;
+      // Browsers normalize escaped quotes when reading innerHTML. Comparing that
+      // serialization to the template can schedule another render indefinitely.
+      if(drawnSummaries.get(host)!==html||(html&&!host.hasChildNodes())){
+        host.innerHTML=html;
+        drawnSummaries.set(host,html);
+      }
       removeLegacyOverviewLinescore();
-    }finally{rendering=false;}
+    }finally{
+      // This observer only needs changes made by the Game Center owner.
+      observer?.takeRecords();
+      rendering=false;
+    }
   }
   function schedule(){if(scheduled||rendering)return;scheduled=true;queueMicrotask(enhance);}
   function bind(){
@@ -287,7 +305,7 @@
     // the public cache after the owner renders/mutates Game Center DOM. A second
     // SBB_GAME_CENTER.get() consumer was the v4.7.19 trigger for Request Broker
     // `no-active-consumers` races during selection replacement.
-    observer=new MutationObserver(()=>{syncFromPublicCache();schedule();});observer.observe(content,{childList:true,subtree:true,characterData:true});
+    observer=new MutationObserver(schedule);observer.observe(content,{childList:true,subtree:true,characterData:true});
     window.SBB_SELECTED_EVENT?.subscribe?.(selectionChanged);
     selectionChanged(window.SBB_SELECTED_EVENT?.get?.()||null);
     window.addEventListener('sbb:selected-event-change',()=>selectionChanged(window.SBB_SELECTED_EVENT?.get?.()||null));

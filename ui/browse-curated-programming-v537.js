@@ -498,7 +498,7 @@
         if(immediate.length)renderSuggestions(immediate,'');
         else{const host=$('sbbBrowseSuggestions');if(host)host.innerHTML=`<div class="sbb-browse-empty sbb-browse-loading">Loading saved ${state.entityType==='player'?'players':'teams'}…</div>`;}
       }
-      positionPopover();primeEntityCatalog({render:true});setTimeout(()=>$('sbbBrowseSearch')?.focus(),0);
+      positionPopover();primeEntityCatalog();setTimeout(()=>$('sbbBrowseSearch')?.focus(),0);
     }
   }
   function hideLegacyCfb(){
@@ -593,7 +593,11 @@
     const ranked=$('sbbBrowseRanked');if(ranked){const show=isCollegeFootball(state.league)||isTennis(state.league);ranked.classList.toggle('hidden',!show);ranked.textContent=isTennis(state.league)?'SEEDED TODAY':'RANKED TODAY';}
     if($('sbbCurationKicker'))$('sbbCurationKicker').textContent=browseWord;
     renderFavorites();if(state.open)positionPopover();
-    if(eligible&&(!state.entityCatalogCache.has(state.league)||!entityCatalogFresh(state.league))&&!state.entityCatalogInflight.has(state.league))setTimeout(()=>primeEntityCatalog({render:false}),0);
+    if(state.open&&previousLeague!==state.league){
+      const cached=state.entityCatalogCache.get(state.league);
+      if(cached?.length&&entityCatalogFresh(state.league))renderSuggestions(cached,$('sbbBrowseSearch')?.value||'');
+      else primeEntityCatalog();
+    }
   }
 
   function verifiedEntityNames(rows=[]){
@@ -607,26 +611,23 @@
     }
     return [...seen.values()].sort((a,b)=>a.localeCompare(b));
   }
-  async function fetchFullEntityCatalog(league,{forceMetadata=false}={}){
+  async function fetchFullEntityCatalog(league,{timeoutMs=8000}={}){
     const selected=clean(league).toUpperCase();if(!selected||selected==='ALL')return [];
-    // v5.5.0 prefers the backend's persisted participant index. It is built from
-    // all catalog events that own verified/playable media and is warmed in the
-    // background, so opening Team/Player Browse does not scan the audit catalog.
+    // The server refreshes the shared directory on its own schedule. A cold
+    // browser must not force an all-league rebuild or page through history.
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),timeoutMs);
     try{
-      const params=new URLSearchParams({league:selected});if(forceMetadata)params.set('refreshMetadata','1');const response=await fetch(apiUrl(`/api/browse/participants?${params.toString()}`),{cache:'no-store'});let data={};try{data=await response.json();}catch(_){data={};}
+      const params=new URLSearchParams({league:selected});
+      const response=await fetch(apiUrl(`/api/browse/participants?${params.toString()}`),{signal:controller.signal});
+      if(!response.ok)return [];
+      const data=await response.json();
       const entities=Array.isArray(data?.entities)?data.entities:[];const names=Array.isArray(data?.participants)?data.participants.map(clean).filter(Boolean):entities.map(x=>clean(x?.name)).filter(Boolean);
-      if(response.ok&&data?.ok&&names.length){rememberEntityMetadata(selected,entities.length?entities:names.map(name=>({name})));return [...new Set(names)].sort((a,b)=>a.localeCompare(b));}
-    }catch(_){}
-    // Compatibility fallback for a backend that has not completed the v5.5.0
-    // participant-index warmup yet.
-    let offset=0,total=Infinity,rows=[];
-    while(offset<total&&rows.length<MAX_ENTITY_AUDIT_ROWS){
-      const params=new URLSearchParams({league:selected,limit:String(PAGE_SIZE),offset:String(offset)});
-      const response=await fetch(apiUrl(`/api/history/audit?${params.toString()}`),{cache:'no-store'});let data={};try{data=await response.json();}catch(_){data={};}
-      if(!response.ok||!data.ok)throw new Error(data.message||data.error||`HTTP ${response.status}`);
-      const page=Array.isArray(data.rows)?data.rows:[];rows.push(...page);total=Number(data.total??rows.length);if(!page.length||page.length<PAGE_SIZE)break;offset+=page.length;
-    }
-    return verifiedEntityNames(rows);
+      if(!data?.ok||!names.length)return [];
+      rememberEntityMetadata(selected,entities.length?entities:names.map(name=>({name})));
+      return [...new Set(names)].sort((a,b)=>a.localeCompare(b));
+    }catch(_){return [];}
+    finally{clearTimeout(timer);}
   }
   function entityMetadataCoverage(league){
     const map=state.entityMetaCache.get(clean(league).toUpperCase());if(!map?.size)return 0;let rich=0;for(const row of map.values())if(clean(row?.logo))rich++;return rich/map.size;
@@ -696,27 +697,54 @@
     const league=clean(requestedLeague||state.league).toUpperCase();if(!league||league==='ALL')return [];
     const cached=state.entityCatalogCache.get(league)||[];
     if(cached.length&&render&&state.open&&state.league===league)renderSuggestions(cached,$('sbbBrowseSearch')?.value||'');
-    const needsRefresh=forceRefresh||!cached.length||!entityCatalogFresh(league)||entityMetadataCoverage(league)<0.60;
+    const sparseMetadata=(isCoreLeague(league)||isTennis(league))&&entityMetadataCoverage(league)<0.75;
+    const needsRefresh=forceRefresh||!cached.length||!entityCatalogFresh(league)||(sparseMetadata&&entityCatalogAge(league)>ENTITY_CONTEXT_REFRESH_MS);
     if(!needsRefresh)return cached;
     if(state.entityCatalogInflight.has(league)){
       const names=await state.entityCatalogInflight.get(league);if(render&&state.open&&state.league===league)renderSuggestions(names,$('sbbBrowseSearch')?.value||'');return names;
     }
     if(render&&state.open&&!cached.length&&state.league===league){const host=$('sbbBrowseSuggestions');if(host)host.insertAdjacentHTML('afterbegin',`<div class="sbb-browse-cache-status">Building complete ${state.entityType==='player'?'player':'team'} library once; future opens are instant.</div>`);}
-    const promise=fetchFullEntityCatalog(league,{forceMetadata:(isCoreLeague(league)||isTennis(league))&&entityMetadataCoverage(league)<0.75}).then(names=>{if(names.length){const meta=[...(state.entityMetaCache.get(league)?.values?.()||[])];persistEntityCatalog(league,names,meta);}return names.length?names:cached;}).finally(()=>state.entityCatalogInflight.delete(league));
+    const promise=fetchFullEntityCatalog(league).then(names=>{
+      if(names.length){
+        const meta=[...(state.entityMetaCache.get(league)?.values?.()||[])];
+        persistEntityCatalog(league,names,meta);
+        return names;
+      }
+      if(cached.length||league!==state.league)return cached;
+      // A partial list is useful on failure, but must never replace the saved directory.
+      return [...new Set([...currentEntities(league),...verifiedEntityNames(state.entityAuditRows)])];
+    }).finally(()=>state.entityCatalogInflight.delete(league));
     state.entityCatalogInflight.set(league,promise);
     try{const names=await promise;if(render&&state.open&&state.league===league)renderSuggestions(names,$('sbbBrowseSearch')?.value||'');return names;}catch(err){
       const fallback=cached.length?cached:(league===state.league?currentEntities(league):[]);if(render&&state.open&&state.league===league)renderSuggestions(fallback,$('sbbBrowseSearch')?.value||'');return fallback;
     }
   }
 
-  async function prewarmControllerEntityCatalogs(){
+  async function prewarmControllerEntityCatalogs({explicit=false}={}){
+    if(!window.SBB_START?.started)return 0;
     const dynamic=[...document.querySelectorAll('#sbbSpecialEventsMenu [data-special-competition]')].map(x=>clean(x.dataset.specialCompetition).toUpperCase()).filter(Boolean);
     const leagues=[...new Set([...CONTROLLER_PREWARM_LEAGUES,...dynamic].filter(x=>x&&x!=='ALL'&&x!=='CFB'))];
+    let count=0;
     for(const league of leagues){
+      if(document.hidden||(!explicit&&window.SBB_INPUT_OWNERSHIP?.current?.()!=='controller'))break;
       try{await primeEntityCatalog({render:false,league});}catch(_){}
+      count++;
       await sleep(90);
     }
-    return leagues.length;
+    return count;
+  }
+  function armControllerPrewarm(){
+    // Start can be clicked before or after the controller takes ownership.
+    // Warm at most once, and keep ordinary mouse/keyboard sessions idle.
+    const schedule=()=>{
+      if(!window.SBB_START?.started||window.SBB_INPUT_OWNERSHIP?.current?.()!=='controller')return;
+      window.removeEventListener('sbb:input-owner-change',schedule);
+      $('launchPlayBtn')?.removeEventListener('click',schedule);
+      setTimeout(()=>prewarmControllerEntityCatalogs(),700);
+    };
+    window.addEventListener('sbb:input-owner-change',schedule);
+    $('launchPlayBtn')?.addEventListener('click',schedule,{once:true});
+    schedule();
   }
 
   function renderFavorites(){
@@ -1340,14 +1368,14 @@
     document.addEventListener('webkitfullscreenchange',()=>{ensurePopoverHost();if(state.open)setTimeout(positionPopover,50);});
   }
 
-  function init(){loadEntityCatalogStore();if(!ensureUi())return;installLegacyCfbGuard();captureScoreRibbonHeight();syncLeagueUi();bind();patchRenderQueue();patchPlaybackFailure();patchYouTubePlayerError();setTimeout(()=>primeEntityCatalog(),0);setTimeout(()=>prewarmControllerEntityCatalogs(),700);setTimeout(()=>prewarmControllerEntityCatalogs(),6500);setTimeout(patchRenderQueue,350);setTimeout(patchPlaybackFailure,500);setTimeout(patchYouTubePlayerError,650);setTimeout(()=>{captureScoreRibbonHeight();hideLegacyCfb();},500);setTimeout(hideLegacyCfb,1800);}
+  function init(){loadEntityCatalogStore();if(!ensureUi())return;installLegacyCfbGuard();captureScoreRibbonHeight();syncLeagueUi();bind();patchRenderQueue();patchPlaybackFailure();patchYouTubePlayerError();armControllerPrewarm();setTimeout(patchRenderQueue,350);setTimeout(patchPlaybackFailure,500);setTimeout(patchYouTubePlayerError,650);setTimeout(()=>{captureScoreRibbonHeight();hideLegacyCfb();},500);setTimeout(hideLegacyCfb,1800);}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 
   window.SBB_CURATED_BROWSE=Object.freeze({
     version:VERSION,open:()=>setOpen(true),close:()=>setOpen(false),returnToDay,returnToAll,releaseCuratedQueue,
     browseAll:()=>activateHistorical({all:true}),browseEntity:entity=>activateHistorical({entity}),
     controllerEntities:league=>controllerEntitiesForLeague(league),controllerEntityEntries:league=>controllerEntityEntriesForLeague(league),
-    controllerBrowseEntity:(league,entity,options={})=>controllerBrowseEntity(league,entity,options),controllerPrimeAll:()=>prewarmControllerEntityCatalogs(),
+    controllerBrowseEntity:(league,entity,options={})=>controllerBrowseEntity(league,entity,options),controllerPrimeAll:()=>prewarmControllerEntityCatalogs({explicit:true}),
     rankedToday:activateRanked,playAll,enterSpecialContext,
     context:()=>({league:state.league,specialContext:state.specialContext?{...state.specialContext}:null,mode:state.mode,entity:state.entity,games:state.games.slice(0,30).map(g=>({date:g.date,game:g.game,tier:g.tier,mediaAvailable:!!g.items?.length})),eventGames:(state.specialEventGames.length?state.specialEventGames:state.games).slice(0,220).map(g=>{const score=gameScore(g)||{};const row=g.row||{};const source=g.items?.[0]||{};return {date:g.date,game:g.game,tier:g.tier,mediaAvailable:!!g.items?.length,awayScore:score.away??row.awayScore??null,homeScore:score.home??row.homeScore??null,status:clean(row.status||row.state||source.status),group:clean(row.group||row.pool||row.groupName||row.bracketGroup),round:clean(row.round||row.stage||row.phase||row.bracket||source.round),sourceTitle:clean(source.sourceTitle||source.mediaTitle||source.title)};} )}),
     snapshot:()=>({version:VERSION,league:state.league,mode:state.mode,entity:state.entity,facet:state.facet,games:state.games.length,selected:state.selected.size,queueActive:state.queueActive,queueItems:state.queueItems.length,favorites:favoritesFor(state.league).slice(),loading:state.loading,error:state.error,noGameCenter:document.body.classList.contains('sbb-curated-no-game-center')})
