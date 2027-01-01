@@ -98,6 +98,59 @@ class Refresh(unittest.TestCase):
         done={'status':{'type':{'state':'post','completed':True}}}
         self.assertGreater(server._scoreboard_freshness_rank(done),server._scoreboard_freshness_rank(live))
 
+    def test_live_period_and_clock_outrank_stale_cdn(self):
+        def game(period,clock,name='STATUS_IN_PROGRESS',extra=''):
+            return {'status':{'period':period,'clock':clock,'type':{'state':'in','name':name}},'extra':extra}
+        rank=server._scoreboard_freshness_rank
+        old=game(2,19.6,extra='old'*400)
+        end=game(2,0)
+        half=game(2,0,'STATUS_HALFTIME')
+        third=game(3,720)
+        self.assertGreater(rank(half,'NBA','site-window'),rank(old,'NBA','cdn'))
+        self.assertGreater(rank(half,'NBA'),rank(end,'NBA'))
+        self.assertGreater(rank(third,'NBA'),rank(half,'NBA'))
+        self.assertGreater(rank(end,'NBA'),rank(old,'NBA'))
+        self.assertGreater(rank(game(1,0,'STATUS_END_PERIOD'),'NHL'),rank(game(1,2),'NHL'))
+        self.assertGreater(rank(game(2,0),'NFL'),rank(game(2,120),'NFL'))
+        self.assertGreater(rank(game(1,120),'EPL'),rank(game(1,110),'EPL'))
+        self.assertGreater(rank(game(1,120),'MLS'),rank(game(1,110),'MLS'))
+        self.assertGreater(rank(game(1,120),'NFL'),rank(game('unknown',None),'NFL'))
+
+    def test_halftime_survives_transport_merge_and_normalization(self):
+        from sbb.day_state import _event_status
+        def feed(url,timeout):
+            old='cdn.espn.com' in url
+            status={'period':2,'clock':19.6 if old else 0,'type':{'state':'in',
+                    'shortDetail':'19.6 - 2nd' if old else 'Halftime'}}
+            return {'events':[{'date':'2027-01-01T01:00Z','id':'401910232','status':status,
+                     'competitions':[{'competitors':[]}],'extra':'x'*2000 if old else ''}]}
+        with (patch.object(server,'_read_scoreboard_cache',return_value=(None,None)),
+              patch.object(server,'_write_scoreboard_cache') as write,
+              patch.object(server,'_espn_fetch_json',side_effect=feed)):
+            rows=server._espn_scoreboard('NBA',DAY,'America/Los_Angeles')
+        self.assertEqual(rows[0]['status'],'Halftime')
+        self.assertEqual(_event_status(rows[0]),'LIVE')
+        self.assertEqual(write.call_args.args[2],rows)
+
+    def test_live_refresh_continues_during_future_schedule_batch(self):
+        ticks=[0]
+        def read(*args,**kwargs):
+            ticks[0]+=35
+            if ticks[0]==35: server.HISTORY_LEAGUES=('NBA','NHL')
+            return [],'ESPN',False,''
+        with (patch.object(server,'HISTORY_LEAGUES',('NBA',)),
+              patch.object(server,'HISTORY_SCHEDULE_SYNC_STATE',{}),
+              patch.object(server,'_history_schedule_sync_today',return_value=DAY),
+              patch.object(server,'_history_worker_beat'),
+              patch.object(server,'_history_get_league_scores',side_effect=read),
+              patch.object(server,'time',Mock(time=time.time,monotonic=lambda:ticks[0])),
+              patch.object(server,'_refresh_active_scores_locked') as active):
+            result=server._history_schedule_sync_once(startup_fast=True)
+            self.assertTrue(active.called)
+            self.assertEqual(result['completedSteps'],7)
+            self.assertEqual(result['totalSteps'],7)
+            self.assertFalse(server._SCHEDULE_REFRESH_LOCK.locked())
+
     def test_game_center_retains_details_and_advances_to_final(self):
         def event(status,score):
             return dict(competitionId='NBA',event={'status':status},live=status=='Halftime',

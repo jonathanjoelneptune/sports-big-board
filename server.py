@@ -2898,7 +2898,8 @@ def _espn_generic_soccer_event_matches(ev,league_key):
     return False
 
 
-def _scoreboard_freshness_rank(event):
+def _scoreboard_freshness_rank(event,league='',source=''):
+    """Compare simultaneous feeds by game progress, never by points scored."""
     status=event.get('status') or {}
     if not isinstance(status,dict):
         status={}
@@ -2907,7 +2908,28 @@ def _scoreboard_freshness_rank(event):
         stage={}
     phase=str(stage.get('state') or status.get('state') or '').lower()
     rank=2 if stage.get('completed') is True or phase=='post' else int(phase=='in')
-    return rank, len(json.dumps(event,default=str))
+    period=boundary=known=clock=0
+    if rank==1:
+        try: period=max(0,int(status.get('period') or 0))
+        except (ValueError,OverflowError,TypeError): pass
+        text=' '.join(str(stage.get(k) or '') for k in ('name','description','shortDetail')).upper().replace('_',' ')
+        # A break at 0:00 beats an older in-period update, but the next
+        # period always beats the break. Some providers say "End of 1st".
+        if re.search(r'\bHALF ?TIME\b',text):
+            boundary=2
+        elif re.search(r'\b(INTERMISSION|END (OF |PERIOD|QUARTER|HALF))',text):
+            boundary=1
+        if league in ('NBA','NHL','NFL','EPL','MLS'):
+            try:
+                seconds=float(status.get('clock'))
+                if 0<=seconds<=86400:
+                    known=1
+                    clock=seconds if league in ('MLS','EPL') else -seconds
+            except (ValueError,OverflowError,TypeError): pass
+    # Prefer the direct league feed on a tie. Compare only this refresh's
+    # candidates, so an official correction can still replace a prior score.
+    preferred={'site-window':3,'site-region-window':2,'web-site-window':1,'cdn':-1}.get(source,0)
+    return rank,period,boundary,known,clock,preferred,source
 
 
 def _espn_scoreboard(league,date,tz_value="",utc_offset_minutes=None):
@@ -2997,6 +3019,7 @@ def _espn_scoreboard(league,date,tz_value="",utc_offset_minutes=None):
     successful_transports=0
     errors=[]
     merged={}
+    ranks={}
 
     def fetch_spec(spec):
         url,generic,label=spec
@@ -3017,10 +3040,9 @@ def _espn_scoreboard(league,date,tz_value="",utc_offset_minutes=None):
                     eid=str(ev.get('id') or '')
                     if not eid:
                         eid=hashlib.sha1(json.dumps({'d':ev.get('date'),'n':ev.get('name'),'s':ev.get('shortName')},sort_keys=True).encode()).hexdigest()[:18]
-                    # A verbose mid-game feed must not beat a confirmed final.
-                    # Keep the larger envelope only as a tie-break on phase.
-                    prev=merged.get(eid)
-                    if prev is None or _scoreboard_freshness_rank(ev)>_scoreboard_freshness_rank(prev):
+                    rank=_scoreboard_freshness_rank(ev,league_key,label)
+                    if eid not in ranks or rank>ranks[eid]:
+                        ranks[eid]=rank
                         merged[eid]=ev
             except Exception as exc:
                 errors.append(f'{type(exc).__name__}: {exc}')
@@ -5318,8 +5340,21 @@ def _history_schedule_sync_run(full=False, *, startup_fast=False, worker='schedu
     events=0; errors=[]; tz=str(os.environ.get('SBB_SCHEDULE_TIMEZONE') or MEDIA_PREWARM_STATE.get('timezone') or 'America/Los_Angeles'); offset=MEDIA_PREWARM_STATE.get('utcOffsetMinutes')
     total_steps=len(dates)*len(HISTORY_LEAGUES); completed_steps=0
     HISTORY_SCHEDULE_SYNC_STATE.update(running=True,today=today,futureDays=HISTORY_SCHEDULE_SYNC_FUTURE_DAYS,current='',completedSteps=0,totalSteps=total_steps,startupFast=bool(startup_fast),lastError='')
-    for date in dates:
-        for league in HISTORY_LEAGUES:
+    active_due=time.monotonic()+60
+    for index,date in enumerate(dates):
+        # The registry can acquire new competitions during startup.
+        leagues=tuple(HISTORY_LEAGUES)
+        total_steps=completed_steps+(len(dates)-index)*len(leagues)
+        HISTORY_SCHEDULE_SYNC_STATE.update(totalSteps=total_steps)
+        for league in leagues:
+            # A 14-day sweep can run for several minutes. Yield between
+            # future games to the same active-game pass, under our one lock.
+            if date>today and time.monotonic()>=active_due:
+                try:
+                    _refresh_active_scores_locked()
+                except Exception as exc:
+                    HISTORY_SCHEDULE_SYNC_STATE['activeErrors']=[type(exc).__name__]
+                active_due=time.monotonic()+60
             current=f'{league} {date}'
             HISTORY_SCHEDULE_SYNC_STATE.update(current=current,completedSteps=completed_steps)
             _history_worker_beat(worker,phase='syncing',current=current,progress=True)
@@ -5358,23 +5393,27 @@ def _refresh_active_scores():
     if not _SCHEDULE_REFRESH_LOCK.acquire(blocking=False):
         return
     try:
-        now=time.time()
-        today=_history_schedule_sync_today()
-        tz=str(os.environ.get('SBB_SCHEDULE_TIMEZONE') or MEDIA_PREWARM_STATE.get('timezone') or 'America/Los_Angeles')
-        errors=[]
-        for day in fresh_discovery.recent_days(today):
-            for lg,state in HISTORY_REPOSITORY.scoreboards(day).items():
-                if lg not in HISTORY_LEAGUES or not any(_score_still_changing(e,now) for e in state['scores']):
-                    continue
-                _history_worker_beat('schedule-sync',phase='active-games',current=f'{lg} {day}')
-                try:
-                    _,_,_,error=_history_get_league_scores(day,lg,tz,MEDIA_PREWARM_STATE.get('utcOffsetMinutes'),force=True)
-                    if error: errors.append(f'{lg} {day}: {error}')
-                except Exception as exc:
-                    errors.append(f'{lg} {day}: {type(exc).__name__}')
-        HISTORY_SCHEDULE_SYNC_STATE.update(lastActiveRun=time.time(),activeErrors=errors[-12:])
+        _refresh_active_scores_locked()
     finally:
         _SCHEDULE_REFRESH_LOCK.release()
+
+
+def _refresh_active_scores_locked():
+    now=time.time()
+    today=_history_schedule_sync_today()
+    tz=str(os.environ.get('SBB_SCHEDULE_TIMEZONE') or MEDIA_PREWARM_STATE.get('timezone') or 'America/Los_Angeles')
+    errors=[]
+    for day in fresh_discovery.recent_days(today):
+        for lg,state in HISTORY_REPOSITORY.scoreboards(day).items():
+            if lg not in HISTORY_LEAGUES or not any(_score_still_changing(e,now) for e in state['scores']):
+                continue
+            _history_worker_beat('schedule-sync',phase='active-games',current=f'{lg} {day}')
+            try:
+                _,_,_,error=_history_get_league_scores(day,lg,tz,MEDIA_PREWARM_STATE.get('utcOffsetMinutes'),force=True)
+                if error: errors.append(f'{lg} {day}: {error}')
+            except Exception as exc:
+                errors.append(f'{lg} {day}: {type(exc).__name__}')
+    HISTORY_SCHEDULE_SYNC_STATE.update(lastActiveRun=time.time(),activeErrors=errors[-12:])
 
 
 def history_schedule_sync_worker():
