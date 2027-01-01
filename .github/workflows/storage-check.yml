@@ -162,6 +162,80 @@ jobs:
           for url in 8080/api/status 8091/status; do
             curl -sS --max-time 6 -o /dev/null -w "[guest] $url HTTP %{http_code} in %{time_total}s\n" "http://127.0.0.1:$url" || true
           done
+          # Aggregate paths only. Never log individual files or command lines.
+          python3 -I - <<'SPACE'
+          import os,time,collections,subprocess,stat,json,re
+          from pathlib import Path
+          now=time.time()
+          def totals():
+              cpus=list(map(int,Path('/proc/stat').read_text().splitlines()[0].split()[1:9]))
+              out={'total':sum(cpus),'idle':cpus[3]+cpus[4]}
+              for service in ['sports-big-board','sports-big-board-media-audit']:
+                  group=Path('/sys/fs/cgroup/system.slice')/(service+'.service')
+                  if (group/'cpu.stat').exists():
+                      out[service]=int((group/'cpu.stat').read_text().splitlines()[0].split()[1])
+              return out
+          first=totals()
+          t0=time.monotonic()
+          dirs=['/tmp','/var/tmp','/var/log','/var/log/journal','/var/cache','/var/lib/apt',
+                '/var/lib/snapd','/var/lib/systemd/coredump','/opt/sports-big-board/releases',
+                '/opt/sports-big-board/media-audit-venv','/var/lib/sports-big-board/.cache',
+                '/var/lib/sports-big-board/.config','/var/lib/sports-big-board/media-audit',
+                '/var/lib/sbb-media-cache','/var/lib/sbb-media-cache/work']
+          for folder in ('/','/var/lib/sports-big-board','/var/lib/sbb-media-cache'):
+              fs=os.statvfs(folder)
+              print('[space] free MiB',folder,fs.f_bavail*fs.f_frsize//1048576)
+          for folder in dirs:
+              if not os.path.isdir(folder) or os.path.islink(folder): continue
+              result=subprocess.run(['du','-sx','-B1',folder],capture_output=True,timeout=30)
+              if result.stdout: print('[space] allocated MiB',folder,round(int(result.stdout.split()[0])/1048576,1))
+          buckets=collections.Counter()
+          dev=os.stat('/').st_dev
+          def category(path):
+              if 'sports-big-board-media-audit' in path or 'chrome' in path or 'chromium' in path: return 'audit-browser'
+              if 'sports-big-board' in path or 'sbb-' in path: return 'board'
+              if '/journal/' in path:return 'journal'
+              if 'syslog' in path:return 'syslog'
+              if '/apt/' in path:return 'apt'
+              if '/snap' in path:return 'snap'
+              return 'other'
+          for folder in ['/tmp','/var/log','/var/tmp','/var/cache','/opt/sports-big-board','/var/lib/systemd','/var/lib/apt','/var/lib/snapd']:
+              if not os.path.isdir(folder) or os.path.islink(folder):continue
+              for base,dirs,files in os.walk(folder):
+                  try: device=os.stat(base).st_dev
+                  except OSError: continue
+                  if device!=dev:
+                      dirs.clear()
+                      continue
+                  for filename in files:
+                      path=os.path.join(base,filename)
+                      try: st=os.lstat(path)
+                      except OSError:continue
+                      if stat.S_ISREG(st.st_mode) and st.st_mtime>=now-12*3600:
+                          buckets[folder,category(path)]+=st.st_blocks*512
+          for (folder,kind),size in buckets.most_common(18): print('[space] modified in 12h MiB',folder,kind,round(size/1048576,1))
+          deleted={}
+          for fd in Path('/proc').glob('[0-9]*/fd/*'):
+              try:
+                  st=fd.stat()
+                  if st.st_dev==dev and not st.st_nlink and stat.S_ISREG(st.st_mode):
+                      deleted[st.st_ino]=st.st_blocks*512
+              except OSError:pass
+          print('[space] deleted open MiB',round(sum(deleted.values())/1048576,1))
+          try:
+              d=json.loads(Path('/var/lib/sports-big-board/health-guard.json').read_text())
+              for vol in ['root','state','cache']:
+                  print('[space] forecast',vol,{k:v for k,v in d['disks'][vol].items() if k in ('growthBytesPerDay','hoursToReserve','reserveBytes','freeBytes') and type(v) in (int,float)})
+          except (ValueError,KeyError,OSError):pass
+          time.sleep(20)
+          last=totals()
+          secs=time.monotonic()-t0
+          usage=(last['idle']-first['idle'])/max(1,last['total']-first['total'])
+          print('[space] sample seconds',round(secs,1),'CPU percent',round((1-usage)*100,1),'logical CPUs',os.cpu_count())
+          for name in first:
+              if name.startswith('sports-') and name in last:
+                  print('[space] cores',name,round((last[name]-first[name])/1000000/secs,3))
+          SPACE
           # Read-only matched latency sample. No bodies or identities in logs.
           python3 -I - <<'BENCH'
           from datetime import datetime
