@@ -24,6 +24,8 @@ from urllib.parse import quote, urlencode
 MIB = 1024**2
 ID = re.compile(r"[0-9]{8}T[0-9]{6}Z")
 FAMILIES = ('history', 'game-centers', 'canonical-shadow-v6')
+COPY_LIMIT = 30 * 60
+STALL_LIMIT = 3 * 60
 
 
 class Failure(Exception):
@@ -58,15 +60,36 @@ def describe(path):
     return {'bytes': path.stat().st_size, 'sha256': digest.hexdigest()}
 
 
-def copy_db(source, dest):
-    deadline = time.monotonic() + 600
-    def check(_, remaining, count):
-        if time.monotonic() > deadline:
+class CopyProgress:
+    """Bound lock contention and repeated restarts separately from useful work."""
+    def __init__(self, directory):
+        self.directory = directory
+        self.start = self.last_progress = time.monotonic()
+        self.best = 0
+
+    def __call__(self, status, remaining, count):
+        now = time.monotonic()
+        if now - self.start >= COPY_LIMIT:
             raise Failure("copy_timed_out")
-        room(dest.parent)
+        if count - remaining > self.best:
+            self.best = count - remaining
+            self.last_progress = now
+        elif now - self.last_progress >= STALL_LIMIT:
+            raise Failure("copy_stalled")
+        room(self.directory)
+
+
+def copy_db(source, dest):
+    progress = CopyProgress(dest.parent)
     with closing(sqlite3.connect(source.as_uri() + "?mode=ro", uri=True)) as db:
+        # A separate commit can otherwise restart every incremental backup.
+        # Hold one WAL snapshot only while copying. Never pin a rollback-mode
+        # reader across steps, as that would block production commits.
+        if db.execute("PRAGMA journal_mode").fetchone()[0] == "wal":
+            db.execute("BEGIN")
+            db.execute("SELECT count(*) FROM sqlite_master").fetchone()
         with closing(sqlite3.connect(dest)) as target:
-            db.backup(target, pages=1024, progress=check, sleep=0.2)
+            db.backup(target, pages=1024, progress=progress, sleep=0.2)
     inspect_copy(dest)
     return describe(dest)
 
@@ -93,7 +116,7 @@ class PrivateBucket:
         query = urlencode({'uploadType': 'media', 'name': name, 'ifGenerationMatch': 0})
         headers = self._headers()
         headers.update({'Content-Type': 'application/octet-stream', 'Content-Length': str(path.stat().st_size)})
-        with closing(http.client.HTTPSConnection('storage.googleapis.com', timeout=120)) as conn:
+        with closing(http.client.HTTPSConnection('storage.googleapis.com', timeout=120, blocksize=MIB)) as conn:
             with path.open('rb') as data:
                 conn.request('POST', '/upload' + self.base + '?' + query, data, headers)
             response = conn.getresponse()
@@ -244,11 +267,17 @@ def backup(state, bucket_name):
             room(backups, sum(sizes) + MIB)
             with tempfile.TemporaryDirectory(prefix='.sbb-backup-', dir=backups) as tmp:
                 stage = Path(tmp)
-                files = {f: copy_db(src, stage / (f + '.sqlite3')) for f, src in sources.items()}
+                files = {}
+                health['copyAndCheckSec'] = {}
+                for family, src in sources.items():
+                    started = time.monotonic()
+                    files[family] = copy_db(src, stage / (family + '.sqlite3'))
+                    health['copyAndCheckSec'][family] = round(time.monotonic() - started, 2)
                 health['bytes'] = sum(v['bytes'] for v in files.values())
                 if bucket_name:
                     try:
                         publish(PrivateBucket(bucket_name), stamp, files, stage)
+                        health['manifestSha256'] = describe(stage / 'manifest.json')['sha256']
                         health.update(remoteVerified=True, lastRemoteSuccessAt=int(time.time()))
                     except Exception as exc:
                         health['error'] = code(exc)
