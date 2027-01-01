@@ -155,7 +155,7 @@ def _read(path, default):
 class HostedRoundups:
     """Poll in one daemon. A viewer request never triggers discovery or catalog work."""
 
-    def __init__(self, state_dir, seed_path, *, load_events, fetch, can_poll, reviews_path):
+    def __init__(self, state_dir, seed_path, *, load_events, fetch, can_poll, reviews_path, can_project=None):
         self._path = Path(state_dir) / "cache" / "hosted_roundups.json"
         self._seed_path, self._reviews_path = Path(seed_path), Path(reviews_path)
         self._fetch, self._events, self._can_poll = fetch, load_events, can_poll
@@ -164,6 +164,14 @@ class HostedRoundups:
         self._snapshot = (False, (), {})
         self._status = dict(callsToday=0, lastSuccessAt=0, failures=0, paused=True)
         self._next_projection = 0
+        self._can_project = can_project or can_poll
+        self._schedule_windows = ()
+        self._scores_changed = threading.Event()
+
+    def scores_changed(self, day, league):
+        """Coalesce score corrections without pulling the provider poll forward."""
+        if any(league == lg and start <= day <= end for start, end, lg in self._schedule_windows):
+            self._scores_changed.set()
 
     def _save(self):
         self._path.parent.mkdir(parents=True, exist_ok=True)
@@ -257,6 +265,7 @@ class HostedRoundups:
         # Share one bounded catalog query across nearby episode dates. The loader
         # intentionally declines partial schedules, so keep groups under 14 days.
         targets = {key for vid, row, _, key in pending if row["program"] != _FAST or vid not in self._seeds}
+        self._schedule_windows = tuple(targets)
         for league in _SOURCE:
             windows = sorted(k for k in targets if k[2] == league and events.get(k) is None)
             while windows:
@@ -377,7 +386,13 @@ class HostedRoundups:
         self._status = dict(callsToday=cache["calls"], lastSuccessAt=cache.get("lastSuccessAt", 0),
                             failures=cache.get("failures", 0),
                             paused=not allowed or cache["calls"] >= 96 or bool(cache.get("failures")))
-        if allowed and (now >= self._next_projection or changed):
+        recheck = self._scores_changed.is_set() or now >= self._next_projection
+        if changed or (recheck and self._can_project()):
+            # Clear before taking the snapshot so a concurrent change survives
+            # for the next pass. This path only re-reads local matchups.
+            if self._scores_changed.is_set():
+                self._scores_changed.clear()
+                events.clear()
             records = self._project(now, events)
             self._next_projection = now + _POLL
             self._snapshot = True, records, reviews

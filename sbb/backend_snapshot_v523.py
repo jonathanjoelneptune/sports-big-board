@@ -143,8 +143,21 @@ def _load_disk():
         except (OSError, sqlite3.Error, ValueError, TypeError, KeyError, EOFError, zlib.error):
             # Keep the last complete checkpoint and rebuild the damaged overlay.
             _STATE['lastError'] = 'Inspector overlay unreadable; recovering from checkpoint'
+        # A classifier change does not touch the catalog or its revision stamps.
+        # Only the hosted chapter service can now grant Gold. Keep the merged
+        # rows for overlay accounting, but never publish stale entries or totals.
+        legacy = {r['canonicalEventKey']: r for r in payload['rows']
+                  if r.get('bestTier') == 'gold' or (r.get('tiers') or {}).get('gold')
+                  or (r.get('qualityComplete') and (payload.get('profile') or [0, 'gold'])[-1] == 'gold')}
+        preview = None
+        if legacy:
+            from .history_repository import HistoryRepository
+            visible = [r for r in payload['rows'] if r['canonicalEventKey'] not in legacy]
+            summary = _summary(HistoryRepository, payload, legacy, visible, {}, legacy.keys(), True)
+            preview = dict(rows=visible, base=dict(payload['base'], summary=summary))
         with _CACHE_LOCK:
             _CACHE = {
+                "pendingGold": frozenset(legacy), "preview": preview,
                 "checkpointAt": checkpoint_at,
                 "overlayAt": payload["generatedAt"] if payload["generatedAt"] != checkpoint_at else None,
                 "revisions": payload.get('revisions'),
@@ -156,9 +169,9 @@ def _load_disk():
                 "rows": [dict(x) for x in payload.get("rows") if isinstance(x, dict)],
                 "total": int(payload.get("total") or len(payload.get("rows") or [])),
             }
-            _STATE["ready"] = bool(_CACHE["rows"])
+            _STATE["ready"] = len(_CACHE["rows"]) > len(legacy)
             _STATE["generatedAt"] = _CACHE["generatedAt"]
-            _STATE["rows"] = len(_CACHE["rows"])
+            _STATE["rows"] = len(_CACHE["rows"]) - len(legacy)
         return True
     except Exception:
         return False
@@ -226,6 +239,7 @@ def _build(server):
         full_at = float(old.get("fullAt") or 0)
         previous = {r['canonicalEventKey']: r for r in old['rows'] if r.get('canonicalEventKey')}
         signatures = old.get('stamps') or {}
+        legacy = old.get('pendingGold') or frozenset()
         # Periodic complete replay protects against legacy writers. The first
         # transition from 6.1.26 scans stamps once to establish the change map.
         reuse = bool(signatures and 0 <= time.time() - full_at < 6 * 3600)
@@ -245,10 +259,15 @@ def _build(server):
         incremental = bool(reuse and old.get('profile') == profile and revisions and old_revs)
         pending = ([k for k,v in revisions.items() if old_revs.get(k) != v]
                    if incremental else None)
+        if incremental and legacy:
+            # Unmodified games may predate revision tracking entirely.
+            pending.extend(legacy.difference(pending))
         _STATE['scanMode'] = 'changes' if incremental else 'stamps' if reuse else 'full'
         stamps = signatures.copy() if incremental else {}
         records = previous.copy() if incremental else {}
         prior = signatures if reuse and not incremental else {}
+        if prior and legacy:
+            prior = {k: v for k, v in prior.items() if k not in legacy}
         changed = {}
         cursor, upper = 0, None
         while not _STOP.is_set():
@@ -313,7 +332,7 @@ def _build(server):
             overlay_at = generated
         done = time.perf_counter()
         with _CACHE_LOCK:
-            _CACHE.update(payload, overlayAt=overlay_at)
+            _CACHE.update(payload, overlayAt=overlay_at, pendingGold=frozenset(), preview=None)
             _STATE.update(
                 ready=True, generatedAt=generated, rows=len(rows), hydratedRows=len(changed),
                 reusedRows=len(rows)-len(changed), fullAt=payload['fullAt'],
@@ -391,8 +410,9 @@ def _filter_rows(rows, qs):
 
 def _payload(qs):
     with _CACHE_LOCK:
-        base = copy.deepcopy(_CACHE.get("base") or {})
-        rows = list(_CACHE.get("rows") or [])
+        view = _CACHE.get('preview') or _CACHE
+        base = copy.deepcopy(view.get("base") or {})
+        rows = list(view.get("rows") or [])
         generated = float(_CACHE.get("generatedAt") or 0)
     try:
         limit = min(500, max(1, int((qs.get("limit") or ["100"])[-1] or 100)))
@@ -439,6 +459,8 @@ def _worker():
             _load_disk()
     age = time.time() - float(_STATE.get("generatedAt") or 0)
     delay = max(8.0, 300.0 - age) if _STATE["ready"] and 0 <= age < 300 else 8.0
+    if _CACHE.get('pendingGold'):
+        delay = 0
     while not _STOP.is_set():
         # The standard worker heartbeat expires in 240s. A normal five-minute
         # refresh interval must not make a healthy idle worker appear stuck.

@@ -149,6 +149,33 @@ class HostedTests(unittest.TestCase):
         self.service.refresh()
         self.assertEqual([k for k, p in self.calls[4:]], ["playlistItems", "playlistItems"])
 
+    def test_corrections_rebuild_only_intersecting_schedule_without_provider_io(self):
+        self.events[0]['completed'] = False
+        self.service.refresh()
+        self.assertFalse(self.episodes("2026-11-12", "game"))
+        reads, requests = len(self.reads), len(self.calls)
+        self.events[0]['completed'] = True
+        self.service.scores_changed("2026-11-03", "NFL")
+        self.service.scores_changed("2026-11-12", "NHL")
+        self.service.refresh()
+        self.assertEqual(len(self.reads), reads)
+        self.active = False
+        self.service.scores_changed("2026-11-12", "NFL")
+        self.service.scores_changed("2026-11-12", "NFL")
+        self.service.refresh()
+        self.assertEqual(len(self.reads), reads)
+        self.service._can_project = lambda: True
+        self.service.refresh()
+        self.assertEqual(self.chapter()["canonicalEventKey"], "NFL:101")
+        reads = len(self.reads)
+        self.service.refresh()
+        self.assertEqual(len(self.reads), reads)
+        self.events[0]['completed'] = False
+        self.service.scores_changed("2026-11-12", "NFL")
+        self.service.refresh()
+        self.assertFalse(self.episodes("2026-11-12", "game"))
+        self.assertEqual(len(self.calls), requests)
+
     def test_game_day_week_and_recent_are_distinct(self):
         self.service.refresh()
         self.assertEqual([e["youtubeId"] for e in self.episodes("", "day")], [NBA_ID])

@@ -9429,7 +9429,10 @@ def _history_get_league_scores(date,league,tz_value="",utc_offset_minutes=None,f
         errors=[]
         try:
             data=_espn_scoreboard(league,date,tz_value,utc_offset_minutes)
-            if data!=cached or not state.get('scoresSavedAt'): HISTORY_REPOSITORY.put_scores(date,league,data)
+            if data!=cached or not state.get('scoresSavedAt'):
+                HISTORY_REPOSITORY.put_scores(date,league,data)
+                if _HOSTED_ROUNDUPS is not None:
+                    _HOSTED_ROUNDUPS.scores_changed(date, league)
             return data,'ESPN',False,''
         except Exception as exc:
             errors.append(f'ESPN {type(exc).__name__}: {exc}')
@@ -10334,9 +10337,12 @@ def _hosted_events(first, last, league):
     return result
 
 
+def _hosted_can_project():
+    return bool(_history_background_status()['canWork'] and not sbb_load.pressure(STATE_DIR))
+
+
 def _hosted_can_poll():
-    return bool(_history_background_status()['canWork'] and not sbb_load.pressure(STATE_DIR)
-                and read_youtube_key() and all(YOUTUBE_GATEWAY.operation_available(op)
+    return bool(_hosted_can_project() and read_youtube_key() and all(YOUTUBE_GATEWAY.operation_available(op)
                 for op in ('channels', 'playlistitems', 'videos')))
 
 
@@ -10355,7 +10361,8 @@ def _start_hosted_roundups():
     from sbb.hosted_roundups import HostedRoundups
     _HOSTED_ROUNDUPS = HostedRoundups(
         STATE_DIR, ROOT / 'data' / 'hosted-roundups.json', load_events=_hosted_events,
-        fetch=_hosted_fetch, can_poll=_hosted_can_poll, reviews_path=STATE_DIR / 'hosted-reviews.json')
+        fetch=_hosted_fetch, can_poll=_hosted_can_poll, can_project=_hosted_can_project,
+        reviews_path=STATE_DIR / 'hosted-reviews.json')
     threading.Thread(target=_HOSTED_ROUNDUPS.run, daemon=True, name='sbb-hosted-roundups').start()
 
 
@@ -11505,6 +11512,13 @@ class Handler(SimpleHTTPRequestHandler):
             force=str((qs.get('refresh') or ['0'])[-1]).lower() in ('1','true','yes')
             rows,source,cached,error=_history_get_league_scores(date,league,tz_value,utc_offset,force=force)
             status=200 if source!='UNAVAILABLE' or cached else 502
+            if force and status==200 and not cached and league in ('NBA','NFL'):
+                # A manual archive update must reach both the day and ribbon
+                # caches, even for dates outside the regular hot window.
+                from sbb.day_state import engine
+                board = engine()
+                if board is not None:
+                    board.focus(date, seconds=90)
             return send_json(self,{'ok':status==200,'date':date,'league':league,'data':rows,'source':source,'cached':cached,'error':error},status)
 
         if parsed.path == "/api/history/event/media":
