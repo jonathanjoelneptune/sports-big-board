@@ -140,6 +140,24 @@ jobs:
               data=subprocess.run(['journalctl','--namespace=*','--no-pager','-u',unit,'-n','250','--since','20 minutes ago'],text=True,capture_output=True).stdout
               codes=['Traceback','OperationalError','no space left','database is locked','permission denied','disk is full','unable to open','MemoryError','ModuleNotFoundError','syntaxerror','address already in use','killed','corrupt','malformed']
               print('[guest] journal',unit,{s:data.lower().count(s.lower()) for s in codes if s.lower() in data.lower()})
+          # Transient listeners are already collected when a warm-up fails.
+          # Emit fixed error classes and line numbers, never journal content.
+          recent = subprocess.run(['journalctl','--no-pager','-u','sbb-standby-*.service',
+                                   '-o','cat','--since','90 minutes ago','-n','500'],
+                                  capture_output=True,timeout=15).stdout.decode(errors='replace')
+          errors = ['ConnectionRefusedError','TimeoutError','OperationalError','ValueError','RuntimeError',
+                    'sqlite3.Error','OSError','TypeError','ImportError','AttributeError','PermissionError',
+                    'database is locked','address already in use','MemoryError','oom-kill','out of memory',
+                    'ModuleNotFoundError','SyntaxError','KeyError','timed out','killed','Integrity status unavailable',
+                    'NameError','FileNotFoundError','JSONDecodeError','IndexError','Failed with result']
+          print('[guest] standby lines',len(recent.splitlines()),{s:recent.count(s) for s in errors if s in recent})
+          sources = ['sbb_release_standby.py','server.py','history_repository.py','media_audit_service.py',
+                     'client.py','socket.py','backend_snapshot_v523.py','ribbon_snapshot_v520.py',
+                     'socketserver.py','http/server.py','hosted_roundups.py','media_classifier.py']
+          for name in sources:
+              frames = re.findall('/'+re.escape(name)+r'", line ([0-9]{1,6})',recent)
+              if frames:
+                  print('[guest] standby frame',name,frames[-8:])
           # Aggregate only. Never print peers, socket identities, requests or log text.
           def sockets(port):
               active={}
