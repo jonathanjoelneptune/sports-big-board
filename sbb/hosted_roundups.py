@@ -52,9 +52,9 @@ def _series(league, title):
     if not isinstance(title, str):
         return None
     title = " ".join(title.replace("’", "'").split())
+    if league in ("ESPN", "NFL") and _SVP_TITLE.search(title) and not _EXCLUDE.search(title):
+        return _SVP, None
     if league == "ESPN":
-        if _SVP_TITLE.search(title) and not _EXCLUDE.search(title):
-            return _SVP, None
         return None
     if league == "NBA":
         found = re.fullmatch(r"NBA(?:'s)? Nightly Recap\s*[|:·-]\s*([a-z]+ \d{1,2}, \d{4})",
@@ -81,7 +81,7 @@ def _seed(row):
     league = row["league"]
     info = _series(league, row.get("title"))
     target = _day(row.get("gameDate"))
-    if row.get("channelId") == ESPN and league == "NFL":
+    if row.get("channelId") in (ESPN, _CHANNELS["NFL"]) and league == "NFL" and row.get("program") == _SVP:
         info = _series("ESPN", row.get("title"))
         weeks = _WEEK.findall(row.get("title") or "")
         if info and len(weeks) == 1:
@@ -92,7 +92,7 @@ def _seed(row):
         if normalized and int(normalized[3]) == row.get("season"):
             info = (_PRIME if normalized[1] == _PRIME else _FAST, int(normalized[2]))
     if (not info or row.get("program") != info[0] or not target
-            or row.get("channelId") != (ESPN if info[0] == _SVP else _CHANNELS[league]) or not isinstance(row.get("id"), str)
+            or row.get("channelId") not in ((ESPN, _CHANNELS["NFL"]) if info[0] == _SVP else (_CHANNELS[league],)) or not isinstance(row.get("id"), str)
             or not _VIDEO.fullmatch(row["id"])):
         return False
     if league == "NBA":
@@ -103,13 +103,42 @@ def _seed(row):
                  or first and last and first <= target <= last and 0 <= (last - first).days <= 6))
 
 
-def _svp(row, snippet, release):
+def _svp(row, snippet, release, seed=None):
     # Date authority comes from the program's week or a written game day.
     # Upload time alone cannot identify the slate in a replay or rebroadcast.
     header = snippet["title"] + " " + (snippet.get("description") or "").split("0:00")[0][:480]
     tags = {s.upper() for s in _LEAGUE_TAG.findall(header)}
+    weeks = set(_WEEK.findall(header))
+    if row["channelId"] == _CHANNELS["NFL"]:
+        if tags - {"NFL"}:
+            return False
+        tags = {"NFL"}
+        if not weeks:
+            # The official NFL feed also publishes overnight shows without
+            # week numbers. Use a curated game day, or require corroboration
+            # by multiple matchups on the same final slate below.
+            if seed and seed.get("program")==_SVP and seed.get("channelId")==row["channelId"]:
+                day = _day(seed["gameDate"])
+                if not 0 <= (release - day).days <= 1:
+                    return False
+                row.update(league="NFL", period="week", week=seed["week"], season=seed["season"],
+                           gameDate=day.isoformat(), firstDate=day.isoformat(), lastDate=day.isoformat(),
+                           source="NFL on ESPN")
+                return True
+            if (release.month not in (9, 10, 11, 12, 1)
+                    or re.search(r"\b(?:week|rewind|throwback|classic|flashback|last year|20\d\d)\b",header,re.I)):
+                return False
+            season = release.year - (release.month == 1)
+            start = release.replace(year=season, month=9, day=1)
+            start += timedelta(days=(-start.weekday()) % 7 + 3)
+            week = 1 + (release - start).days // 7
+            if not 1 <= week <= 18:
+                return False
+            row.update(league="NFL",period="week",season=season,week=week,
+                       gameDate=release.isoformat(),firstDate=(release - timedelta(days=1)).isoformat(),
+                       lastDate=release.isoformat(),requireSlate=True,source="NFL on ESPN")
+            return True
     if tags == {"NFL"}:
-        weeks = set(_WEEK.findall(header))
         if len(weeks) != 1 or release.month not in (9, 10, 11, 12, 1):
             return False
         season, week = release.year - (release.month == 1), int(weeks.pop())
@@ -133,11 +162,11 @@ def _svp(row, snippet, release):
             return False
         row.update(league=next(iter(tags)) if len(tags)==1 else "ALL", leagues=sorted(tags),
                    gameDate=date.isoformat(), period="day")
-    row['source'] = 'ESPN'
+    row['source'] = 'ESPN' if row['channelId'] == ESPN else 'NFL on ESPN'
     return True
 
 
-def _metadata(item, league, now, ref=None):
+def _metadata(item, league, now, ref=None, seed=None):
     """Retain normalized public data only, including chapter boundaries, never prose."""
     snippet = item.get("snippet") or {}
     status, details = item.get("status") or {}, item.get("contentDetails") or {}
@@ -169,8 +198,8 @@ def _metadata(item, league, now, ref=None):
                embeddable=status.get("embeddable") is True and not region,
                deviceEligible=status.get("embeddable") is True,
                publishedAt=snippet["publishedAt"])
-    if league == "ESPN":
-        if not _svp(row, snippet, release):
+    if info[0] == _SVP:
+        if not _svp(row, snippet, release, seed):
             return None
     elif silver:
         day = _day(ref["gameDate"])
@@ -193,7 +222,7 @@ def _metadata(item, league, now, ref=None):
             return None
         row.update(gameDate=release.isoformat(), season=release.year - (release.month == 1), week=info[1])
     markers = parse_chapters(snippet.get("description"))
-    if league=="ESPN" and len(markers)<2:
+    if info[0] == _SVP and len(markers)<2:
         return None  # Interviews and unrelated shows cannot become SVP packages.
     row["description"] = "\n".join(f"{t//3600}:{t//60%60:02}:{t%60:02} {label}"
                                    for t, label in markers) if info[0] != _FAST else ""
@@ -315,10 +344,11 @@ class HostedRoundups:
         by_id = {item["id"]: item for item in details}
         checked = {}
         for vid in batch:
-            row = _metadata(by_id[vid], wanted[vid], now, references.get(vid)) if vid in by_id else None
             seed = self._seeds.get(vid)
+            row = _metadata(by_id[vid], wanted[vid], now, references.get(vid), seed) if vid in by_id else None
             if seed and row:
-                if (row["program"] != seed["program"] or row.get("week") != seed.get("week")
+                if (row["program"] != seed["program"] or row["channelId"] != seed["channelId"]
+                        or row.get("week") != seed.get("week")
                         or row.get("season") != seed.get("season")
                         or (row["league"] == "NBA" and row["gameDate"] != seed["gameDate"])):
                     row = None
@@ -336,7 +366,7 @@ class HostedRoundups:
         pending = []
         for vid in dict.fromkeys([*self._seeds, *videos]):
             entry = videos.get(vid, {})
-            if not entry and vid in self._cache.get("observedSeeds", []):
+            if not entry and (vid in self._cache.get("observedSeeds", []) or self._seeds.get(vid, {}).get("requireProvider")):
                 continue
             row = entry.get("row", self._seeds.get(vid))
             if not row or (entry and not 0 <= now - entry["at"] < 7 * _DAY):
@@ -389,6 +419,10 @@ class HostedRoundups:
                     game = by_key[found["canonicalEventKey"]]
                     if game.get("completed") is True and game.get("eventId") and game["date"] == found["date"]:
                         chapters.append(dict(found, eventId=game["eventId"], away=game["away"], home=game["home"]))
+            if row.get("requireSlate") and (len(chapters)<2 or len({c["date"] for c in chapters}) != 1):
+                continue
+            if row["program"] == _SVP and not chapters:
+                continue
             timestamp = _timestamp(row.get("publishedAt"))
             published = (datetime.fromtimestamp(timestamp, _EASTERN).date().isoformat() if timestamp
                          else row.get("publishedAt") or row["gameDate"])
@@ -461,6 +495,9 @@ class HostedRoundups:
         if (cache.get("uploads") and "ESPN" in self._sources and "ESPN" not in cache["uploads"]
                 and not cache.get("failures") and not cache.get("addedESPN")):
             cache.update(next=0, addedESPN=True)
+        if (not cache.get("failures") and not cache.get("checkedNflSvp")
+                and any(ep.get("requireProvider") and vid not in cache["videos"] for vid,ep in self._seeds.items())):
+            cache.update(next=0, checkedNflSvp=True)
         events = {}
         if not ready:
             self._snapshot = True, self._project(now, events), reviews

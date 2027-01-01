@@ -190,65 +190,6 @@ jobs:
           for url in 8080/api/status 8091/status; do
             curl -sS --max-time 6 -o /dev/null -w "[guest] $url HTTP %{http_code} in %{time_total}s\n" "http://127.0.0.1:$url" || true
           done
-          # Temporary release sample. Count local changes and check recent public shows.
-          runuser -u sportsbigboard -- /usr/bin/python3 -I - <<'INSPECTOR'
-          from pathlib import Path
-          import gzip,sqlite3
-          try:
-              snap=Path('/var/lib/sports-big-board/backend-audit-snapshot-v523.json.gz')
-              delta=snap.with_suffix('.changes.sqlite3')
-              print('[sample] checkpoint bytes',snap.stat().st_size,'overlay',delta.stat().st_size)
-              conn=sqlite3.connect('file:'+str(delta)+'?mode=ro',uri=True,timeout=2)
-              print('[sample] overlay changes',conn.execute("SELECT count(*),sum(length(data)) FROM changes").fetchone())
-              conn.close()
-              with gzip.open(snap,'rb') as f:
-                  data=f.read(4*1024*1024)
-                  print('[sample] header, dates',data.find(b',"rows":['),data.count(b'},{"date":'))
-          except Exception as error:
-              print('[sample] unavailable',type(error).__name__)
-          INSPECTOR
-          if test "$(cat /opt/sports-big-board/current/VERSION)" = "6.1.36"; then
-            systemd-run --wait --pipe --quiet --collect -p Type=exec -p User=sportsbigboard -p Group=sportsbigboard \
-              -p NoNewPrivileges=yes -p PrivateTmp=yes -p WorkingDirectory=/opt/sports-big-board/current \
-              -p EnvironmentFile=/etc/sports-big-board/sbb.env -p RuntimeMaxSec=35s -p MemoryMax=384M \
-              /usr/bin/env SBB_RELEASE_STANDBY=1 SBB_STATE_DIR=/var/lib/sports-big-board HOME=/var/lib/sports-big-board \
-              /opt/sports-big-board/media-audit-venv/bin/python -IB - <<'SHOW' || echo "[show] check unavailable"
-          import contextlib,sys,os,io,time,json
-          from pathlib import Path
-          def check():
-              sys.path.insert(0, os.getcwd())
-              import server
-              from sbb import hosted_roundups as h
-              import re
-              cached=json.loads((server.STATE_DIR/'cache'/'hosted_roundups.json').read_text())
-              if cached.get('calls',96)>76 or not all(server.YOUTUBE_GATEWAY.operation_available(k) for k in ('videos','playlistitems')):
-                  return 'paused'
-              ids=['M-4_Dk5Gcg0','OC25pRgsEsw']
-              items=server._hosted_fetch('videos',dict(part='snippet,contentDetails,status',id=','.join(ids)))['items']
-              out={}
-              for item in items:
-                  key=item['id']
-                  s=item['snippet']
-                  st=item['status']
-                  if st.get('privacyStatus')!='public' or key not in ids or s['channelId']!=h._CHANNELS['NFL']:
-                      continue
-                  markers=h.parse_chapters(s.get('description'))
-                  week={}
-                  release=h.datetime.fromtimestamp(h._timestamp(s['publishedAt']),h._EASTERN).date()
-                  safe=lambda line: re.sub(r"[^a-zA-Z0-9 .,?!&'|-]","",line)[:150]
-                  out[key]=dict(title=safe(s['title']),svp=h._svp(week,s,release),week=week.get('week'),
-                                weeks=h._WEEK.findall(s['title']+' '+s['description'])[:3],
-                                markers=[(int(t),safe(label)) for t,label in markers][:10],
-                                duration=item['contentDetails']['duration'])
-              return out
-          try:
-              with contextlib.redirect_stderr(io.StringIO()),contextlib.redirect_stdout(io.StringIO()):
-                  values=check()
-              print('[show] checked',values)
-          except Exception as error:
-              print('[show] check failed',type(error).__name__)
-          SHOW
-          fi
           # Read the application catalog as its service user. Report aggregate
           # counts only and bound both the scan and time holding the WAL reader.
           runuser -u sportsbigboard -- /usr/bin/python3 -I - <<'COUNTS'

@@ -128,6 +128,8 @@ def chapter_candidates(episode, events, *, nfl_windows=None):
     matches = []
     for index, (start, label) in enumerate(markers):
         label = re.sub(r"^" + league + r"\s*[:|]\s*", "", label, flags=re.I)
+        if episode.get("program") == "SportsCenter with Scott Van Pelt":
+            label = re.sub(r"^Highlights from\s+", "", label, flags=re.I)
         pair = _MATCHUP.fullmatch(" ".join(label.casefold().split()))
         if not pair:
             continue

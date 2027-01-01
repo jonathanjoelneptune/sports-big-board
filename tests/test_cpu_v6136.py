@@ -5,6 +5,7 @@ import io
 import json
 import os
 from pathlib import Path
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -30,6 +31,21 @@ def encode(data):
 
 
 class InspectorLoadTests(unittest.TestCase):
+    def test_reordered_keys_large_rows_and_dense_nested_dates(self):
+        data = fixture(50)
+        data['rows'] = [dict(other=i, **row) for i, row in enumerate(data['rows'])]
+        for row in data['rows']:
+            row['tiers']['green'] *= 20
+        data['rows'][4]['title'] = '🏀' * 8000
+        raw = encode(data)
+        with patch.object(snap, '_CHECKPOINT_BLOCK', 128), patch.object(
+                snap.json, 'loads', wraps=json.loads) as loads:
+            self.assertEqual(snap._read_checkpoint(io.BytesIO(raw)), data)
+            self.assertLess(sum(len(c.args[0]) for c in loads.call_args_list), len(raw))
+            for invalid in (raw[:-2] + b',]}', raw.replace(b'},{"other":', b'}{"other":', 1), raw[:-2]):
+                with self.assertRaises(ValueError):
+                    snap._read_checkpoint(io.BytesIO(invalid))
+
     def test_nested_markers_and_split_utf8_in_existing_checkpoint(self):
         expected = fixture(101)
         raw = encode(expected)
@@ -56,6 +72,59 @@ class InspectorLoadTests(unittest.TestCase):
                 snap._SNAPSHOT_PATH.write_bytes(data)
                 self.assertFalse(snap._load_disk())
                 self.assertEqual(snap._CACHE['rows'], ['last good'])
+
+
+@unittest.skipUnless(sys.platform.startswith('linux'), 'Linux helper')
+class OverlayLoadTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        for setting in (patch.object(snap, '_SNAPSHOT_PATH', Path(directory.name) / 'snapshot.gz'),
+                        patch.object(snap, '_HELPER_MIN', 0),
+                        patch.object(snap, '_CACHE', {'rows': ['previous']}),
+                        patch.dict(snap._STATE, ready=False, lastError=''),
+                        patch.dict(os.environ, SBB_RELEASE_STANDBY='0')):
+            setting.start()
+            self.addCleanup(setting.stop)
+        self.base = fixture(355)
+        for i, row in enumerate(self.base['rows']):
+            row.update(eventId=str(i), league='NBA')
+        stamps = {r['canonicalEventKey']: 'one' for r in self.base['rows']}
+        self.base['stamps'] = stamps
+        self.assertTrue(snap._persist(self.base))
+        changed = {r['canonicalEventKey']: dict(r, title='update 🎤' * 90) for r in self.base['rows'][1:]}
+        payload = dict(self.base, stamps=dict.fromkeys(changed, 'two'), generatedAt=2,
+                       checkpointAt=1, total=len(changed))
+        snap._persist_overlay(payload, changed, ['NBA:0'], None)
+
+    def test_real_helper_inline_and_disabled_standby_are_equivalent(self):
+        self.assertTrue(snap._load_disk())
+        self.assertEqual(snap._STATE['checkpointMode'], 'batched')
+        self.assertEqual(snap._STATE['overlayMode'], 'batched')
+        self.assertEqual(snap._STATE['loadPhase'], 'complete')
+        self.assertEqual(snap._STATE['loadRows'], 355)
+        self.assertEqual(snap._STATE['overlayRows'], 355)
+        self.assertNotIn('NBA:0', snap._CACHE['stamps'])
+        self.assertEqual(len(snap._CACHE['rows']), 354)
+        loaded = snap._CACHE
+        for standby in ('0', '1'):
+            with patch.dict(os.environ, SBB_RELEASE_STANDBY=standby), patch.object(
+                    snap, '_helper_stream', side_effect=OSError('disabled')) as helper:
+                self.assertTrue(snap._load_disk())
+                self.assertEqual(helper.call_count, 0 if standby == '1' else 2)
+                self.assertEqual(snap._CACHE, loaded)
+
+    def test_partial_stream_cannot_publish_incomplete_data(self):
+        with closing(sqlite3.connect(snap._overlay_path())) as db, db:
+            db.execute("UPDATE changes SET data=? WHERE event='NBA:354'", (b'bad crc',))
+        self.assertTrue(snap._load_disk())
+        self.assertEqual(snap._CACHE['rows'], self.base['rows'])
+        self.assertIn('unreadable', snap._STATE['lastError'])
+        previous = snap._CACHE
+        snap._SNAPSHOT_PATH.write_bytes(snap._SNAPSHOT_PATH.read_bytes()[:-8])
+        self.assertFalse(snap._load_disk())
+        self.assertEqual(snap._STATE['loadPhase'], 'failed')
+        self.assertIs(snap._CACHE, previous)
 
 
 class RepairTests(unittest.TestCase):

@@ -37,7 +37,7 @@ class RoundupIntegration(unittest.TestCase):
                     load_events=server._hosted_events, fetch=lambda *_: self.fail('unexpected API call'),
                     can_poll=lambda:False, reviews_path=state/'hosted-reviews.json')
                 service.refresh()
-                self.assertEqual(len(service.payload('', 'week')['episodes']),4)
+                self.assertEqual(len(service.payload('', 'week')['episodes']),3)
                 self.assertEqual(len(service.payload('', 'day')['episodes']),3)
                 with patch.object(server, '_HOSTED_ROUNDUPS', service), \
                      patch.object(repo, 'catalog_events', side_effect=AssertionError('viewer hit database')), \

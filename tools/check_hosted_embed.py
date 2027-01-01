@@ -7,7 +7,7 @@ import os
 from playwright.sync_api import sync_playwright
 
 ORIGIN = 'https://jonathanjoelneptune.github.io/sports-big-board/media-audit-probe.html'
-TESTS = [('U6M0izzAsqM', 384, 554), ('sLwd7GY7wnA', 324, 448), ('vaqYq6vmN9k', 0, 20)]
+TESTS = [('M-4_Dk5Gcg0', 55, 161), ('OC25pRgsEsw', 345, 607), ('sLwd7GY7wnA', 324, 448), ('bs-jrOS0wls', 0, 20)]
 SCRIPT = """
 async ([id,start,end])=>{
     const tag=document.createElement('script');

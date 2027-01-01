@@ -14,8 +14,10 @@ from sbb.gold_chapters import ESPN, SILVER_CHANNELS
 from sbb.media_classifier import is_commentary
 
 DAY = '2026-12-06'
-VID = 'U6M0izzAsqM'
-SEED = next(ep for ep in json.loads((ROOT/'data/hosted-roundups.json').read_text()) if ep['id']==VID)
+VID = 'DemoShow123'
+SEED = dict(id=VID, league='NFL', program='SportsCenter with Scott Van Pelt',channelId=ESPN,
+            gameDate=DAY, season=2026, week=13, title='SC with SVP · NFL Week 13 · 2026',
+            description='0:00 Texans vs. Steelers\n2:44 Interview\n6:24 Bills vs. Patriots\n9:14 49ers vs. Giants\n12:15 Jaguars vs. Bears')
 
 
 def video():
@@ -81,6 +83,41 @@ class Segments(unittest.TestCase):
         self.reviews.write_text(json.dumps({VID:{'chapters':{key:{'revoked':True}}}}))
         self.assertNotIn('reviewUntil',self.get()[0]['chapters'][1])
         self.assertEqual(len(self.calls),5)
+
+    def test_verified_nfl_feed_monday_highlights_and_following_interview(self):
+        self.service._seed_path = ROOT/'data/hosted-roundups.json'
+        self.events = [dict(event('NFL','401873155','New York Giants','Detroit Lions'),date='2026-12-28',week=16)]
+        self.item.update(id='M-4_Dk5Gcg0')
+        self.item['snippet'].update(title='Highlights on MNF | SC with SVP',channelId=_UPLOADS['NFL'],
+            publishedAt='2026-12-29T05:15:00Z',description='0:00 Intro\n0:55 Highlights from Giants vs. Lions\n2:41 Analysts join')
+        def feed(endpoint,params):
+            return dict(items=[self.item]) if endpoint=='videos' else self.fetch(endpoint,params)
+        self.service._fetch = feed
+        self.service._can_poll = lambda:False
+        day = '2026-12-28'
+        self.service.refresh()
+        self.assertFalse(self.service.payload(day,'game')['episodes'])
+        self.service._can_poll = lambda:True
+        self.service.refresh()
+        [show] = self.service.payload(day,'game')['episodes']
+        [clip] = show['chapters']
+        self.assertEqual((clip['canonicalEventKey'],clip['startSeconds'],clip['endSeconds']),('NFL:401873155',55,161))
+        self.assertEqual(show['source'],'NFL on ESPN')
+        self.assertNotIn('recapTier',clip)
+
+    def test_overnight_nfl_feed_needs_two_recent_same_slate_matches(self):
+        for row in self.events:
+            row.update(date='2026-12-27',week=16)
+        self.item['snippet'].update(title='Weekend reaction | SC with SVP',channelId=_UPLOADS['NFL'],
+            publishedAt='2026-12-28T05:15:00Z',description=SEED['description'])
+        self.service.refresh()
+        self.assertEqual(len(self.service.payload('2026-12-27','game')['episodes'][0]['chapters']),3)
+        self.events[1]['completed'] = self.events[2]['completed'] = False
+        self.service.scores_changed('2026-12-27','NFL')
+        self.service.refresh()
+        self.assertFalse(self.service.payload('2026-12-27','game')['episodes'])
+        self.item['status']['privacyStatus'] = 'unlisted'
+        self.assertIsNone(_metadata(self.item,'NFL',time.time()))
 
     def test_invalid_or_undated_shows(self):
         for title in ('Bad Beats | SC with SVP','Interview | SportsCenter with Scott Van Pelt',

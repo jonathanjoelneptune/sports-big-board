@@ -7,6 +7,7 @@ never scan the live 8k+ game / 28k+ asset database.
 """
 from __future__ import annotations
 
+import codecs
 import copy
 import gzip
 import json
@@ -17,7 +18,7 @@ import sys
 import threading
 import time
 import zlib
-from contextlib import closing
+from contextlib import closing, contextmanager
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
@@ -77,30 +78,123 @@ def _summary(repo, old, previous, rows, changed, deleted, incremental):
     return summary
 
 
-def _load_overlay(checkpoint):
-    """Never combine a different checkpoint with a stale or partial overlay."""
-    if not _overlay_path().is_file():
-        return checkpoint
-    with closing(sqlite3.connect(_overlay_path(), timeout=1)) as db:
-        db.execute("BEGIN")
-        header = json.loads(db.execute("SELECT data FROM header WHERE id=1").fetchone()[0])
+# Large overlays may contain thousands of independently compressed updates.
+# Every SQLite and zlib call yields to active application threads. Stream checksummed
+# rows through a private, bounded pipe in larger groups, with no extra disk writes.
+_STREAM_BATCH = 256 * 1024
+_HELPER_MIN = 1024 * 1024
+
+
+def _use_helper(path):
+    return (sys.platform.startswith('linux') and os.environ.get('SBB_RELEASE_STANDBY') != '1'
+            and path.stat().st_size >= _HELPER_MIN)
+
+
+def _overlay_source(path):
+    with closing(sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True, timeout=1)) as db:
+        db.execute('BEGIN')
+        header = db.execute("SELECT data FROM header WHERE id=1").fetchone()
+        if not header:
+            raise ValueError('Missing Inspector overlay header')
+        yield header[0].encode() if isinstance(header[0], str) else header[0]
+        for key, stamp, data in db.execute("SELECT event,stamp,data FROM changes"):
+            yield key, stamp, gzip.decompress(data) if data is not None else None
+
+
+def _write_overlay_batches(path, out):
+    with closing(_overlay_source(path)) as source:
+        out.write(next(source) + b'\n')
+        group = bytearray()
+        for key, stamp, data in source:
+            # The writer stores compact JSON. Escape metadata separately, then
+            # copy each original row without parsing it twice.
+            group.extend(json.dumps([key, stamp]).encode()[:-1] + b',' +
+                         (data if data is not None else b'null') + b'],')
+            if len(group) >= _STREAM_BATCH:
+                out.write(b'[' + group[:-1] + b']\n')
+                group.clear()
+        if group:
+            out.write(b'[' + group[:-1] + b']\n')
+
+
+@contextmanager
+def _helper_stream(path, mode):
+    import socket
+    import subprocess
+    reader, writer = socket.socketpair()
+    args = [sys.executable, '-I', '-S', __file__, mode, str(path)]
+    with reader, writer, subprocess.Popen(args, stdout=writer, stderr=subprocess.DEVNULL) as child:
+        writer.close()
+        reader.settimeout(30)
+        try:
+            with reader.makefile('rb', buffering=_STREAM_BATCH) as stream:
+                yield stream
+            if child.wait(timeout=5):
+                raise ValueError('Failed to read Inspector data')
+        finally:
+            if child.poll() is None:
+                child.kill()
+
+
+def _read_overlay_batches(path):
+    with _helper_stream(path, '--read-overlay') as stream:
+        yield json.loads(stream.readline())
+        for line in stream:
+            yield from json.loads(line)
+
+
+def _inline_overlay(path):
+    with closing(_overlay_source(path)) as source:
+        yield json.loads(next(source))
+        for key, stamp, data in source:
+            yield key, stamp, json.loads(data) if data is not None else None
+
+
+def _merge_overlay(checkpoint, records):
+    with closing(records):
+        header = next(records)
         if header['checkpointAt'] != checkpoint['generatedAt']:
             return checkpoint
         rows = {r['canonicalEventKey']: r for r in checkpoint['rows']}
         stamps = dict(checkpoint['stamps'])
-        for key, stamp, data in db.execute("SELECT event,stamp,data FROM changes"):
-            if data is None:
+        for i, (key, stamp, item) in enumerate(records, 1):
+            if _STOP.is_set():
+                raise InterruptedError("Inspector stopping")
+            if item is None:
+                if stamp is not None:
+                    raise ValueError('Missing Inspector row')
                 rows.pop(key, None)
                 stamps.pop(key, None)
             else:
-                item = json.loads(gzip.decompress(data))
                 if item['canonicalEventKey'] != key or not stamp:
                     raise ValueError('Mismatched Inspector row')
                 rows[key] = item
                 stamps[key] = stamp
+            _STATE['overlayRows'] = i
+            if i % 256 == 0:
+                _beat(_SERVER, "overlay", current=str(i))
         if len(rows) != header['total'] or rows.keys() != stamps.keys():
             raise ValueError('Incomplete Inspector overlay')
         return dict(header, rows=_sorted(rows.values()), stamps=stamps)
+
+
+def _load_overlay(checkpoint):
+    """Never combine a different checkpoint with a stale or partial overlay."""
+    path = _overlay_path()
+    if not path.is_file():
+        return checkpoint
+    if _use_helper(path):
+        try:
+            _STATE['overlayMode'] = 'batched'
+            return _merge_overlay(checkpoint, _read_overlay_batches(path))
+        except Exception:
+            if _STOP.is_set():
+                raise
+            # If this installation disallows a helper, retain the same validated
+            # recovery path. Any partially merged view was local to the call.
+            _STATE['overlayRows'] = 0
+    _STATE['overlayMode'] = 'inline'
+    return _merge_overlay(checkpoint, _inline_overlay(path))
 
 
 def _persist_overlay(payload, changed, deleted, previous):
@@ -154,52 +248,95 @@ def _read_checkpoint(fh):
     except json.JSONDecodeError:
         # The first "rows" belonged to a different, nested object.
         return json.loads(meta + marker + rest + fh.read())
+    # Decode each object once regardless of key order or nested fields. Keep
+    # only the unfinished suffix and grow geometrically for oversized rows.
     rows = []
+    utf8 = codecs.getincrementaldecoder('utf-8')()
+    decode = json.JSONDecoder().raw_decode
+    buf = utf8.decode(rest)
+    need_row = True
+    final = False
     while True:
         if _STOP.is_set():
             raise InterruptedError("Inspector stopping")
-        chunk = fh.read(_CHECKPOINT_BLOCK)
-        if not chunk:
-            # Require the closing object as well as the array. gzip has also
-            # validated the stream checksum by this point.
-            tail = json.loads(b'{"rows":[' + rest)
-            rows.extend(tail.pop('rows'))
-            result.update(tail)
-            if 'total' in result and len(rows) != int(result['total']):
-                raise ValueError("Incomplete Inspector snapshot")
-            result['rows'] = rows
-            return result
-        rest.extend(chunk)
-        # A split hint, never the parser. A nested date field cannot form a
-        # complete top-level array, so retry an earlier boundary in that case.
-        end = len(rest)
-        for _ in range(4):
-            end = rest.rfind(b'},{"date":', 0, end)
-            if end < 0:
-                break
-            try:
-                batch = json.loads(b'[' + rest[:end+1] + b']')
-            except json.JSONDecodeError:
+        pos = 0
+        while pos < len(buf):
+            if buf[pos] in ' \r\n\t':
+                pos += 1
                 continue
-            rows.extend(batch)
-            del rest[:end+2]
-            break
+            if buf[pos] == ']':
+                if need_row and rows:
+                    raise ValueError("Trailing comma in Inspector snapshot")
+                tail = json.loads('{"rows":[' + buf[pos:] + utf8.decode(fh.read(), final=True))
+                tail.pop('rows')
+                result.update(tail)
+                if 'total' in result and len(rows) != int(result['total']):
+                    raise ValueError("Incomplete Inspector snapshot")
+                result['rows'] = rows
+                return result
+            if not need_row:
+                if buf[pos] != ',':
+                    raise ValueError("Missing comma between Inspector rows")
+                pos += 1
+                need_row = True
+                continue
+            if buf[pos] != '{':
+                raise ValueError("Invalid Inspector row")
+            try:
+                item, end = decode(buf, pos)
+            except json.JSONDecodeError:
+                if final:
+                    raise
+                break
+            rows.append(item)
+            if len(rows) % 256 == 0:
+                _STATE['loadRows'] = len(rows)
+                _beat(_SERVER, 'checkpoint-load', current=str(len(rows)))
+            pos = end
+            need_row = False
+        if final:
+            raise ValueError("Missing end of Inspector snapshot")
+        buf = buf[pos:]
+        chunk = fh.read(max(_CHECKPOINT_BLOCK, len(buf)))
+        final = not chunk
+        buf += utf8.decode(chunk, final=final)
+
+
+def _load_checkpoint():
+    if _use_helper(_SNAPSHOT_PATH):
+        try:
+            _STATE['checkpointMode'] = 'batched'
+            with _helper_stream(_SNAPSHOT_PATH, '--read-checkpoint') as stream:
+                return _read_checkpoint(stream)
+        except Exception:
+            if _STOP.is_set():
+                raise
+            _STATE['loadRows'] = 0
+    _STATE['checkpointMode'] = 'inline'
+    with gzip.open(_SNAPSHOT_PATH, "rb") as fh:
+        return _read_checkpoint(fh)
 
 
 def _load_disk():
     global _CACHE
     try:
         started = time.perf_counter()
-        with gzip.open(_SNAPSHOT_PATH, "rb") as fh:
-            payload = _read_checkpoint(fh)
+        _STATE.update(loadPhase='checkpoint', loadRows=0, overlayRows=0, overlayMode='none', loadError='')
+        _beat(_SERVER, 'checkpoint-load', current='0')
+        payload = _load_checkpoint()
         if not isinstance(payload, dict) or not isinstance(payload.get("rows"), list):
-            return False
+            raise ValueError("Invalid Inspector snapshot")
         checkpoint_at = payload['generatedAt']
+        base_done = time.perf_counter()
+        _STATE.update(loadPhase='overlay', loadRows=len(payload['rows']),
+                      checkpointMs=round((base_done - started) * 1000, 1))
+        _beat(_SERVER, 'overlay', current='0')
         try:
             payload = _load_overlay(payload)
         except (OSError, sqlite3.Error, ValueError, TypeError, KeyError, EOFError, zlib.error):
             # Keep the last complete checkpoint and rebuild the damaged overlay.
             _STATE['lastError'] = 'Inspector overlay unreadable; recovering from checkpoint'
+        _STATE.update(loadPhase='validating', overlayMs=round((time.perf_counter() - base_done) * 1000, 1))
         # A classifier change does not touch the catalog or its revision stamps.
         # Only the hosted chapter service can now grant Gold. Keep the merged
         # rows for overlay accounting, but never publish stale entries or totals.
@@ -230,8 +367,11 @@ def _load_disk():
             _STATE["generatedAt"] = _CACHE["generatedAt"]
             _STATE["rows"] = len(_CACHE["rows"]) - len(legacy)
             _STATE["loadMs"] = round((time.perf_counter() - started) * 1000, 1)
+            _STATE["loadPhase"] = "complete"
         return True
-    except Exception:
+    except Exception as exc:
+        _STATE.update(loadPhase='missing' if isinstance(exc, FileNotFoundError) else 'failed',
+                      loadError=type(exc).__name__)
         return False
 
 
@@ -605,3 +745,13 @@ def diagnostics():
 
 
 __all__ = ["VERSION", "install", "diagnostics"]
+
+# Isolated, read-only entry points. Executed as a script to avoid importing
+# the server package or starting any of its background workers.
+if __name__ == "__main__" and len(sys.argv) == 3:
+    if sys.argv[1] == "--read-overlay":
+        _write_overlay_batches(Path(sys.argv[2]), sys.stdout.buffer)
+    elif sys.argv[1] == "--read-checkpoint":
+        import shutil
+        with gzip.open(sys.argv[2], 'rb') as stream:
+            shutil.copyfileobj(stream, sys.stdout.buffer, _STREAM_BATCH)
