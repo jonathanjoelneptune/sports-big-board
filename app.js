@@ -543,7 +543,6 @@ function formatScoreDateLabel(date){
 }
 function topDateControlLabel(date){
   const today=localDateISO(0);
-  if(date===today) return 'SELECT DATE';
   try{
     const [y,m,d]=String(date).split('-').map(Number);
     const dt=new Date(y,m-1,d,12,0,0,0);
@@ -760,6 +759,7 @@ function gameCenterSelectionFromScoreMatch(match){
 function scheduleLaunchGameCenterPopulate(){
   const generation=++launchGameCenterGeneration;
   const delays=[120,900,2400,5200];
+  let opened=false;
   delays.forEach((delay,attempt)=>setTimeout(()=>{
     if(generation!==launchGameCenterGeneration || !sportsBigBoardStarted) return;
     const item=clip(currentIndex);
@@ -773,8 +773,12 @@ function scheduleLaunchGameCenterPopulate(){
     // The splash owns the clean pre-launch state. Once Play is pressed, the current
     // broadcast game should own Game Center as well. Re-run the local resolver after
     // scores have had time to finish warming so a sparse first pass gets enriched.
-    window.SBB_INFO_DRAWER?.resetAutomaticSuppression?.();
-    window.SBB_INFO_DRAWER?.open?.('game-center',{automatic:true});
+    // The delayed retries enrich data. Only the first successful launch opens
+    // the pane, respecting an intervening manual close or change of tabs.
+    if(!opened && window.SBB_INFO_DRAWER?.activeTab==='game-center'){
+      opened=true;
+      window.SBB_INFO_DRAWER?.open?.('game-center',{automatic:true});
+    }
     if(attempt>0) window.SBB_GAME_CENTER_VIEW?.load?.(selected,{force:true,background:true});
   },delay));
 }
@@ -806,7 +810,10 @@ function startSportsBigBoardExperience(){
   document.body.classList.add('sbb-experience-started');
   try{ window.SBB_SOUNDTRACK?.startExperience?.(soundtrackPlaybackClipKey()); }catch(_){}
   const launch=$('launchScreen');
+  $('app-shell').inert=false;
   if(launch){
+    launch.inert=true;
+    $('currentTitle')?.focus({preventScroll:true});
     launch.classList.add('is-dismissed');
     launch.setAttribute('aria-hidden','true');
     setTimeout(()=>launch.remove(),420);
@@ -835,14 +842,18 @@ function wireLaunchScreen(){
   if(!btn||btn.dataset.wired) return;
   btn.dataset.wired='1';
   btn.addEventListener('click',startSportsBigBoardExperience);
+  $('browseGameDate')?.addEventListener('click',openScoreDatePicker);
+  // Keep the team and its rank readable when an optional crest fails to load.
+  $('leagueViewRoot')?.addEventListener('error',event=>{
+    if(event.target.matches?.('img[alt=""]'))event.target.style.visibility='hidden';
+  },true);
 }
 window.SBB_START=Object.freeze({start:startSportsBigBoardExperience,get started(){return sportsBigBoardStarted;}});
-let brandTapCount=0, brandTapTimer=null;
 function setDiagnosticsVisible(visible){
   document.body.classList.toggle('diagnostics-off',!visible);
   document.body.classList.toggle('broadcast-mode',!visible);
-  try{ localStorage.setItem('sbb-diagnostics-visible',visible?'1':'0'); }catch(_){}
-  const brand=document.querySelector('.brand'); if(brand) brand.title=visible?'Diagnostics ON • click 5× to hide':'Broadcast view • click 5× to show diagnostics';
+  syncStickyHeaderHeight();
+  window.dispatchEvent(new Event('sbb:workspace-resize'));
 }
 
 function syncStickyHeaderHeight(){
@@ -861,14 +872,9 @@ function wireStickyControlBar(){
   }
 }
 function wireDiagnosticsToggle(){
-  const brand=document.querySelector('.brand'); if(!brand||brand.dataset.diagWired) return; brand.dataset.diagWired='1'; brand.style.cursor='pointer';
-  brand.addEventListener('click',()=>{ clearTimeout(brandTapTimer); brandTapCount++; brandTapTimer=setTimeout(()=>brandTapCount=0,1800); if(brandTapCount>=5){ brandTapCount=0; clearTimeout(brandTapTimer); setDiagnosticsVisible(document.body.classList.contains('diagnostics-off')); } });
-  let initial=true;
-  try{
-    const saved=localStorage.getItem('sbb-diagnostics-visible');
-    if(saved==='0') initial=false;
-  }catch(_){}
-  setDiagnosticsVisible(initial);
+  // Dev Mode owns both the five-click gesture and its session state.
+  setDiagnosticsVisible(window.SBB_DEV_MODE?.isEnabled?.()===true);
+  window.addEventListener('sbb:dev-mode',e=>setDiagnosticsVisible(e.detail?.enabled===true));
 }
 function wireFavoriteTeamsUi(){
   const btn=[...document.querySelectorAll('.left-rail .nav')].find(x=>/My Teams/i.test(x.textContent||''));
@@ -3820,7 +3826,7 @@ function formatRelativeAge(ms){
 }
 function formatPostedLine(item){
   const ms=publishedTimeMs(item);
-  if(!ms) return 'Posted time unavailable';
+  if(!ms) return '';
   const d=new Date(ms);
   const time=d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
   const now=new Date();
@@ -4085,6 +4091,12 @@ function restoreManualRecapBase(){
 }
 function renderMetadata(){
   const item = clip(currentIndex);
+  if(!item)return;
+  const waiting=$('waitingForGame');
+  if(waiting&&!waiting.hidden){
+    if(waiting.contains(document.activeElement))$('currentTitle')?.focus({preventScroll:true});
+    waiting.hidden=true;
+  }
   const curatedMeta=!!item?.__sbbCuratedOverride;
   if(curatedMeta)try{markScoreClickStage('CURATED_METADATA_START',userPlaybackSession?.match||item,{mediaKey:playbackItemKey(item)});}catch(_){}
   if(item&&!isContextItem(item)&&!isTopPlaysItem(item)&&!item.eventType) focusScoreRibbonForGame(item,{force:false});
@@ -4093,7 +4105,12 @@ function renderMetadata(){
   $('currentLeague').classList.toggle('top-plays-badge',isTopPlaysItem(item));
   $('currentLeague').classList.toggle('gold-recap-badge',isGoldRecap(item));
   $('currentLeague').title=isGoldRecap(item)?'Commentary recap':'';
-  $('currentTitle').textContent = displayProgramTitle(item);
+  const fullTitle=displayProgramTitle(item);
+  $('currentTitle').textContent = programMatchupPrefix(item) || fullTitle;
+  $('currentTitle').title=fullTitle;
+  const category=$('currentKind');
+  if(category)category.textContent=isContextItem(item)?'Game Center':isTopPlaysItem(item)?'':
+    ({green:'Recap',extended:'Extended recap',gold:'Commentary',blue:'Highlights'})[recapTier(item)]||'';
   $('currentSubtitle').textContent = item.subtitle;
   if($('currentPosted')) $('currentPosted').textContent=formatPostedLine(item);
   if($('currentDuration')){
@@ -4319,6 +4336,7 @@ function setPlaybackUi(mode){
   const badge = $('onAirBadge');
   if(!btn || !badge) return;
 
+  badge.dataset.playback=mode;
   btn.classList.remove('is-buffering');
   setVideoLoadingOverlay(mode==='buffering'||mode==='starting',mode==='buffering'?'Buffering video…':'Loading video…');
   if(mode === 'playing'){
@@ -4471,6 +4489,9 @@ $('bumperToggle').onclick = () => {
   $('bumperToggle').textContent = `Bumper: ${bumperMode[0].toUpperCase()+bumperMode.slice(1)}`;
 };
 document.addEventListener('keydown', e => {
+  if(!sportsBigBoardStarted || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey ||
+     e.target?.closest?.('input,select,textarea,[contenteditable],video,[role="dialog"]')) return;
+  if(e.code==='Space' && e.target?.closest?.('button,a')) return;
   if(e.code==='Space'){ e.preventDefault(); $('playBtn').click(); }
   if(e.code==='ArrowRight') $('nextBtn').click();
   if(e.code==='ArrowLeft') $('prevBtn').click();

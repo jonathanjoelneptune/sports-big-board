@@ -1,33 +1,68 @@
 <!doctype html>
 <html lang="en">
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PocketReplay</title>
-<link rel="manifest" href="manifest.json">
-<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHJlY3Qgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4IiByeD0iMTAiIGZpbGw9IiMxNjEyMTEiLz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSg0IDQpIHNjYWxlKDEuNjUpIiBzdHJva2U9IiNmMmMxN2QiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBmaWxsPSJub25lIj48cGF0aCBkPSJNMyAxMGE5IDkgMCAxIDEgMiA4TTMgNHY2aDYiLz48cGF0aCBmaWxsPSIjZjJjMTdkIiBzdHJva2U9Im5vbmUiIGQ9Ik0xMCA3LjV2OWw3LTQuNXoiLz48L2c+PC9zdmc+">
-<meta name="theme-color" content="#171311">
-<link rel="stylesheet" href="player.css?v=0.1.0">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PocketReplay</title>
+  <link rel="manifest" href="manifest.json?v=0.2.0">
+  <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCI+PHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjQwIiByeD0iOCIgZmlsbD0iIzEwMTIxNCIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDQgNikiIGZpbGw9IiNmZjc3NGEiIGQ9Ik0wIDI1IDggM2g1TDUgMjV6bTkgMEwxNyAzbDE1IDExeiIvPjwvc3ZnPg==">
+  <meta name="theme-color" content="#101214">
+  <link rel="stylesheet" href="player.css?v=0.2.0">
+</head>
 <body>
-<section id="desk" aria-label="PocketReplay">
-<video muted playsinline preload="none" aria-label="Game recap"></video>
-<img alt="" id="cover">
-<div class="shade fades"></div>
-<div class="top fades"><div class="brand"><svg viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/><path fill="currentColor" stroke="none" d="M10 7.5v9l7-4.5z"/></svg>Pocket<span>Replay</span></div>
-<button id="full" title="Fullscreen (F)" aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3h6v6M21 15v6H15M3 15v6H9"/></svg></button><button id="list" aria-expanded="false" aria-controls="queue"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Games <span id="count"></span></button></div>
-<div id="notice" role="status"></div>
-<div class="bottom fades">
-<div class="kicker"><i></i><span id="tag"></span></div><h1 id="title"></h1>
-<div class="transport">
-<button aria-label="Previous game" id="prev"><svg viewBox="0 0 24 24"><path d="M5 5v14M19 5 8 12l11 7z" fill="currentColor"/></svg></button>
-<button id="play" aria-label="Play"></button>
-<button aria-label="Next game" id="next"><svg viewBox="0 0 24 24"><path d="M19 5v14M5 5l11 7-11 7z" fill="currentColor"/></svg></button>
-<span id="at">0:00</span><input id="scrub" type="range" aria-label="Seek" min="0" max="1" step="0.1" value="0"><span id="end">0:00</span>
-<button id="mute" aria-label="Toggle sports sound"></button>
-</div></div>
-<aside hidden id="queue"><header><div><h2>Scores &amp; recaps</h2></div><button id="close" aria-label="Close games"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button></header><div id="dateControls"><input type="date" id="day" aria-label="Score date"><button id="today">Today</button><button id="yesterday">Yesterday</button><button id="retry">Refresh</button></div>
-<p role="status" id="status"></p>
-<div id="rows"></div>
-<a id="link" href="../../index.html" target="_blank" rel="noopener">Open the full Sports Big Board &#8599;&#65038;</a></aside>
-</section>
+<main id="desk" tabindex="-1" aria-label="PocketReplay">
+  <video muted playsinline preload="none" aria-label="Game recap"></video>
+  <img alt="" id="cover">
+  <div class="chrome">
+    <header class="top">
+      <div class="brand">
+        <svg aria-hidden="true" viewBox="0 0 32 28"><path d="M0 25 8 3h5L5 25zm9 0L17 3l15 11z"/></svg>
+        PocketReplay
+      </div>
+      <button id="list" aria-expanded="false" aria-haspopup="dialog" aria-controls="queue" title="Browse games (G)">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M3 6h1m-1 6h1m-1 6h1"/></svg>
+        Games <span id="count"></span>
+      </button>
+    </header>
+    <div id="notice" role="status"></div>
+    <footer class="bottom">
+      <div id="tag"></div>
+      <h1 id="title"></h1>
+      <div class="transport">
+        <button aria-label="Previous game" title="Previous game (←)" id="prev"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5v14M19 5 8 12l11 7z" fill="currentColor"/></svg></button>
+        <button id="play" aria-label="Play"></button>
+        <button aria-label="Next game" title="Next game (→)" id="next"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M19 5v14M5 5l11 7-11 7z" fill="currentColor"/></svg></button>
+        <div class="timeline">
+          <span id="at">0:00</span>
+          <input id="scrub" type="range" aria-label="Seek" min="0" max="1" step="0.1" value="0">
+          <span id="end">0:00</span>
+        </div>
+        <button id="mute" aria-label="Sound"></button>
+        <button id="full" title="Fullscreen (F)" aria-label="Fullscreen"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V3H9M15 3h6v6M21 15v6H15M3 15v6H9"/></svg></button>
+      </div>
+    </footer>
+  </div>
+  <dialog hidden id="queue" aria-labelledby="heading">
+    <div class="drawer">
+      <header>
+        <h2 id="heading">Scores &amp; recaps</h2>
+        <button id="close" autofocus aria-label="Close games" title="Close games (Esc)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+      </header>
+      <div id="dateControls">
+        <button id="today">Today</button>
+        <button id="yesterday">Yesterday</button>
+        <input type="date" id="day" aria-label="Score date">
+        <button id="retry" aria-label="Refresh scores" title="Refresh scores"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/></svg></button>
+      </div>
+      <p role="status" id="status"></p>
+      <div id="rows" role="region" aria-label="Games by league" tabindex="0"></div>
+      <a id="link" href="../../index.html" target="_blank" rel="noopener">Open Sports Big Board
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5H7M19 5v12"/></svg>
+      </a>
+    </div>
+  </dialog>
+</main>
 <script src="../../config.js"></script>
-<script src="player.js?v=0.1.0"></script>
-</body></html>
+<script src="player.js?v=0.2.0"></script>
+</body>
+</html>

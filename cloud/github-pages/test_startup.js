@@ -30,6 +30,8 @@ async function run(browser, early) {
   const hold = new Promise(resolve => {release=resolve;});
   page.on('pageerror', e=>errors.push(e.message));
   await page.addInitScript(()=>{
+    // A stale diagnostic preference must never override the viewer default.
+    localStorage.setItem('sbb-diagnostics-visible','1');
     window.beforeStart = 0;
     document.addEventListener('play', ev=>{
       if(ev.target.tagName==='VIDEO'&&!window.SBB_START?.started)window.beforeStart++;
@@ -71,7 +73,12 @@ async function run(browser, early) {
       await page.waitForFunction(()=>document.getElementById('launchWarmProgressPct').textContent==='100%');
       assert.equal(await page.evaluate(()=>nativeEl(activeSlot).paused && nativeEl(activeSlot).readyState>=3),true);
     }
-    await page.locator('#launchPlayBtn').click();
+    assert.equal(await page.locator('#app-shell').evaluate(n=>n.inert),true);
+    if(!early){
+      assert.match(await page.locator('#launchTitle').textContent(),/Ravens.*Bengals/i);
+      await page.locator('#launchPlayBtn').focus();
+      await page.keyboard.press('Space');
+    } else await page.locator('#launchPlayBtn').click();
     release();
     await page.waitForFunction(()=>{
       const v=nativeEl(activeSlot);
@@ -87,6 +94,28 @@ async function run(browser, early) {
     assert.equal(await page.evaluate(()=>scoreBrowseDate===localDateISO(0)&&clip(currentIndex).gameDate===localDateISO(-1)),true);
     if(!requests.includes('/api/espn/scoreboard'))await page.waitForRequest(r=>new URL(r.url()).pathname==='/api/espn/scoreboard');
     assert(!requests.some(x=>['/api/history/audit','/api/history/media-sources','/api/browse/participants'].includes(x)));
+    assert.equal(await page.locator('#app-shell').evaluate(n=>n.inert),false);
+    assert.equal(await page.locator('.sport-feed-diagnostics').isVisible(),false);
+    assert.equal(await page.locator('#coveragePipeline').isVisible(),false);
+    if(!early){
+      // Exercise the actual gesture so a second brand handler cannot mask a regression.
+      const brand=page.locator('.top-nav-header .brand');
+      await brand.click({clickCount:5});
+      assert.equal(await page.locator('#coveragePipeline').isVisible(),true);
+      await brand.click({clickCount:5});
+      assert.equal(await page.locator('#coveragePipeline').isVisible(),false);
+      for(const width of [960,393,320]){
+        await page.setViewportSize({width,height:780});
+        await page.waitForFunction(()=>document.documentElement.scrollWidth<=innerWidth);
+        const boxes=await page.evaluate(()=>['#currentTitle','#playBtn','#nextBtn'].map(sel=>{
+          const {left,right,top,bottom}=document.querySelector(sel).getBoundingClientRect();
+          return {left,right,top,bottom};
+        }));
+        const [title,play]=boxes;
+        assert(boxes.every(r=>r.left>=0&&r.right<=width&&r.right>r.left),'Controls fit at '+width);
+        assert(title.right<=play.left||title.bottom<=play.top,'Title clears controls at '+width);
+      }
+    }
     assert.deepEqual(errors,[]);
     console.log('PASS MLB 429, '+(early?'early Start':'buffered Start')+', fallback, decoded frames, pause, resume, no hidden audits');
   } finally {

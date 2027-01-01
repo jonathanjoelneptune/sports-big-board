@@ -228,6 +228,12 @@
 
   function tuningSummary(){return `height=${tuning.height}px | font=${tuning.fontSize}px | lines=${tuning.lines} | speed=${tuning.speed}px/s | gap=${tuning.gap}px`;}
   function syncDevControls(){
+    const motion=document.getElementById('tickerMotion');
+    if(motion){
+      motion.dataset.paused=String(userPaused);
+      motion.title=userPaused?'Resume headlines':'Pause headlines';
+      motion.setAttribute('aria-label',motion.title);
+    }
     const pairs=[['sportsTickerHeight',tuning.height,'sportsTickerHeightValue',`${tuning.height}px`],['sportsTickerFontSize',tuning.fontSize,'sportsTickerFontSizeValue',`${tuning.fontSize}px`],['sportsTickerSpeed',tuning.speed,'sportsTickerSpeedValue',`${tuning.speed}px/s`],['sportsTickerGap',tuning.gap,'sportsTickerGapValue',`${tuning.gap}px`]];for(const [id,value,outId,label] of pairs){const input=document.getElementById(id),out=document.getElementById(outId);if(input)input.value=String(value);if(out)out.textContent=label;}
     const lines=document.getElementById('sportsTickerLines');if(lines)lines.value=String(tuning.lines);const summary=document.getElementById('sportsTickerTuningSummary');if(summary)summary.textContent=tuningSummary();const pause=document.getElementById('sportsTickerPauseBtn');if(pause)pause.textContent=userPaused?'RESUME TICKER':'PAUSE TICKER';
   }
@@ -235,7 +241,13 @@
   function scheduleGeometryRebuild(){clearTimeout(geometryTimer);geometryTimer=setTimeout(()=>{if(currentRows.length)renderOwned(currentRows,currentSource,{restart:true});},110);}
   function setTuning(patch={}){const before={...tuning};tuning=normalizeTuning({...tuning,...patch});applyTuningCss(true);const geometryChanged=before.fontSize!==tuning.fontSize||before.lines!==tuning.lines||before.gap!==tuning.gap;if(geometryChanged)scheduleGeometryRebuild();else if(before.speed!==tuning.speed&&tickerAnimation){const p=animationProgress();startCompositorAnimation(p);}return {...tuning};}
   function resetTuning(){tuning={...DEFAULT_TUNING};userPaused=false;applyTuningCss(true);scheduleGeometryRebuild();return {...tuning};}
-  function bindPauseControls(){const track=document.getElementById('keyInfoTrack');if(!track||track.dataset.sbbTickerPauseBound==='1')return;track.dataset.sbbTickerPauseBound='1';track.addEventListener('pointerenter',()=>{hoverPaused=true;syncAnimationPause();},{passive:true});track.addEventListener('pointerleave',()=>{hoverPaused=false;syncAnimationPause();},{passive:true});track.addEventListener('focusin',()=>{focusPaused=true;syncAnimationPause();});track.addEventListener('focusout',()=>{focusPaused=false;syncAnimationPause();});document.addEventListener('visibilitychange',syncAnimationPause);}
+  function bindPauseControls(){const track=document.getElementById('keyInfoTrack');if(!track||track.dataset.sbbTickerPauseBound==='1')return;track.dataset.sbbTickerPauseBound='1';
+    document.getElementById('tickerMotion')?.addEventListener('click',()=>{
+      userPaused=!userPaused;
+      syncAnimationPause();
+    });
+    window.matchMedia?.('(prefers-reduced-motion: reduce)')?.addEventListener?.('change',syncAnimationPause);
+    track.addEventListener('pointerenter',()=>{hoverPaused=true;syncAnimationPause();},{passive:true});track.addEventListener('pointerleave',()=>{hoverPaused=false;syncAnimationPause();},{passive:true});track.addEventListener('focusin',()=>{focusPaused=true;syncAnimationPause();});track.addEventListener('focusout',()=>{focusPaused=false;syncAnimationPause();});document.addEventListener('visibilitychange',syncAnimationPause);}
 
   function bindDevControls(){
     const bindings=[['sportsTickerHeight','input',v=>({height:Number(v)})],['sportsTickerFontSize','input',v=>({fontSize:Number(v)})],['sportsTickerLines','change',v=>({lines:Number(v)})],['sportsTickerSpeed','input',v=>({speed:Number(v)})],['sportsTickerGap','input',v=>({gap:Number(v)})]];for(const [id,event,patch] of bindings){const el=document.getElementById(id);if(!el||el.dataset.sbbTickerTuneBound==='1')continue;el.dataset.sbbTickerTuneBound='1';el.addEventListener(event,()=>setTuning(patch(el.value)));}

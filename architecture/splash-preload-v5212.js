@@ -79,7 +79,11 @@
     if(state.status===code&&lastMessage===message){updateProgress(code);return;}
     lastMessage=String(message||'');state.lastMessage=lastMessage;state.status=code;
     const el=launchStatus();if(el){el.textContent=lastMessage;el.dataset.state=code;}
-    const hint=document.getElementById('launchHint');if(hint)hint.textContent=lastMessage;
+    const hint=document.getElementById('launchHint');
+    if(hint)hint.textContent=code==='TIMEOUT'?'Video is taking longer. Open the board to browse scores.':
+      code==='READY'?'':code==='WAITING_FOR_PROGRAM'?'Loading games…':'Getting your first video ready…';
+    const action=document.getElementById('launchAction');
+    if(action)action.textContent=code==='TIMEOUT'?'Open board':action.dataset.label||'Open board';
     updateProgress(code);
     const btn=launchButton();if(btn)btn.classList.toggle('sbb-launch-media-ready',code==='READY');
     document.documentElement.dataset.sbbSplashPreload=code.toLowerCase();
@@ -247,6 +251,38 @@
     }catch(err){state.error=`${err?.name||'Error'}: ${err?.message||err}`;status('Preparing first video…','WAITING_FOR_PLAYER');return false;}
   }
 
+  // Reflect the selected clip without requesting another feed or starting media.
+  function presentProgram(item){
+    const title=document.getElementById('launchTitle');
+    const edition=document.getElementById('launchEdition');
+    const action=document.getElementById('launchAction');
+    const poster=document.getElementById('launchPoster');
+    if(!title||!edition||!action||!poster)return;
+    const matchup=programMatchupPrefix(item);
+    const [away,home]=matchup.split(' vs ');
+    if(away&&home){
+      const versus=document.createElement('span');
+      versus.textContent=' vs ';
+      title.replaceChildren(away,versus,home);
+    }else title.textContent=item.title||'Game day';
+    const day=/^\d{4}-\d{2}-\d{2}$/.test(item.date)?new Date(item.date+'T12:00:00'):null;
+    const date=day&&Number.isFinite(+day)?day.toLocaleDateString(undefined,{month:'short',day:'numeric'}):'';
+    const length=formatDuration(item.durationSeconds??item.duration);
+    edition.textContent=[item.league,date,length].filter(Boolean).join('  /  ')||'Up first';
+    const kind={gold:'commentary',green:'recap',extended:'extended recap'}[recapTier(item)]||'highlights';
+    action.dataset.label=isContext(item)?'Open board':isTopPlaysItem(item)?'Watch top plays':'Watch '+kind;
+    action.textContent=action.dataset.label;
+    poster.hidden=true;
+    poster.removeAttribute('src');
+    if(!item.thumbnail)return;
+    let url;
+    try{url=new URL(item.thumbnail);}catch(_){return;}
+    if(url.protocol!=='https:'||url.username||url.password||url.port||
+      !/^(?:espnmedia-cdn\.akamaized\.net|(?:[a-z0-9-]+\.)*(?:espncdn\.com|ytimg\.com|espn\.com))$/.test(url.hostname))return;
+    poster.onload=()=>{if(poster.src===url.href && poster.naturalWidth)poster.hidden=false;};
+    poster.src=url.href;
+  }
+
   function tick(){
     if(stopped)return;
     if(experienceStarted()||!launchScreen()){stop('launch-complete');return;}
@@ -258,6 +294,7 @@
     if(key!==lastKey){
       lastKey=key;standbyRequestedFor='';cueIssuedFor='';nativeLoadIssuedFor='';readyAt=0;lastTransport='';
       progressValue=Math.max(18,Math.min(progressValue,56));
+      try{presentProgram(item);}catch(error){state.presentationError=String(error);}
       state.mediaKey=key;state.preparedAt=0;state.transport='';state.error='';
       status('Preparing first video…','WARMING');
     }

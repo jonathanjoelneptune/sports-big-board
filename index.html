@@ -163,23 +163,25 @@
   <link rel="stylesheet" href="ui/controller-mode-v542.css?v=5.5.0">
   <link rel="stylesheet" href="ui/controller-native-bridge-v544.css?v=5.5.0">
   <link rel="stylesheet" href="ui/controller-hid-bridge-v543.css?v=5.5.0">
+  <link rel="stylesheet" href="ui/broadcast.css?v=5.5.0">
+  <link rel="stylesheet" href="ui/broadcast-drawer.css?v=5.5.0">
 </head>
-<body>
+<body class="diagnostics-off broadcast-mode">
   <div id="launchScreen" class="sbb-launch-screen" role="dialog" aria-modal="true" aria-labelledby="launchTitle">
-    <div class="sbb-launch-glow" aria-hidden="true"></div>
+    <img id="launchPoster" alt="" decoding="async" referrerpolicy="no-referrer" hidden>
     <div class="sbb-launch-card">
       <div class="sbb-launch-brand" aria-label="Sports Big Board">
-        <span class="sbb-launch-mark" aria-hidden="true">⬢</span>
+        <span class="sbb-launch-mark" aria-hidden="true"><svg viewBox="0 0 32 28" width="32" height="28" aria-hidden="true" fill="currentColor"><path d="M0 25 8 3h5L5 25zm9 0L17 3l15 11z"/></svg></span>
         <div><strong>SPORTS</strong><span>BIG BOARD</span></div>
       </div>
-      <div class="sbb-launch-rule"></div>
-      <h1 id="launchTitle">YOUR SPORTS. ONE BIG BOARD.</h1>
-      <p>Live scores, recaps, highlights and Game Center in one continuous sports channel.</p>
-      <button id="launchPlayBtn" class="sbb-launch-play" type="button" aria-label="Start Sports Big Board">
+      <p id="launchEdition">Scores &amp; highlights</p>
+      <h1 id="launchTitle">Game day</h1>
+      <noscript>YOUR SPORTS. ONE BIG BOARD. Turn on JavaScript to watch.</noscript>
+      <button id="launchPlayBtn" class="sbb-launch-play" type="button" aria-describedby="launchTitle">
         <span class="sbb-launch-play-icon" aria-hidden="true">▶</span>
-        <span>START SPORTS BIG BOARD</span>
+        <span id="launchAction">Open board</span>
       </button>
-      <div class="sbb-launch-load-row">
+      <div class="sbb-launch-load-row" hidden>
         <div id="launchWarmProgress" class="sbb-launch-progress" role="progressbar" aria-label="Loading Sports Big Board" aria-valuemin="0" aria-valuemax="100" aria-valuenow="6">
           <span id="launchWarmProgressFill" class="sbb-launch-progress-fill"></span>
         </div>
@@ -214,7 +216,7 @@
           },{capture:true});
         })();
       </script>
-      <small id="launchHint">Scores and coverage warm up while you are here.</small>
+      <small id="launchHint" aria-hidden="true">Loading games…</small>
     </div>
   </div>
   <div id="localFileWarning" class="local-file-warning hidden">
@@ -225,10 +227,10 @@
       <p class="warning-path">The working address will be <strong>http://localhost:8080</strong>.</p>
     </div>
   </div>
-  <div id="app-shell">
+  <div id="app-shell" inert>
     <header class="top-nav-header">
 
-      <div class="brand"><span class="brand-mark">⬢</span><div><strong>SPORTS</strong><span>BIG BOARD</span></div></div>
+      <div class="brand"><span class="brand-mark"><svg viewBox="0 0 32 28" width="32" height="28" aria-hidden="true" fill="currentColor"><path d="M0 25 8 3h5L5 25zm9 0L17 3l15 11z"/></svg></span><div><strong>SPORTS</strong><span>BIG BOARD</span></div></div>
 
       <button id="bigBoardFullscreenBtn" class="big-board-fullscreen-btn" type="button" aria-label="Fullscreen Sports Big Board" title="Fullscreen Sports Big Board">
       <span class="bbfs-corners" aria-hidden="true">⛶</span>
@@ -238,8 +240,8 @@
     <button id="controllerLiveIndicator" class="controller-live-indicator" data-state="waiting" type="button" aria-live="polite" aria-label="Controller status" title="Waiting for browser controller input">🎮 WAIT</button>
     <button id="themeToggleBtn" class="theme-toggle-btn" type="button" aria-pressed="false" aria-label="Switch to light mode" title="Switch color theme"><span class="theme-toggle-icon" aria-hidden="true">☀</span><span class="theme-toggle-label">LIGHT</span></button>
     <div class="top-date-controls" aria-label="Score date controls">
-      <button id="topDateSelectBtn" class="top-date-select-btn" type="button" aria-label="Select a score date"><span class="top-date-search" aria-hidden="true">⌕</span><span id="topDateSelectLabel">SELECT DATE</span></button>
-      <button id="returnTodayBtn" class="return-today-btn hidden" type="button" aria-label="Return to today and start today playback"><span aria-hidden="true">↩</span> <span class="return-today-long">RETURN TO TODAY</span><span class="return-today-short">TODAY</span></button>
+      <button id="topDateSelectBtn" class="top-date-select-btn" type="button" aria-label="Select a score date"><span class="top-date-search" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2v6m10-6v6M3 11h18"/></svg></span><span id="topDateSelectLabel">SELECT DATE</span></button>
+      <button id="returnTodayBtn" class="return-today-btn hidden" type="button" aria-label="Return to today and start today playback"><span class="return-today-long">Today</span><span class="return-today-short">TODAY</span></button>
     </div>
     <div id="scoreFilters" class="score-filters" aria-label="Score ribbon sport filters">
         <button type="button" data-score-filter="ALL" class="active">ALL</button>
@@ -254,7 +256,7 @@
     </header>
     <section class="key-info-ribbon" aria-live="polite">
 
-      <div class="key-info-label"><strong>SPORTS TICKER</strong><span id="keyInfoState">Loading ticker…</span></div>
+      <div class="key-info-label"><button type="button" id="tickerMotion" aria-label="Pause headlines" title="Pause headlines"></button><strong>SPORTS TICKER</strong><span id="keyInfoState">Loading ticker…</span></div>
       <div id="keyInfoTrack" class="key-info-track"><div class="key-info-empty">Loading Sports Ticker…</div></div>
 
     </section>
@@ -325,9 +327,9 @@
       <section class="stage-card">
         <div class="player-topbar">
           <div class="now-playing-copy">
-            <div class="now-playing-meta-row"><span class="league-chip" id="currentLeague">NBA</span><span id="currentPosted" class="current-posted">Posted time unavailable</span><span id="currentDuration" class="current-duration"></span><span id="currentRecapPair" class="current-recap-pair hidden"></span></div>
-            <h1 id="currentTitle">Loading highlight…</h1>
-            <p id="currentSubtitle">Dual-player prebuffer test</p>
+            <div class="now-playing-meta-row"><span class="league-chip" id="currentLeague"></span><span id="currentKind"></span><span id="currentPosted" class="current-posted"></span><span id="currentDuration" class="current-duration"></span><span id="currentRecapPair" class="current-recap-pair hidden"></span></div>
+            <h1 id="currentTitle" tabindex="-1">Choose a game</h1>
+            <p id="currentSubtitle">Loading games…</p>
           </div>
           <div class="transport" aria-label="Playback controls">
             <div id="recapAltButtons" class="recap-alt-buttons hidden" aria-label="Available recap versions">
@@ -350,6 +352,10 @@
           </div>
         </div>
         <div class="stage" id="stage">
+          <div id="waitingForGame">
+            <p>Pick a game above or browse another day for recaps.</p>
+            <button type="button" id="browseGameDate">Choose a date</button>
+          </div>
           <div class="player-layer active" id="layerA">
             <div id="playerA" class="youtube-player-host"></div>
             <video id="nativeA" class="native-player hidden" playsinline preload="auto" controls></video>

@@ -1,0 +1,328 @@
+/* Shared viewing palette. Leave the playback layers, timing and drawer geometry
+   to their existing owners. The launch photo always sits on a dark surface. */
+:root {
+  --bb-canvas:#101214;
+  --bb-panel:#191c1f;
+  --bb-raised:#24282c;
+  --bb-line:#373b41;
+  --bb-ink:#f6f5f0;
+  --bb-muted:#b6bbc0;
+  --bb-accent:#ff774a;
+  --bb-on-accent:#111;
+  --bb-focus:#ffbd95;
+  --bb-type:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --bb-target:40px;
+}
+html[data-sbb-theme="light"] {
+  --bb-canvas:#f7f6f3; --bb-panel:#fff; --bb-raised:#ebebe8; --bb-line:#d0d1d2;
+  --bb-ink:#111315; --bb-muted:#50565b; --bb-accent:#ae3710; --bb-on-accent:#fff; --bb-focus:#994015;
+}
+@media (pointer:coarse),(max-width:760px) { :root { --bb-target:44px } }
+body #launchScreen {
+  display:block; padding:0; overflow:auto; background:#101214; color:#f6f5f0;
+  text-align:left; font-family:var(--bb-type); transition:opacity .18s ease,visibility .18s step-end;
+}
+#launchPoster {
+  position:absolute; inset:0 0 0 auto; width:76%; height:100%; object-fit:cover;
+  object-position:50% 38%; pointer-events:none;
+}
+#launchScreen:after {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(90deg,#101214 0% 24%,rgba(16,18,20,.87) 36%,rgba(16,18,20,.54) 56%,rgba(16,18,20,.06) 83%);
+}
+#launchScreen .sbb-launch-card {
+  --gutter:clamp(24px,6.7vw,132px);
+  width:100%; min-height:100%; padding:max(5vh,24px) var(--gutter);
+  align-items:flex-start; justify-content:center; text-align:left; gap:0;
+}
+#launchScreen .sbb-launch-brand {margin:0 0 max(2.5rem,10vh); gap:10px}
+#launchScreen .sbb-launch-brand div,#app-shell .brand>div {display:flex; align-items:baseline; gap:.25em}
+#launchScreen .sbb-launch-brand :is(strong,span:not(.brand-mark,.sbb-launch-mark)),#app-shell .brand :is(strong,span:not(.brand-mark,.sbb-launch-mark)) {
+  color:inherit; font:italic 900 1.125rem/1 var(--bb-type);
+  letter-spacing:-.045em; white-space:nowrap;
+}
+#launchScreen .sbb-launch-mark {color:#ff774a; display:flex; filter:none}
+#launchScreen #launchEdition {
+  color:#f6f5f0; font-size:1rem; font-weight:650; letter-spacing:.045em;
+  line-height:1.4; margin:0 0 1.25rem; white-space:pre-wrap; text-transform:uppercase;
+  border-left:4px solid #ff774a; padding-left:12px; font-variant-numeric:tabular-nums;
+}
+#launchScreen #launchTitle {
+  font:850 clamp(2.5rem,4.65vw,6rem)/1.04 var(--bb-type); letter-spacing:-.055em;
+  max-width:53vw; overflow-wrap:anywhere; text-wrap:balance; text-shadow:0 1px 5px #10121455;
+}
+#launchTitle span {display:block; margin:.34em 0; font:italic 700 .52em/1 var(--bb-type); color:#ff9874; letter-spacing:-.04em}
+#launchScreen #launchPlayBtn {
+  min-height:56px; min-width:0; border:0!important; border-radius:5px!important; margin:clamp(24px,6vh,60px) 0 0;
+  background:#ff774a!important; color:#111!important; padding:14px 26px!important; font:750 1.125rem/1.3 var(--bb-type)!important;
+  letter-spacing:-.015em!important; text-transform:none; gap:14px; box-shadow:none!important; white-space:normal; text-align:left;
+}
+#launchScreen #launchPlayBtn:hover {background:#ff906c!important}
+#launchScreen .sbb-launch-play-icon {font-size:0; width:16px; height:18px; padding:0; border-radius:0; background:currentColor; color:#111; clip-path:polygon(0 0,100% 50%,0 100%)}
+#launchScreen #launchHint {display:block; margin-top:16px; max-width:30em; min-height:2.8em; color:#dadbdc; font-size:.94rem; line-height:1.4; letter-spacing:0}
+#launchScreen .sbb-launch-load-row[hidden], #launchPoster[hidden] {display:none!important}
+@media (max-width:700px) and (orientation:portrait), (max-aspect-ratio:4/5) {
+  #launchPoster {width:100%; height:57%; object-position:center}
+  #launchScreen:after {background:linear-gradient(#101214bb,transparent 21%,#10121422 31%,#101214ef 53%,#101214 57%)}
+  #launchScreen .sbb-launch-card {--gutter:6vw; padding-bottom:max(env(safe-area-inset-bottom),8px); justify-content:flex-end}
+  #launchScreen .sbb-launch-brand {margin:0 0 auto; padding-bottom:31vh}
+  #launchScreen #launchTitle {max-width:100%; font-size:clamp(2rem,8vw,3.5rem)}
+  #launchScreen #launchPlayBtn {margin-top:32px; justify-content:center; width:100%}
+  #launchScreen #launchEdition {font-size:.875rem}
+  #launchScreen #launchHint {font-size:.875rem; margin-top:10px}
+}
+@media (max-height:530px) and (orientation:landscape) {
+  #launchScreen .sbb-launch-card {padding-block:16px}
+  #launchScreen .sbb-launch-brand {margin-bottom:1rem}
+  #launchScreen #launchTitle {font-size:clamp(1.5rem,3.8vw,2.5rem); max-width:60vw}
+  #launchScreen #launchEdition {font-size:.8rem; margin-bottom:.75rem}
+  #launchScreen #launchPlayBtn {margin-top:1rem; min-height:44px; padding-block:8px!important}
+  #launchScreen #launchHint {margin-top:.5rem; min-height:1.4em}
+}
+/* In the original theme, several later runtime styles use important selectors.
+   Layer the viewer controls to keep local overrides independent of load order. */
+@layer viewing {
+  #launchScreen #launchPlayBtn:focus-visible, #app-shell :is(button,a,input,select,[tabindex]):focus-visible {
+    outline:3px solid var(--bb-focus)!important; outline-offset:-3px!important;
+  }
+  #launchScreen #launchPlayBtn:focus-visible {outline-color:#fff!important; outline-offset:4px!important}
+  #app-shell #currentTitle:focus {outline:none!important}
+  html body {background:var(--bb-canvas)!important; color:var(--bb-ink)!important; font-family:var(--bb-type)!important}
+  body.diagnostics-off :is(.sport-feed-diagnostics,.mobile-live-bar,#coveragePipeline,.feed-note) {display:none!important}
+  #app-shell :is(.top-nav-header,.player-topbar,.stage-card,.score-ribbon,.key-info-ribbon) {
+    background:var(--bb-canvas)!important; border-color:var(--bb-line)!important;
+    box-shadow:none!important; border-radius:0!important;
+  }
+  #app-shell .brand {color:var(--bb-ink)!important; gap:8px!important; width:auto!important; min-width:0!important; border:0!important; padding:0!important}
+  #app-shell .brand-mark {display:flex!important; color:var(--bb-accent)!important; filter:none!important}
+  #app-shell .brand-mark svg {width:26px;height:auto}
+  #app-shell .brand :is(strong,span:not(.brand-mark,.sbb-launch-mark)) {color:inherit!important; font:italic 900 1rem/1 var(--bb-type)!important; letter-spacing:-.045em!important}
+  #app-shell .top-nav-header {padding:6px 16px!important; gap:16px!important; height:auto!important; min-height:56px!important}
+  #app-shell .top-nav-header :where(#bigBoardFullscreenBtn,#topDateSelectBtn,#returnTodayBtn,#scoreFilters>button,#sbbSpecialEventsBtn) {
+    background:none!important; border:0!important; box-shadow:none!important; border-radius:3px!important;
+    font:650 .875rem/1.2 var(--bb-type)!important; color:var(--bb-muted)!important;
+    height:auto!important; min-height:var(--bb-target)!important; min-width:var(--bb-target)!important;
+    padding:0 11px!important; margin:0!important; letter-spacing:0!important;
+  }
+  #app-shell #topDateSelectBtn .top-date-search {display:flex!important; color:inherit!important}
+  #app-shell #scoreFilters {gap:0!important; padding:0!important; height:auto!important; border:0!important; align-items:center!important}
+  #app-shell #scoreFilters button.active {color:var(--bb-ink)!important; box-shadow:inset 0 -3px var(--bb-accent)!important}
+  #app-shell #scoreFilters button::after {display:none!important}
+  #app-shell .top-date-controls {border:0!important; padding:0!important; gap:0!important; height:auto!important}
+  #app-shell #returnTodayBtn {color:var(--bb-accent)!important}
+  #app-shell #bigBoardFullscreenBtn {order:10!important; margin-left:auto!important; padding:0!important}
+  #app-shell .top-nav-header button:is(:hover,:focus-visible) {color:var(--bb-ink)!important; background:var(--bb-raised)!important}
+}
+
+@layer viewing {
+  #app-shell .key-info-ribbon {grid-template-columns:auto minmax(0,1fr)!important; --sbb-ticker-height:max(2.5rem,var(--bb-target))!important; background:var(--bb-panel)!important}
+  #app-shell .key-info-label {
+    display:grid!important; grid-template-columns:auto 1fr!important; gap:0 4px!important;
+    width:auto!important; min-width:0!important; padding:0 12px 0 0!important;
+    background:none!important; border-right:1px solid var(--bb-line)!important; box-shadow:none!important;
+  }
+  #app-shell .key-info-label::before, #app-shell .key-info-type {display:none!important}
+  #app-shell .key-info-label strong {font:700 .72rem/1.1 var(--bb-type)!important; align-self:end!important; color:var(--bb-ink)!important; letter-spacing:.045em!important}
+  #app-shell #keyInfoState {font:500 .6875rem/1.35 var(--bb-type)!important; color:var(--bb-muted)!important; align-self:start!important; letter-spacing:0!important; text-transform:none!important}
+  #app-shell #tickerMotion {
+    grid-row:1/3!important; width:var(--bb-target)!important; height:100%!important; display:grid!important;
+    place-items:center!important; background:none!important; border:0!important; color:var(--bb-accent)!important; cursor:pointer!important;
+  }
+  #app-shell #tickerMotion:before {content:""; width:12px; height:14px; background:currentColor; clip-path:polygon(0 0,35% 0,35% 100%,65% 100%,65% 0,100% 0,100% 100%,0 100%)}
+  #app-shell #tickerMotion[data-paused="true"]:before {clip-path:polygon(0 0,100% 50%,0 100%)}
+  #app-shell #keyInfoTrack .key-info-item {background:none!important; padding:0 16px!important; border:0!important; border-right:1px solid var(--bb-line)!important; border-radius:0!important; display:flex!important; align-items:center!important}
+  #app-shell #keyInfoTrack .key-info-item strong {color:var(--bb-ink)!important; font:500 max(.875rem,var(--sbb-ticker-font-size))/1.25 var(--bb-type)!important; letter-spacing:0!important; display:block!important; white-space:nowrap!important; max-width:75vw!important}
+  #app-shell #keyInfoTrack .key-info-item:hover {background:var(--bb-raised)!important}
+
+  /* The date picker in the header has the same action as the floating label. */
+  #app-shell #scoreDayIndicator {display:none!important}
+  #app-shell .score-ribbon {height:6.75rem!important; min-height:6.75rem!important; padding:0!important}
+  #app-shell #scoreCells {height:100%!important; padding-block:0!important; margin-block:0!important; gap:0!important; background:none!important}
+  #app-shell #scoreCells .score-card {
+    background:var(--bb-canvas)!important; border:0!important; border-right:1px solid var(--bb-line)!important;
+    box-shadow:none!important; border-radius:0!important; padding:.375rem .875rem .5rem!important;
+    height:100%!important; min-height:0!important; min-width:12rem!important; width:12rem!important;
+    flex:0 0 12rem!important; grid-template-rows:1.125rem 1.625rem 1.625rem 1.25rem!important;
+    gap:0!important; align-content:center!important; color:var(--bb-ink)!important;
+  }
+  #app-shell #scoreCells .roundup-card:disabled:not(:only-child) {display:none!important}
+  #app-shell #scoreCells .score-card:enabled:is(:hover,:focus-visible) {background:var(--bb-raised)!important}
+  #app-shell #scoreCells .score-card.now-playing-game {background:var(--bb-raised)!important; box-shadow:inset 0 3px var(--bb-accent)!important}
+  #app-shell .score-card :is(.score-card-top,.score-card-top>*,.score-card-footer,.score-card-footer>span) {
+    font:600 .6875rem/1.15 var(--bb-type)!important; letter-spacing:.025em!important;
+    color:var(--bb-muted)!important; white-space:nowrap!important;
+  }
+  #app-shell .score-card :is(.score-card-top,.score-card-footer,.score-team-row) {height:auto!important; min-height:0!important; align-items:center!important; padding:0!important; margin:0!important}
+  #app-shell .score-card .score-team-row {display:grid!important; grid-template-columns:1.375rem minmax(0,1fr) auto!important; column-gap:8px!important}
+  #app-shell .score-card .score-team-logo-wrap {width:1.375rem!important; height:1.375rem!important}
+  #app-shell .score-card .score-team-logo {width:100%!important; height:100%!important; object-fit:contain!important}
+  #app-shell .score-card .score-team-abbr,#app-shell .roundup-card-line {color:var(--bb-ink)!important; font:700 .9375rem/1.2 var(--bb-type)!important}
+  #app-shell .score-card .score-team-score {color:var(--bb-ink)!important; font:750 1.1875rem/1.15 var(--bb-type)!important; font-variant-numeric:tabular-nums!important}
+  #app-shell .score-card .highlight-type-label {border:0!important; background:none!important; padding:0!important; box-shadow:none!important; height:auto!important}
+  #app-shell .score-card .highlight-dot {border:0!important; background:none!important; box-shadow:none!important; font-size:.6875rem!important; width:12px!important; height:auto!important}
+  #app-shell .score-card .find-recap-dot {display:none!important}
+  #app-shell .score-card .score-card-footer.live>span:first-child {color:var(--bb-accent)!important}
+  #app-shell .score-day-pager {top:0!important; height:100%!important; padding:0!important; width:var(--bb-target)!important; background:var(--bb-panel)!important; border-radius:0!important}
+  #app-shell .score-day-arrow {background:none!important; border:0!important; width:100%!important; height:100%!important; border-radius:0!important; box-shadow:none!important; color:var(--bb-ink)!important}
+  #app-shell .score-day-arrow:enabled:hover,#app-shell #tickerMotion:hover {background:var(--bb-raised)!important}
+}
+@layer viewing {
+  #app-shell #keyInfoTrack .key-info-item {max-width:none!important; width:max-content!important; padding:0 18px!important}
+  #app-shell #keyInfoTrack .key-info-item strong {text-overflow:ellipsis!important}
+  #app-shell .key-info-label #keyInfoState {max-width:none!important}
+  #app-shell #scoreCells {top:0!important; padding-inline:var(--bb-target)!important}
+  #app-shell .score-day-pager {transform:none!important; grid-template-columns:1fr!important}
+  #app-shell #scoreDayPager {left:0!important}
+  #app-shell #scoreDayPagerRight {right:0!important}
+  #app-shell .score-day-arrow {padding:0!important; max-width:none!important; line-height:1!important}
+  #app-shell #scoreCells .score-card-footer {display:flex!important; gap:5px!important; height:100%!important}
+  #app-shell #scoreCells .score-card-footer>span:first-child {margin-right:auto!important}
+  #app-shell #scoreCells .highlight-type-label {max-width:none!important; width:auto!important}
+  #app-shell #scoreCells .score-card:not(.external-only) .highlight-type-label::after {content:none!important}
+  #app-shell #scoreCells .score-card.now-playing-game:not(:focus-visible) {outline:none!important}
+  #app-shell #scoreCells .now-playing-game .score-card-top small {font-size:0!important}
+  #app-shell #scoreCells .now-playing-game .score-card-top small::after {
+    content:"Playing"!important; padding:0!important; background:none!important; box-shadow:none!important;
+    font:700 .7rem/1.15 var(--bb-type)!important; color:var(--bb-accent)!important; letter-spacing:.025em!important;
+  }
+  #app-shell #scoreCells .score-card.sbb-program-now-watching::after {display:none!important}
+  #app-shell .player-topbar {
+    grid-template-columns:minmax(0,1fr) auto!important; gap:8px!important; height:auto!important; min-height:60px!important;
+    padding:8px 12px!important; background:var(--bb-panel)!important; align-items:center!important;
+  }
+  #app-shell .now-playing-copy {display:flex!important; flex-direction:column!important; align-items:stretch!important; gap:2px!important; max-width:100%!important}
+  #app-shell .now-playing-copy::before {content:none!important}
+  #app-shell .now-playing-meta-row {display:flex!important; align-items:center!important; gap:8px!important; height:auto!important; min-height:0!important}
+  #app-shell .now-playing-meta-row>span {color:var(--bb-muted)!important; font:550 .8125rem/1.3 var(--bb-type)!important; letter-spacing:0!important; text-transform:none!important; height:auto!important; white-space:nowrap!important}
+  #app-shell .now-playing-meta-row>span:empty {display:none!important}
+  #app-shell .now-playing-meta-row #currentLeague {display:block!important; color:var(--bb-accent)!important; border:0!important; border-radius:0!important; padding:0!important; background:none!important; font-weight:750!important}
+  #app-shell #currentTitle {font:700 clamp(1rem,1.35vw,1.375rem)/1.25 var(--bb-type)!important; letter-spacing:-.025em!important; margin:0!important; color:var(--bb-ink)!important; display:block!important; text-overflow:ellipsis!important; white-space:nowrap!important; min-width:0!important; max-height:none!important}
+  #app-shell #onAirBadge {background:#101214ed!important; color:#f6f5f0!important; box-shadow:none!important; border-radius:3px!important; height:auto!important; padding:6px 10px!important; font:650 .75rem/1.25 var(--bb-type)!important}
+  #app-shell #onAirBadge[data-playback="playing"] {display:none!important}
+  #app-shell .transport, #app-shell #soundtrackControls {gap:0!important; align-items:center!important; height:auto!important; width:auto!important; min-width:0!important; background:none!important}
+  #app-shell #soundtrackControls {border-color:var(--bb-line)!important; margin-left:8px!important; padding-left:8px!important}
+  #app-shell #soundtrackControls:has(#soundtrackToggle.is-unavailable:disabled) {display:none!important}
+  #app-shell .transport :is(.transport-btn,.soundtrack-btn) {
+    display:flex!important; justify-content:center!important; align-items:center!important; font-size:0!important;
+    background:none!important; color:var(--bb-ink)!important; border:0!important; border-radius:4px!important; box-shadow:none!important;
+    flex:0 0 var(--bb-target)!important; min-width:var(--bb-target)!important; width:var(--bb-target)!important;
+    min-height:var(--bb-target)!important; height:var(--bb-target)!important; padding:0!important; margin:0!important;
+  }
+  #app-shell .transport .soundtrack-btn {color:var(--bb-muted)!important}
+  #app-shell .transport #playBtn {color:var(--bb-on-accent)!important; background:var(--bb-accent)!important}
+  #app-shell .transport :is(.transport-btn,.soundtrack-btn):hover {background:var(--bb-raised)!important}
+  #app-shell .transport #playBtn:hover {background:#ff926f!important; color:#111!important}
+  #app-shell .transport :is(.transport-btn,.soundtrack-btn)::after {content:none!important}
+  #app-shell .transport :is(.transport-btn,.soundtrack-btn)::before {
+    content:""!important; display:block!important; width:18px!important; height:18px!important; background:currentColor!important;
+    clip-path:polygon(8% 5%,76% 50%,76% 7%,92% 7%,92% 93%,76% 93%,76% 50%,8% 95%);
+  }
+  #app-shell .transport #prevBtn::before {transform:scaleX(-1)}
+  #app-shell .transport #playBtn::before {clip-path:polygon(15% 0,95% 50%,15% 100%)}
+  #app-shell .transport #playBtn:is([aria-label="Pause"],.is-buffering)::before {clip-path:polygon(14% 0,40% 0,40% 100%,60% 100%,60% 0,86% 0,86% 100%,14% 100%)}
+  #app-shell #soundtrackToggle::before {clip-path:none; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 4L18 1V14H16V5L7 7V16H5Z'/%3E%3Ccircle cx='4' cy='16' r='3'/%3E%3Ccircle cx='15' cy='14' r='3'/%3E%3C/svg%3E") center/contain no-repeat}
+  #app-shell #soundtrackToggle[aria-pressed="true"] {color:var(--bb-accent)!important; box-shadow:inset 0 -2px var(--bb-accent)!important}
+  #app-shell #soundtrackVolumeBtn::before {clip-path:none; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M1 7H5L10 3V17L5 13H1Z'/%3E%3Cpath d='M12 6Q16 10 12 14M15 3Q22 10 15 17' fill='none' stroke='black' stroke-width='2'/%3E%3C/svg%3E") center/contain no-repeat}
+  #app-shell #recapAltButtons:not(.hidden) {display:flex!important; gap:4px!important; flex-wrap:wrap!important; margin-right:8px!important; max-width:100%!important}
+  #app-shell #recapAltButtons button {border-radius:4px!important; min-height:var(--bb-target)!important; font-size:.75rem!important; box-shadow:none!important}
+}
+@layer viewing {
+  @media (max-width:57rem) {
+    #app-shell .top-nav-header {display:flex!important; flex-wrap:wrap!important; gap:0 8px!important; padding:4px 10px!important}
+    #app-shell .top-nav-header .brand {flex:1 1 0!important; margin-right:auto!important}
+    #app-shell .brand .brand-mark svg {width:23px}
+    #app-shell .brand>div {flex-direction:column; align-items:flex-start; gap:0}
+    #app-shell .brand :is(strong,div>span:not(.brand-mark)) {font-size:.825rem!important}
+    #app-shell #scoreFilters {order:20!important; width:100%!important; flex:0 0 100%!important; flex-wrap:nowrap!important; overflow-x:auto!important}
+    #app-shell .top-date-controls button {padding-inline:6px!important}
+    #app-shell .top-nav-header #bigBoardFullscreenBtn {margin:0!important}
+  }
+  @media (max-width:48rem) {
+    #app-shell .key-info-label {padding:0!important; gap:0!important}
+    #app-shell .key-info-label strong,#app-shell .key-info-label #keyInfoState {display:none!important}
+    #app-shell .player-topbar {padding:6px 10px!important}
+    #app-shell #currentPosted {display:none!important}
+    #app-shell .transport:has(#recapAltButtons:not(.hidden)) {flex-wrap:wrap!important}
+    #app-shell .player-topbar:has(#recapAltButtons:not(.hidden)) {display:flex!important; align-items:flex-start!important; flex-direction:column!important}
+  }
+  @media (max-width:36rem) {
+    #app-shell .player-topbar {display:flex!important; flex-direction:column!important; align-items:stretch!important; gap:4px!important}
+    #app-shell .now-playing-copy {width:100%!important}
+    #app-shell #currentTitle {white-space:normal!important; overflow-wrap:anywhere!important; text-wrap:balance}
+    #app-shell .transport {justify-content:center!important; flex-wrap:wrap!important; gap:4px!important}
+    #app-shell .transport #recapAltButtons:not(.hidden) {width:100%!important; margin:0!important; justify-content:center!important}
+    #app-shell .transport #soundtrackControls {margin-left:3px!important; padding-left:3px!important}
+    #app-shell .score-card .score-card-top small {max-width:none!important}
+    #app-shell #scoreCells .score-card {
+      --short-card:max(8.75rem,calc(50vw - var(--bb-target)));
+      min-width:var(--short-card)!important; width:var(--short-card)!important; flex-basis:var(--short-card)!important;
+      padding-inline:.5rem!important;
+    }
+    #app-shell #scoreCells .score-card .highlight-type-label[data-short]:not(.find-recap-label) {font-size:0!important}
+    #app-shell #scoreCells .score-card:not(.external-only) .highlight-type-label[data-short]:not(.find-recap-label)::after {content:attr(data-short)!important; font-size:.6875rem!important}
+  }
+  @media (max-width:24rem) {
+    #app-shell .top-nav-header {padding:2px 5px!important; gap:0 3px!important}
+    #app-shell .top-nav-header .brand {gap:4px!important}
+    #app-shell .brand>div {display:none!important}
+  }
+  @media (prefers-reduced-motion:reduce) {
+    #launchScreen,#app-shell :is(.top-nav-header,.score-card,button,.player-topbar,#onAirBadge,.key-info-item) {transition:none!important; animation:none!important; scroll-behavior:auto!important}
+    #app-shell #tickerMotion {display:none!important}
+    #app-shell .key-info-label {display:none!important}
+    #app-shell .key-info-ribbon {grid-template-columns:minmax(0,1fr)!important}
+    #app-shell #keyInfoTrack {overflow-x:auto!important}
+  }
+  @media (forced-colors:active) {
+    #launchPoster,#launchScreen:after {display:none!important}
+    #app-shell :is(#tickerMotion,.transport-btn,.soundtrack-btn)::before {forced-color-adjust:none!important; color:ButtonText!important}
+    #app-shell #scoreFilters button.active,#app-shell .score-card.now-playing-game {border-bottom:3px solid Highlight!important}
+  }
+}
+@layer viewing {
+  /* Let tab and date widths follow text scaling, including a larger browser
+     default font. Only the league list scrolls horizontally. */
+  #app-shell .top-nav-header {container: masthead / inline-size}
+  #app-shell #scoreFilters>button,#app-shell .top-date-controls>button {
+    flex:0 0 auto!important; width:auto!important; max-width:none!important; white-space:nowrap!important;
+  }
+  #app-shell #scoreFilters>button {padding-inline:.625rem!important}
+  #app-shell .top-date-controls {width:auto!important; max-width:none!important; flex-shrink:0!important}
+  #app-shell :is(#topDateSelectLabel,.return-today-short,.return-today-long) {width:auto!important; max-width:none!important}
+  #app-shell .key-info-ribbon .key-info-item {height:100%!important; min-height:100%!important}
+  @container masthead (width < 22rem) {
+    #app-shell .brand>div {display:none!important}
+    #app-shell .top-date-controls button {padding-inline:5px!important}
+  }
+  @container masthead (width < 12rem) {
+    #app-shell #topDateSelectBtn .top-date-search {display:none!important}
+  }
+  @media (max-width:36rem) {
+    #app-shell .transport {gap:0!important}
+    #app-shell #scoreCells .score-card {--short-card:max(7.25rem,calc(50vw - var(--bb-target)))}
+    #app-shell #scoreCells .score-card .score-team-row {column-gap:4px!important}
+    #app-shell #scoreCells .score-card .score-card-top small:not(.now-playing-game *) {display:none!important}
+    #app-shell #scoreCells .score-card .highlight-type-label.find-recap-label {font-size:0!important}
+    #app-shell #scoreCells .score-card:not(.external-only) .highlight-type-label.find-recap-label::after {content:attr(data-short)!important; font-size:.6875rem!important}
+  }
+}
+@layer viewing {
+  #app-shell #returnTodayBtn.hidden,#app-shell #gameCenterContent.hidden {display:none!important}
+  #app-shell #gameCenterEmpty:not(.hidden) {background:var(--bb-panel)!important; padding:24px!important}
+  #app-shell #gameCenterEmpty>span {color:var(--bb-muted)!important; font:400 .95rem/1.5 var(--bb-type)!important}
+  #app-shell #scoreCells.sbb-day-state-pending:not(:has(.score-card:not(.roundup-card),.sbb-ribbon-retry))::before {
+    content:"Checking scores…"; align-self:center; color:var(--bb-muted); padding-left:16px; white-space:nowrap; font-size:.9375rem;
+  }
+  #app-shell .score-empty-day :is(strong,span) {color:var(--bb-muted)!important; font-size:.875rem!important}
+  #app-shell .stage-card:has(#waitingForGame:not([hidden])) :is(.transport,.now-playing-meta-row,#onAirBadge) {display:none!important}
+  #app-shell #waitingForGame:not([hidden]) {
+    position:absolute; inset:0; z-index:6; display:flex; flex-direction:column; align-items:center;
+    justify-content:safe center; gap:16px; overflow:auto; padding:16px;
+    background:var(--bb-canvas); color:var(--bb-ink); text-align:center;
+  }
+  #waitingForGame p {font:500 1rem/1.4 var(--bb-type); max-width:30em; margin:0}
+  #app-shell #browseGameDate {
+    padding:10px 18px!important; min-height:44px!important; border-radius:4px!important; border:0!important;
+    background:var(--bb-accent)!important; color:var(--bb-on-accent)!important; font:700 1rem/1.25 var(--bb-type)!important;
+  }
+}
