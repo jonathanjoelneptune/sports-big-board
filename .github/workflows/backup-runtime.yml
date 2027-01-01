@@ -1,18 +1,23 @@
-name: Set backup verification budget
+name: Sports Big Board backup and restore maintenance
 on:
   push:
     branches: [main]
     paths: ['.github/workflows/backup-runtime.yml']
   workflow_dispatch:
+    inputs:
+      restore_test:
+        description: Run the daily backup service and restore the new private copy in isolation
+        type: boolean
+        default: false
 permissions:
   contents: read
   id-token: write
 concurrency:
-  group: sbb-backup-runtime
+  group: sports-big-board-production
   cancel-in-progress: false
 jobs:
   budget:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && !inputs.restore_test
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -62,3 +67,117 @@ jobs:
             ionice -p "$pid"
           fi
           SH
+
+  drill:
+    if: github.ref == 'refs/heads/main' && (inputs.restore_test || (github.event_name == 'push' && github.event.head_commit.message == '6.1.29 maintenance - verify a fresh private backup and isolated restore'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 160
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check backup and recovery guards
+        run: |
+          python3 tests/test_backup_v6119.py
+          python3 tests/test_backup_wal_v6129.py
+          python3 tests/test_health_guard_v6119.py
+      - uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v3
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+      - name: Run the installed daily job and independently restore from Cloud Storage
+        run: |
+          set -euo pipefail
+          key="$(mktemp -d)"
+          trap 'rm -rf "$key"' EXIT
+          digest="$(sha256sum cloud/vm/backup_state.py | cut -d' ' -f1)"
+          [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+          cat > "$key/test" <<'GUEST'
+          set -euo pipefail
+          exec 9>/run/lock/sbb-deploy.lock
+          flock -n 9
+          state=/var/lib/sports-big-board
+          mountpoint -q "$state"
+          [[ ! -e /run/sbb-deploying ]]
+          unit=sports-big-board-backup
+          systemctl is-active --quiet "$unit.timer"
+          systemctl is-enabled --quiet "$unit.timer"
+          [[ "$(systemctl show "$unit" -p ActiveState --value)" =~ ^(inactive|failed)$ ]]
+          grep -qx 'Environment=SBB_BACKUP_BUCKET=sportsbigboard-sbb-backups' "/etc/systemd/system/$unit.service.d/60-private-backup.conf"
+          runner=/opt/sports-big-board/current/cloud/vm/backup_state.py
+          if [[ -f "/etc/systemd/system/$unit.service.d/20-backup-runner.conf" ]]; then
+            runner=/usr/local/libexec/sbb-backup.py
+          fi
+          systemctl show "$unit" -p ExecStart --value | grep -Fq "$runner"
+          printf '%s  %s\n' "$1" "$runner" | sha256sum --check
+          before="$(systemctl show sports-big-board sports-big-board-media-audit -p MainPID --value)"
+          start="$(date +%s)"
+          echo 'Starting a new backup through the production timer service.'
+          if ! systemctl start "$unit"; then
+            python3 -I -c 'import json,re; d=json.load(open("/var/lib/sports-big-board/backup-health.json")); e=d.get("error",""); print("Backup failed", e if re.fullmatch("[A-Za-z0-9_]+",e) else "unknown")'
+            exit 1
+          fi
+          systemctl start sports-big-board-health-guard.service
+          runuser -u sportsbigboard -- nice -n 8 ionice -c 2 -n 6 /usr/bin/python3 -I -u - "$runner" "$state" "$start" <<'DRILL'
+          from contextlib import closing
+          from pathlib import Path
+          import json, runpy, sqlite3, sys, tempfile, time
+          runner, root, start = sys.argv[1:]
+          state = Path(root)
+          api = runpy.run_path(runner)
+          status = json.loads((state/'backup-health.json').read_text())
+          stamp = status['backupId']
+          since = int(start)
+          if (not api['ID'].fullmatch(stamp) or stamp < time.strftime('%Y%m%dT%H%M%SZ', time.gmtime(since))
+                  or status.get('status') != 'verified' or status.get('ok') is not True
+                  or status.get('remoteVerified') is not True or status['lastRemoteSuccessAt'] < since):
+              raise SystemExit('Missing a freshly verified backup')
+          print('Fresh backup', stamp, status['bytes'], 'bytes in', int(time.time())-since, 'seconds')
+          print('Copy and SQLite check seconds', status['copyAndCheckSec'])
+          checks = {'history': ('history_catalog_event', 'event_json'),
+                    'game-centers': ('game_centers', 'payload_json'),
+                    'canonical-shadow-v6': ('canonical_event', 'raw_json')}
+          began = time.monotonic()
+          with tempfile.TemporaryDirectory(dir=state, prefix='.restore-drill-') as work:
+              dest = Path(work)/'restore'
+              bucket = api['PrivateBucket']('sportsbigboard-sbb-backups')
+              api['restore'](bucket, stamp, dest)
+              manifest = dest/'manifest.json'
+              if api['describe'](manifest)['sha256'] != status['manifestSha256']:
+                  raise SystemExit('Restored manifest differs from published manifest')
+              files = json.loads(manifest.read_text())['files']
+              if set(files) != set(checks) or sum(row['bytes'] for row in files.values()) != status['bytes']:
+                  raise SystemExit('Incomplete database set')
+              for family, (table, column) in checks.items():
+                  path = dest/(family+'.sqlite3')
+                  with closing(sqlite3.connect(path.as_uri()+'?mode=ro', uri=True)) as db:
+                      rows = db.execute(f'SELECT count(*) FROM {table}').fetchone()[0]
+                      if not rows or db.execute('PRAGMA journal_mode').fetchone()[0] != 'delete':
+                          raise SystemExit('Empty or non-standalone database')
+                      record = db.execute(f'SELECT {column} FROM {table} LIMIT 1').fetchone()[0]
+                      json.loads(record)
+                      print('PASS', family, files[family]['bytes'], 'bytes, SHA256, quick_check, JSON, rows', rows)
+          if Path(work).exists():
+              raise SystemExit('Temporary restore was not cleaned up')
+          print('PASS isolated offsite restore and cleanup in', round(time.monotonic()-began,1), 'seconds')
+          DRILL
+          systemctl is-active --quiet "$unit.timer"
+          systemctl start sports-big-board-health-guard.service
+          [[ "$before" == "$(systemctl show sports-big-board sports-big-board-media-audit -p MainPID --value)" ]]
+          echo 'Main and audit process IDs unchanged.'
+          df -h "$state" | tail -1
+          curl -fsS --retry 3 --max-time 12 http://127.0.0.1:8080/api/health/ready | python3 -I -c '
+          import json,sys
+          status=json.load(sys.stdin)
+          print(status)
+          if not all(status.get(k) is True for k in ("ok","auditReady","backupHealthy","offsiteVerified")) or status.get("storagePressure") is not False:
+              sys.exit("Check service health")'
+          GUEST
+          bash -n "$key/test"
+          gcloud compute ssh sports-big-board --zone=us-west2-b --project=sportsbigboard \
+            --quiet --ssh-key-expire-after=10m --ssh-key-file="$key/key" \
+            --ssh-flag='-o ServerAliveInterval=30' --command="sudo -n bash -s -- $digest" < "$key/test"
