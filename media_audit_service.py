@@ -31,6 +31,8 @@ from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
 from media_repair_liveness import repair_backlog_snapshot
+from sbb_load import pressure as repair_pressure
+import sbb_browser_space
 from sbb.history_repository import HistoryRepository
 from sbb.youtube_gateway import YouTubeGateway, YouTubeRateLimited
 from sbb.secrets import get_secret
@@ -81,6 +83,24 @@ REPAIR_SALVAGE_STALE_SECONDS = max(900, int(os.environ.get("SBB_MEDIA_REPAIR_SAL
 REPAIR_RECENT_RETRY_SECONDS = max(300, int(os.environ.get("SBB_MEDIA_REPAIR_RECENT_RETRY_SECONDS", str(6 * 3600))))
 REPAIR_MIDAGE_RETRY_SECONDS = max(1800, int(os.environ.get("SBB_MEDIA_REPAIR_MIDAGE_RETRY_SECONDS", str(24 * 3600))))
 REPAIR_HISTORICAL_RETRY_SECONDS = max(3600, int(os.environ.get("SBB_MEDIA_REPAIR_HISTORICAL_RETRY_SECONDS", str(7 * 24 * 3600))))
+REPAIR_LEASE_SECONDS = 1800
+REPAIR_DISCOVERY_REUSE_SECONDS = 900
+
+
+def _repair_delay(event_date, attempts, now):
+    """Protect fresh recaps. Back off repeated misses on older events only."""
+    try:
+        age = (datetime.fromtimestamp(now, AUDIT_TZ).date() -
+               datetime.fromisoformat(str(event_date)[:10]).date()).days
+    except ValueError:
+        age = 999
+    if age <= 2:
+        return REPAIR_RECENT_RETRY_SECONDS
+    base = REPAIR_MIDAGE_RETRY_SECONDS if age <= 7 else REPAIR_HISTORICAL_RETRY_SECONDS
+    multiplier = 2 ** min(2, max(0, int(attempts or 0) - 1))
+    return min(base * multiplier, max(base, 14 * 86400))
+
+
 REPAIR_SEED_SECONDS = max(60.0, float(os.environ.get("SBB_MEDIA_REPAIR_SEED_SECONDS", "1800")))
 REPAIR_LOCAL_CATALOG_LIMIT = max(50, min(2000, int(os.environ.get("SBB_MEDIA_REPAIR_LOCAL_CATALOG_LIMIT", "500"))))
 REPAIR_YOUTUBE_INDEX_ENABLED = str(os.environ.get("SBB_MEDIA_REPAIR_YOUTUBE_INDEX_ENABLED", "1")).lower() in {"1","true","yes","on"}
@@ -332,6 +352,7 @@ class AuditStore:
     def __init__(self, db_path: Path):
         self.db_path = str(db_path)
         self.lock = threading.RLock()
+        self._repair_initialized = False
         # Do not instantiate HistoryRepository here. Its constructor performs
         # catalog schema/meta writes, which are owned by the main Big Board
         # backend and can collide with that process during audit-service restart.
@@ -573,29 +594,62 @@ class AuditStore:
         """Backfill/synchronize repair work from the latest deterministic audit run."""
         if not self.ensure_repair_schema():
             return {"seeded":0}
-        now = _now(); seeded = 0; recovered_active = 0; strategy_requeued = 0
+        now = _now(); seeded = 0; recovered_active = 0; restored = 0
         with self.lock, closing(self.connect(timeout=2)) as conn:
-            # Service/deploy interruption recovery: a repair job that was SEARCHING or
-            # CERTIFYING in the old process is safe to resume from PENDING because no
-            # candidate becomes canonical until a committed PLAYED promotion exists.
+            # Older seeders mistook the salvage strategy for an outdated worker
+            # and cancelled its cooldown every five minutes. Reconstruct only
+            # proven empty searches, from the attempt time, never from restart.
+            if not self._repair_initialized:
+                legacy = 'R20 playback-evidence corroboration strategy upgrade: immediate one-time retry'
+                rows = conn.execute("""
+                    SELECT q.id, q.event_date, a.attempted_at, a.retry_at
+                    FROM history_media_repair_queue q
+                    JOIN history_media_repair_source_attempt a ON a.id=(
+                        SELECT id FROM history_media_repair_source_attempt
+                        WHERE canonical_event_key=q.canonical_event_key
+                        ORDER BY attempted_at DESC LIMIT 1)
+                    WHERE q.state='PENDING' AND q.reason=? AND q.next_retry_at=0
+                      AND q.details_json LIKE '%R21_KNOWN_CANDIDATE_SALVAGE%'
+                      AND a.repair_id=q.id AND a.stage='GENERIC_YOUTUBE_SEARCH'
+                      AND a.new_count=0 AND a.attempted_at BETWEEN ? AND ?
+                """, (legacy, now - REPAIR_HISTORICAL_RETRY_SECONDS, now)).fetchall()
+                retries = []
+                for row in rows:
+                    started = row['attempted_at']
+                    retry = max(row['retry_at'], started + _repair_delay(row['event_date'], 1, started))
+                    if retry > now:
+                        retries.append((retry, now, row['id'], legacy))
+                if retries:
+                    restored = conn.executemany("""
+                        UPDATE history_media_repair_queue SET state='WAITING_RETRY',
+                            next_retry_at=?, updated_at=?, reason='Restored interrupted search cooldown'
+                        WHERE id=? AND state='PENDING' AND reason=? AND next_retry_at=0
+                    """, retries).rowcount
+                conn.commit()
+                self._repair_initialized = True
+            # Another worker can be certifying a game while we reconcile.
+            # Recover interrupted jobs only after their shared lease expires.
             cur=conn.execute(
-                "UPDATE history_media_repair_queue SET state='PENDING',next_retry_at=0,updated_at=?,reason=CASE WHEN reason='' THEN 'Recovered interrupted Repair Engine job' ELSE reason END WHERE state IN ('SEARCHING','CERTIFYING')",
-                (now,),
+                """UPDATE history_media_repair_queue SET state='PENDING',next_retry_at=0,updated_at=?,
+                    reason=CASE WHEN reason='' THEN 'Recovered interrupted Repair Engine job' ELSE reason END
+                    WHERE state IN ('SEARCHING','CERTIFYING') AND NOT EXISTS (
+                        SELECT 1 FROM history_catalog_event e
+                        WHERE e.canonical_event_key=history_media_repair_queue.canonical_event_key
+                          AND e.claim_owner LIKE 'media-repair:%' AND e.claim_expires_at>?)""",
+                (now,now),
             ); recovered_active=int(cur.rowcount or 0)
-            # R20 changes playback certification authority as well as the probe itself. Give every
-            # R19-exhausted actionable job one immediate pass through the stabilized
-            # probe and recent-PLAYED corroboration path. Once processed, details_json
-            # carries the R20 marker so service restarts preserve cooldowns.
-            cur=conn.execute(
-                "UPDATE history_media_repair_queue SET state='PENDING',next_retry_at=0,updated_at=?,last_error='', reason='R20 playback-evidence corroboration strategy upgrade: immediate one-time retry' WHERE health IN ('DEGRADED','UNPLAYABLE','NO_MEDIA') AND state='WAITING_RETRY' AND COALESCE(details_json,'') NOT LIKE '%R20_PLAYBACK_EVIDENCE_CORROBORATION%'",
-                (now,),
-            ); strategy_requeued=int(cur.rowcount or 0)
+            # R20_PLAYBACK_EVIDENCE_CORROBORATION migrations are complete.
+            # A new audit finding or a new team source can still wake retries.
             latest = conn.execute("SELECT id FROM history_media_audit_run ORDER BY id DESC LIMIT 1").fetchone()
             if not latest:
-                conn.commit(); return {"seeded":0,"recoveredActive":recovered_active,"strategyRequeued":strategy_requeued}
+                conn.commit(); return {"seeded":0,"recoveredActive":recovered_active,"strategyRequeued":0,"cooldownsRestored":restored}
             rows = conn.execute(
                 """SELECT ordinal,health,note FROM history_media_audit_queue q
                    WHERE run_id=? AND state IN ('DONE','FAILED','SKIPPED','DEFERRED')
+                     AND NOT EXISTS (SELECT 1 FROM history_media_repair_queue r
+                         WHERE r.canonical_event_key=q.canonical_event_key
+                           AND r.source_audit_run_id=q.run_id AND r.source_ordinal=q.ordinal
+                           AND r.updated_at>=q.completed_at)
                      AND (health IN ('DEGRADED','UNPLAYABLE','NO_MEDIA','INCONCLUSIVE')
                           OR EXISTS (SELECT 1 FROM history_media_repair_queue r WHERE r.canonical_event_key=q.canonical_event_key AND r.state NOT IN ('CLOSED_HEALTHY','REPAIRED')))
                    ORDER BY ordinal""",
@@ -605,7 +659,7 @@ class AuditStore:
                 if self._sync_repair_job_conn(conn, int(latest['id']), int(row['ordinal']), str(row['health'] or ''), str(row['note'] or ''), now):
                     seeded += 1
             conn.commit()
-        return {"seeded":seeded,"runId":int(latest['id']),"recoveredActive":recovered_active,"strategyRequeued":strategy_requeued}
+        return {"seeded":seeded,"runId":int(latest['id']),"recoveredActive":recovered_active,"strategyRequeued":0,"cooldownsRestored":restored}
 
     def repair_liveness(self):
         if not self.repair_schema_ready():
@@ -641,28 +695,76 @@ class AuditStore:
         return {"rows":rows,"total":total,"limit":limit,"offset":offset,"schemaReady":True}
 
     def claim_repair_job(self):
+        pressure = repair_pressure(STATE_DIR)
+        if pressure and pressure != 'media-playback':
+            return None
         if not self.ensure_repair_schema():
             return None
         now=_now()
+        recent = (datetime.fromtimestamp(now, AUDIT_TZ).date() - timedelta(days=2)).isoformat()
         with self.lock, closing(self.connect(timeout=2)) as conn:
             row=conn.execute(
-                """SELECT * FROM history_media_repair_queue
+                """SELECT id,canonical_event_key FROM history_media_repair_queue
                    WHERE state IN ('PENDING','WAITING_RETRY') AND next_retry_at<=?
-                   ORDER BY priority DESC, CASE health WHEN 'NO_MEDIA' THEN 0 WHEN 'UNPLAYABLE' THEN 1 WHEN 'DEGRADED' THEN 2 ELSE 3 END,
-                            event_date DESC, updated_at ASC LIMIT 1""",
-                (now,),
+                     AND (?=0 OR (event_date>=? AND health IN ('NO_MEDIA','UNPLAYABLE')))
+                     AND canonical_event_key NOT IN (
+                         SELECT canonical_event_key FROM history_catalog_event
+                         WHERE claim_expires_at>? AND claim_owner<>'' AND canonical_event_key IS NOT NULL)
+                   ORDER BY (event_date>=? AND health IN ('NO_MEDIA','UNPLAYABLE')) DESC,
+                            priority DESC, event_date DESC, updated_at ASC LIMIT 1""",
+                (now, int(pressure == 'media-playback'), recent, now, recent),
             ).fetchone()
             if not row:
                 return None
-            conn.execute(
-                "UPDATE history_media_repair_queue SET state='SEARCHING',attempt_count=attempt_count+1,updated_at=?,last_error='' WHERE id=? AND state IN ('PENDING','WAITING_RETRY')",
-                (now,int(row['id'])),
-            )
-            if conn.total_changes<=0:
+            # The main discovery service uses this same conditional lease.
+            # Both writes commit together. No DB lock is held during discovery.
+            owner = f"media-repair:{row['id']}:{os.urandom(16).hex()}"
+            key = row['canonical_event_key']
+            claimed = conn.execute("""
+                UPDATE history_catalog_event SET claim_owner=?,claim_started_at=?,claim_expires_at=?
+                WHERE canonical_event_key=? AND (claim_expires_at<=? OR claim_owner='')
+            """, (owner, now, now+REPAIR_LEASE_SECONDS, key, now))
+            if not claimed.rowcount:
+                # A removed event must not starve the rest of the queue.
+                conn.execute("""UPDATE history_media_repair_queue SET state='WAITING_RETRY',
+                    next_retry_at=?,updated_at=?,last_error='EVENT_NOT_FOUND'
+                    WHERE id=? AND state IN ('PENDING','WAITING_RETRY')
+                      AND NOT EXISTS (SELECT 1 FROM history_catalog_event WHERE canonical_event_key=?)""",
+                    (now + REPAIR_MIDAGE_RETRY_SECONDS, now, row['id'], key))
+                conn.commit()
+                return None
+            taken = conn.execute(
+                """UPDATE history_media_repair_queue SET state='SEARCHING',attempt_count=attempt_count+1,
+                   updated_at=?,last_error='' WHERE id=? AND state IN ('PENDING','WAITING_RETRY') AND next_retry_at<=?""",
+                (now, row['id'], now))
+            if not taken.rowcount:
                 conn.rollback(); return None
+            row=conn.execute("""SELECT q.*,e.last_discovery_at FROM history_media_repair_queue q
+                                JOIN history_catalog_event e USING(canonical_event_key)
+                                WHERE q.id=?""", (row['id'],)).fetchone()
             conn.commit()
-            row=conn.execute("SELECT * FROM history_media_repair_queue WHERE id=?",(int(row['id']),)).fetchone()
-            return dict(row) if row else None
+            return dict(row, lease_owner=owner)
+
+    def renew_repair_claim(self, job):
+        now = _now()
+        with self.lock, closing(self.connect(timeout=2)) as conn, conn:
+            renewed = conn.execute("""UPDATE history_catalog_event SET claim_expires_at=?
+                    WHERE canonical_event_key=? AND claim_owner=? AND claim_expires_at>?""",
+                    (now+REPAIR_LEASE_SECONDS, job['canonical_event_key'], job['lease_owner'], now))
+            return bool(renewed.rowcount)
+
+    def release_repair_claim(self, job):
+        with self.lock, closing(self.connect(timeout=2)) as conn:
+            released=conn.execute("""UPDATE history_catalog_event SET claim_owner='',claim_started_at=0,claim_expires_at=0
+                WHERE canonical_event_key=? AND claim_owner=?""", (job['canonical_event_key'],job['lease_owner']))
+            if released.rowcount:
+                # Only unfinished jobs (e.g. an exception) need recovery here.
+                now=_now()
+                conn.execute("""UPDATE history_media_repair_queue SET state='WAITING_RETRY',
+                    updated_at=?,next_retry_at=?,last_error='REPAIR_INTERRUPTED'
+                    WHERE id=? AND state IN ('SEARCHING','CERTIFYING')""", (now, now+300, job['id']))
+            conn.commit()
+            return bool(released.rowcount)
 
     def update_repair_job(self, repair_id, *, state=None, health=None, target=None, priority=None, reason=None,
                           next_retry_at=None, last_error=None, discovery_increment=0,
@@ -1878,6 +1980,8 @@ class AuditStore:
 class BrowserProbe:
     def __init__(self):
         self.driver = None
+        self.workspace = None
+        self.opened = 0.0
         self.lock = threading.RLock()
         self.browser = ""
         self.last_error = ""
@@ -1891,6 +1995,12 @@ class BrowserProbe:
                 except Exception:
                     pass
                 self.driver = None
+            if self.workspace:
+                try:
+                    self.workspace.cleanup()
+                except OSError:
+                    pass
+                self.workspace = None
 
     def restart(self):
         self.close()
@@ -1898,6 +2008,8 @@ class BrowserProbe:
 
     def _ensure(self):
         with self.lock:
+            if self.driver and self.workspace and time.monotonic() - self.opened >= sbb_browser_space.PROFILE_MAX_AGE:
+                self.restart()  # Only between probes, never during a certification.
             if self.driver:
                 return self.driver
             from selenium import webdriver
@@ -1910,12 +2022,13 @@ class BrowserProbe:
                 "--disable-renderer-backgrounding", "--disable-component-update", "--disable-default-apps",
             ):
                 options.add_argument(arg)
-            driver = webdriver.Chrome(options=options)
+            driver, self.workspace = sbb_browser_space.launch(webdriver, options, STATE_DIR)
+            self.driver = driver
+            self.opened = time.monotonic()
             driver.set_page_load_timeout(30)
             driver.set_script_timeout(40)
             caps = driver.capabilities or {}
             self.browser = f"Chrome {caps.get('browserVersion','?')} / chromedriver {((caps.get('chrome') or {}).get('chromedriverVersion') or '?').split(' ')[0]}"
-            self.driver = driver
             self.last_error = ""
             return driver
 
@@ -1949,12 +2062,7 @@ class BrowserProbe:
             except Exception as exc:
                 result = _infra_result_from_exception(exc)
                 self.last_error = result.get("message") or result.get("reason")
-                try:
-                    if self.driver:
-                        self.driver.quit()
-                except Exception:
-                    pass
-                self.driver = None
+                self.close()
                 return result
 
 
@@ -2918,8 +3026,10 @@ class MediaRepairEngine(threading.Thread):
         self.last_error=''
         self.trace=deque(maxlen=100)
         self.last_seed_at=0.0
+        self._lease = None
         self.last_youtube_index_refresh_at=0.0
         self.stats={"jobsAttempted":0,"newCandidates":0,"candidatesCertified":0,"candidatesCorroborated":0,"gamesRepaired":0,"discoveryExhausted":0,
+                    "providerPassesReused":0,"cooldownsRestored":0,"pressureDeferrals":0,
                     "sourceAttempts":0,"sourceResults":0,"sourceNew":0,"sourceDuplicates":0,"sourceRejected":0,"sourceEligibleKnown":0,
                     "knownCandidatesEligible":0,"knownTransportRefreshes":0,
                     "salvageCandidatesConsidered":0,"salvageCandidatesSelected":0,"salvageCertified":0,
@@ -2948,6 +3058,13 @@ class MediaRepairEngine(threading.Thread):
             self.current['updatedAt']=_now()
 
     def _write(self, operation, method_name, *args, event_key='', **kwargs):
+        # Long browser/playlist jobs renew between stages. Never resume writes
+        # after another owner has reclaimed the event.
+        if self._lease and _now() >= self._renew_at:
+            if not self.db_writer.submit('renew repair lease', 'renew_repair_claim', self._lease,
+                                         event_key=self._lease['canonical_event_key'], lane=99):
+                raise RuntimeError('Repair lease expired')
+            self._renew_at = _now() + REPAIR_LEASE_SECONDS / 3
         self._set(dbOperation=operation)
         return self.db_writer.submit(operation, method_name, *args, run_id=0, ordinal=0, event_key=event_key, lane=99, **kwargs)
 
@@ -3479,7 +3596,6 @@ class MediaRepairEngine(threading.Thread):
             result=self._probe(job,asset,phase='RECERTIFY_EXISTING')
             if result.get('ok'):
                 return self._promote(job,asset,self._promotion_evidence('Independent Repair Engine recertification of existing media',result))
-        refreshed=self.store.repair_queue(limit=1,state='SEARCHING')
         # Inconclusive is not immediately destructive. After a bounded independent
         # recertification cycle, graduate it to discovery on a delayed retry.
         next_at=_now()+REPAIR_RECENT_RETRY_SECONDS
@@ -3491,7 +3607,7 @@ class MediaRepairEngine(threading.Thread):
         context=self.store.repair_event_context(job['canonical_event_key'])
         if not context: return {"ok":False,"reason":"EVENT_NOT_FOUND"}
         body=_jdumps({"date":context['event_date'],"league":context['league'],"eventId":context['event_id'],"force":True,
-                      "repairMode":True,"searchDepth":"exhaustive","targetTier":job.get('target') or 'ANY'}).encode('utf-8')
+                      "repairMode":True,"repairLease":job["lease_owner"],"searchDepth":"exhaustive","targetTier":job.get('target') or 'ANY'}).encode('utf-8')
         req=Request(MAIN_API+'/api/history/event/discover',data=body,method='POST',headers={"Content-Type":"application/json","User-Agent":f"SportsBigBoard-MediaRepair/{APP_VERSION}-{AUDIT_GENERATION}"})
         self._set(phase='DISCOVERY',discoveryPass=pass_number,discoveryMax=REPAIR_DISCOVERY_PASSES,lastResult='REQUESTING')
         self._trace('INFO',f"Repair discovery pass {pass_number}/{REPAIR_DISCOVERY_PASSES}",event=job['canonical_event_key'],target=job.get('target'))
@@ -3526,11 +3642,18 @@ class MediaRepairEngine(threading.Thread):
             self._trace('WARN','Direct YouTube repair fallback unavailable: YOUTUBE_API_KEY missing',event=job['canonical_event_key'])
             self._record_stage(job,'GENERIC_YOUTUBE_SEARCH',provider='YOUTUBE_SEARCH',results=0,new=0,details={"reason":"KEY_MISSING"})
             return {"candidates":[],"quotaBlocked":False,"retryAt":0,"reason":"KEY_MISSING"}
-        # Preserve scarce search.list quota for the games that have no viable playback.
-        health=str(job.get('health') or '').upper(); attempt=int(job.get('attempt_count') or 0)
-        if health=='DEGRADED' and attempt<2:
+        # Already-playable games retain the local, provider, playlist and team
+        # stages. Leave the shared search quota for games needing a first asset.
+        if str(job.get('health') or '').upper()=='DEGRADED':
             self._record_stage(job,'GENERIC_YOUTUBE_SEARCH',provider='YOUTUBE_SEARCH',results=0,new=0,details={"reason":"DEGRADED_SEARCH_DEFERRED"})
             return {"candidates":[],"quotaBlocked":False,"retryAt":0,"reason":"DEGRADED_SEARCH_DEFERRED"}
+        budget = self.youtube.budget_status()
+        if budget.get('unavailable') or budget.get('cooldownSeconds') or budget.get('otherRemaining') == 0:
+            retry = _now() + max(60, float(budget.get('cooldownSeconds') or 0))
+            self.stats['youtubeSearchQuotaBlocks'] += 1
+            self._record_stage(job,'GENERIC_YOUTUBE_SEARCH',provider='YOUTUBE_SEARCH',quota_blocked=True,
+                               retry_at=retry,details={'reason':'SEARCH_BUDGET_UNAVAILABLE','searches':0})
+            return {'candidates':[], 'quotaBlocked':True, 'retryAt':retry, 'reason':'SEARCH_BUDGET_UNAVAILABLE'}
         context=self.store.repair_event_context(job['canonical_event_key'])
         if not context:
             self._record_stage(job,'GENERIC_YOUTUBE_SEARCH',provider='YOUTUBE_SEARCH',results=0,new=0,details={"reason":"EVENT_NOT_FOUND"})
@@ -3632,9 +3755,13 @@ class MediaRepairEngine(threading.Thread):
 
         # Stage 1: one real pass through registered official/provider adapters.
         context=self.store.repair_event_context(event_key)
-        result=self._discover_once(job,1)
-        self._write('repair record provider discovery','update_repair_job',int(job['id']),discovery_increment=1,last_error='' if result.get('ok') else result.get('reason',''),event_key=event_key)
-        if REPAIR_DISCOVERY_SETTLE_SECONDS: time.sleep(REPAIR_DISCOVERY_SETTLE_SECONDS)
+        if 0 <= _now() - float(job.get('last_discovery_at') or 0) < REPAIR_DISCOVERY_REUSE_SECONDS:
+            self.stats['providerPassesReused'] += 1
+            result={'ok':True,'reason':'RECENT_PROVIDER_PASS_REUSED'}
+        else:
+            result=self._discover_once(job,1)
+            self._write('repair record provider discovery','update_repair_job',int(job['id']),discovery_increment=1,last_error='' if result.get('ok') else result.get('reason',''),event_key=event_key)
+            if result.get('ok') and REPAIR_DISCOVERY_SETTLE_SECONDS: time.sleep(REPAIR_DISCOVERY_SETTLE_SECONDS)
         after=self.store.repair_event_assets(event_key)
         provider_new=[a for a in after if a.get('assetKey') not in known]
         provider_known=max(0,len(after)-len(provider_new))
@@ -3689,6 +3816,8 @@ class MediaRepairEngine(threading.Thread):
 
         # Stage 3: scarce generic search quota only for NO_MEDIA/UNPLAYABLE or a
         # later DEGRADED retry. Quota-blocked work sleeps until the gateway reset.
+        if fallback:
+            job=dict(job, health='DEGRADED')
         yt=self._youtube_fallback_candidates(job)
         yt_candidates=list(yt.get('candidates') or [])
         if yt_candidates:
@@ -3720,29 +3849,38 @@ class MediaRepairEngine(threading.Thread):
 
     @staticmethod
     def _retry_at(job):
-        try:
-            age=(datetime.now(AUDIT_TZ).date()-datetime.fromisoformat(str(job.get('event_date') or '')[:10]).date()).days
-        except Exception: age=999
-        if age<=2: delay=REPAIR_RECENT_RETRY_SECONDS
-        elif age<=7: delay=REPAIR_MIDAGE_RETRY_SECONDS
-        else: delay=REPAIR_HISTORICAL_RETRY_SECONDS
-        return _now()+delay
+        now = _now()
+        return now + _repair_delay(job.get('event_date'),job.get('attempt_count'),now)
 
     def run(self):
         if not REPAIR_ENABLED:
             self._set(state='DISABLED',phase='DISABLED'); return
         while not self.stop_event.is_set():
             try:
+                pressure = repair_pressure(STATE_DIR)
+                # A single lane can still recover today's unplayable games.
+                # Prefer lane 2 so the team resolver also pauses during viewing.
+                viewer_lane = min(2, globals().get('REPAIR_WORKER_COUNT', 1))
+                if pressure and (pressure != 'media-playback' or getattr(self, 'worker_index', 1) != viewer_lane):
+                    self.stats['pressureDeferrals'] += 1
+                    self._set(state='WAITING',phase='BACKPRESSURE',jobId=0,eventKey='',game='',waitingReason=pressure)
+                    self.stop_event.wait(10)
+                    continue
                 if not self.store.repair_schema_ready():
                     self._set(state='STARTING',phase='ENSURE_REPAIR_SCHEMA')
                     self.store.ensure_repair_schema()
                 if _now()-self.last_seed_at>=REPAIR_SEED_SECONDS:
                     seeded=self._write('synchronize repair queue from audit','seed_repair_queue'); self.last_seed_at=_now()
+                    self.stats['cooldownsRestored'] += int(seeded.get('cooldownsRestored', 0))
                     self._trace('INFO','Repair queue synchronized with latest audit',**seeded)
                     try: STATUS_CACHE.request_refresh()
                     except Exception: pass
                 job=self._write('claim next repair job','claim_repair_job')
                 if not job:
+                    if pressure:
+                        self._set(state='WAITING',phase='BACKPRESSURE',jobId=0,eventKey='',game='',waitingReason=pressure)
+                        self.stop_event.wait(10)
+                        continue
                     liveness=self.store.repair_liveness()
                     availability=str(liveness.get('availabilityState') or 'EMPTY').upper()
                     if availability=='READY':
@@ -3764,10 +3902,16 @@ class MediaRepairEngine(threading.Thread):
                 self.stats['jobsAttempted']+=1
                 self.current={"state":"RUNNING","phase":"STARTING","jobId":int(job['id']),"eventKey":job['canonical_event_key'],"game":job['game'],"health":job['health'],"target":job['target'],"attempt":int(job['attempt_count'] or 0),"updatedAt":_now()}
                 self._trace('INFO',f"Repair job #{job['id']} started: {job['game']}",health=job['health'],target=job['target'])
-                if str(job.get('target') or '').upper()=='RECERTIFY':
-                    self._recertify_existing(job)
-                else:
-                    self._repair_by_discovery(job)
+                self._lease = job
+                self._renew_at = _now() + REPAIR_LEASE_SECONDS / 3
+                try:
+                    if str(job.get('target') or '').upper()=='RECERTIFY':
+                        self._recertify_existing(job)
+                    else:
+                        self._repair_by_discovery(job)
+                finally:
+                    self._lease = None
+                    self._write('release repair event lease','release_repair_claim',job,event_key=job['canonical_event_key'])
                 try: STATUS_CACHE.request_refresh()
                 except Exception: pass
             except sqlite3.OperationalError as exc:
@@ -3778,12 +3922,6 @@ class MediaRepairEngine(threading.Thread):
             except Exception as exc:
                 self.last_error=f"{type(exc).__name__}: {exc}"; self._set(state='ERROR',phase='ERROR',lastResult=self.last_error)
                 self._trace('ERROR','Repair engine exception',error=self.last_error); traceback.print_exc()
-                # Do not strand an actively claimed job forever.
-                try:
-                    job_id=int(self.current.get('jobId') or 0)
-                    if job_id:
-                        self._write('repair recover engine exception','update_repair_job',job_id,state='WAITING_RETRY',last_error=self.last_error,next_retry_at=_now()+300,event_key=str(self.current.get('eventKey') or ''))
-                except Exception: pass
                 time.sleep(3)
 
 
@@ -4010,6 +4148,10 @@ def _body(handler, max_bytes=65536):
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "SportsBigBoardMediaAudit/" + APP_VERSION
+
+    def log_request(self, code='-', size='-'):
+        if str(code).startswith(('4', '5')):
+            self.log_message("%s %s -> %s", self.command, self.path.partition('?')[0][:120], code)
 
     def log_message(self, fmt, *args):
         print("[media-audit-api] " + fmt % args, flush=True)

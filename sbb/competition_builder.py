@@ -672,15 +672,26 @@ OFFICIAL SOURCE URL: {source_url}
 --- OFFICIAL PAGE TEXT END ---
 """
 
-def _persist_event_reconciliation(server,comp,events):
-    rows=_load();cid=str(comp.get("id") or "").upper()
-    persisted=next((x for x in rows if str(x.get("id") or "").upper()==cid),None)
-    if not persisted:return None
-    persisted=dict(persisted);persisted["events"]=events;persisted["resultsReconciledAt"]=time.time();persisted["updatedAt"]=time.time()
-    rows=[x for x in rows if str(x.get("id") or "").upper()!=cid]+[persisted]
-    rows.sort(key=lambda x:(x.get("type")!="SPECIAL_EVENT",x.get("startDate") or "",x.get("name") or ""))
-    _save(rows)
-    _register_with_server(server,persisted)
+def _persist_event_reconciliation(server,comp,events,*,changed_only=False):
+    cid=str(comp.get("id") or "").upper()
+    with _LOCK:
+        rows=_load()
+        persisted=next((x for x in rows if str(x.get("id") or "").upper()==cid),None)
+        if not persisted:return None
+        # Tennis lookups can span several requests. Reject stale snapshots
+        # instead of clobbering operator edits made during the lookup.
+        if changed_only and persisted != comp:return None
+        persisted=dict(persisted);persisted["events"]=events;persisted["resultsReconciledAt"]=time.time();persisted["updatedAt"]=time.time()
+        rows=[x for x in rows if str(x.get("id") or "").upper()!=cid]+[persisted]
+        rows.sort(key=lambda x:(x.get("type")!="SPECIAL_EVENT",x.get("startDate") or "",x.get("name") or ""))
+        _save(rows)
+    enrollment=persisted
+    if changed_only:
+        # The competition store retains the whole bracket. Only changed
+        # games need SQLite upserts and inspector refresh notifications.
+        previous={ev.get("eventId"):ev for ev in comp.get("events") or []}
+        enrollment={**persisted,"events":[ev for ev in events if previous.get(ev.get("eventId")) != ev]}
+    _register_with_server(server,enrollment)
     return _find(cid)
 
 def reconcile_competition_results(server,comp,force=False):

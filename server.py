@@ -8,6 +8,7 @@ from urllib.parse import urlparse, parse_qs, urlencode, quote_plus, quote, urljo
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 import json
+import sbb_load
 import os
 import base64
 import csv
@@ -51,7 +52,7 @@ from sbb.history_repository import HistoryRepository
 from sbb.catalog_contract import CATALOG_SCHEMA_VERSION
 from sbb.event_matcher import match_event as match_media_to_event
 from sbb.youtube_gateway import YouTubeGateway, YouTubeRateLimited
-from sbb import fresh_discovery
+from sbb import fresh_discovery, discovery_policy
 from sbb.provider_limits import HighlightlyGate
 from sbb.secrets import get_secret, set_secrets, status as secrets_status, migrate_legacy as migrate_legacy_secrets, SECRETS_FILE
 from sbb.milestone_console import MilestoneConsole
@@ -740,6 +741,7 @@ HISTORY_PROVIDER_STATE={k:{"limit":v,"active":0,"waiting":0,"waitSeconds":0.0,"a
 # v4.1.21 measures whether authoritative primary lanes satisfy the per-pass target
 # before any public/search rescue work. These are process-lifetime diagnostics;
 # durable discovery truth remains in SQLite.
+HISTORY_STRATEGIES=discovery_policy.Strategies()
 HISTORY_DISCOVERY_EFFICIENCY_LOCK=threading.RLock()
 HISTORY_DISCOVERY_EFFICIENCY={
     "primaryPasses":0,"primaryTargetHits":0,"shortCircuits":0,
@@ -6253,7 +6255,20 @@ def _official_youtube_day_search_catalog(league,date,force=False,budget_bucket='
         d=datetime.strptime(date,'%Y-%m-%d').replace(tzinfo=timezone.utc)
     except Exception:
         return []
+    # Reserve only after a cache miss and after checking both ledgers. A
+    # starved archive bucket must never consume the recent worker's turn.
+    if str(getattr(HISTORY_WORKER_LOCAL, 'name', '')).startswith('green-gap-'):
+        budget=_history_youtube_budget_status()
+        shared=YOUTUBE_GATEWAY.budget_status()
+        remaining='remaining' if budget_bucket=='recent' else 'otherRemaining'
+        if (not budget['remainingByBucket'].get(budget_bucket) or not budget['remaining']
+                or shared.get('unavailable') or shared.get('cooldownSeconds')
+                or shared.get(remaining)==0 or not _youtube_search_available()):
+            raise discovery_policy.Deferred('quota')
+        if not _history_reserve_green_search_rescue():
+            raise discovery_policy.Deferred('rescue-interval')
     _history_youtube_budget_take(budget_bucket)
+    HISTORY_WORKER_LOCAL.day_reservations=getattr(HISTORY_WORKER_LOCAL,'day_reservations',0)+1
     # Tight viewer-day-ish window. It is deliberately wider than UTC midnight so
     # west-coast night games and next-morning official uploads are retained, while
     # still keeping one page (50 results) useful for high-volume NBA channels.
@@ -6409,7 +6424,7 @@ def _official_youtube_history_api_results(league,date,away,home,max_items=18):
     return out[:max_items]
 
 
-def _historical_youtube_web_results(league,date,away,home,max_items=14):
+def _historical_youtube_web_results(league,date,away,home,max_items=14,*,window=None):
     """No-search-list historical YouTube candidate discovery.
 
     This fallback favors official league/team/broadcast sources and exact matchup
@@ -6435,7 +6450,7 @@ def _historical_youtube_web_results(league,date,away,home,max_items=14):
     if league in ('MLS','EPL'):
         queries += [f'"{away}" "{home}" full match highlights {human}',f'{away} vs {home} match recap {human}']
     raw=[]; seen=set()
-    for query in queries:
+    for query in discovery_policy.variants(queries, window):
         for row in _youtube_html_video_renderers(query,max_results=18):
             vid=str(row.get('videoId') or '')
             if not vid or vid in seen: continue
@@ -6474,7 +6489,7 @@ def _historical_youtube_web_results(league,date,away,home,max_items=14):
     # restrictions. If videos.list is temporarily unavailable, oEmbed may enrich
     # metadata but the asset remains CANDIDATE; it is never painted green.
     candidates.sort(key=lambda x:(bool(x.get('overview')),_youtube_source_score(x.get('sourceLabel'),away,home),-abs(int(x.get('durationSeconds') or 0)-210)),reverse=True)
-    selected=[dict(x) for x in candidates[:max_items]]
+    selected=[dict(x) for x in candidates[:min(max_items,4) if window else max_items]]
     detail_by={}
     key=read_youtube_key()
     ids=[str(x.get('youtubeId') or '') for x in selected if x.get('youtubeId')]
@@ -6581,7 +6596,7 @@ def _search_engine_youtube_links(query,max_results=18):
     return rows[:max_results]
 
 
-def _historical_search_engine_youtube_results(league,date,away,home,max_items=14):
+def _historical_search_engine_youtube_results(league,date,away,home,max_items=14,*,window=None):
     """Quota-independent historical YouTube rescue through normal web indexes.
 
     This covers cases where search.list is unavailable while official uploads still
@@ -6608,7 +6623,7 @@ def _historical_search_engine_youtube_results(league,date,away,home,max_items=14
     if league in ('NFL','NBA','NHL'):
         queries.insert(0,f'site:youtube.com/watch "{away}" "{home}" {league} official highlights {str(date)[:10]}')
     raw=[]; seen=set()
-    for query in queries:
+    for query in discovery_policy.variants(queries, window):
         for row in _search_engine_youtube_links(query,max_results=16):
             vid=str(row.get('videoId') or '')
             if not vid or vid in seen: continue
@@ -6619,6 +6634,11 @@ def _historical_search_engine_youtube_results(league,date,away,home,max_items=14
     league_names={'MLB':['mlb','major league baseball'],'NFL':['nfl','national football league'],'NBA':['nba','national basketball association'],'NHL':['nhl','national hockey league'],'EPL':['premier league'],'MLS':['mls','major league soccer']}
     team_tokens=set(_team_search_tokens(away)+_team_search_tokens(home))
     out=[]
+    # Each metadata probe is a network request. Rank by the matchup
+    # before fetching metadata and leave forced operator scans exhaustive.
+    if window:
+        raw.sort(key=lambda r:_youtube_match_strength(r.get('title') or '',r.get('description') or '',away,home),reverse=True)
+        raw=raw[:4]
     for idx,row in enumerate(raw):
         vid=str(row.get('videoId') or '')
         meta=_youtube_oembed_probe(vid,timeout=6)
@@ -7927,6 +7947,7 @@ def _media_note_playback_pressure(event, session=None):
     if event in {"stall","buffering"} or state=="buffering": hold=18
     elif event in {"selection","first-frame","playing","stall-end"} or state in {"starting","playing"}: hold=4
     if not hold:return
+    sbb_load.note_viewer(STATE_DIR)
     with MEDIA_FILE_CACHE_LOCK:
         MEDIA_PLAYBACK_PRESSURE["until"]=max(float(MEDIA_PLAYBACK_PRESSURE.get("until") or 0),now+hold)
         MEDIA_PLAYBACK_PRESSURE["lastEvent"]=event or state
@@ -9737,7 +9758,29 @@ def _current_espn_packages(league,date,row):
     return media[:4]
 
 
-def _history_discover_event(date,league,row,force=False,allow_search_rescue=True,pass_target_tier=None,*,fresh_pass=False):
+def _history_repair_lease(peer,headers,body,league,event_id):
+    # Only the local repair worker can reuse an existing lease. A request
+    # through the public reverse proxy also originates on the loopback host.
+    token=body.get('repairLease')
+    if (peer not in ('127.0.0.1','::1') or 'X-Forwarded-For' in headers or 'Forwarded' in headers
+            or not isinstance(token,str) or not token.startswith('media-repair:') or len(token)>120):
+        return False
+    key=HISTORY_REPOSITORY.canonical_event_key(league,event_id)
+    with closing(HISTORY_REPOSITORY._read_connect()) as db:
+        return bool(db.execute('''SELECT 1 FROM history_catalog_event
+            WHERE canonical_event_key=? AND claim_owner=? AND claim_expires_at>?''',
+            (key,token,time.time())).fetchone())
+
+
+def _history_public_claims(now):
+    rows=HISTORY_REPOSITORY.active_event_claims(now=now,limit=32)
+    for row in rows:
+        if row['owner'].startswith('media-repair:'):
+            row['owner']='media-repair'
+    return rows
+
+
+def _history_discover_event(date,league,row,force=False,allow_search_rescue=True,pass_target_tier=None,*,fresh_pass=False,repair_mode=False,lease_held=False):
     """Discover and persist the media manifest for one final event.
 
     v4.1.21 separates the *pass target* from the long-term Gold quality target.
@@ -9755,6 +9798,25 @@ def _history_discover_event(date,league,row,force=False,allow_search_rescue=True
     if fresh_pass and not fresh_discovery.final(row):
         return {'eventId':event_id,'state':'NOT_FINAL','media':[],'playable':[],'errors':[]}
     HISTORY_REPOSITORY.upsert_event(date,league,event_id,row)
+    # Backfill, repair and gap workers already hold the event. Interactive
+    # discovery and a full-day scan must also yield to a concurrent claim.
+    owner=''
+    if not lease_held:
+        key=HISTORY_REPOSITORY.canonical_event_key(league,event_id)
+        owner=f'discovery:{os.getpid()}:{time.monotonic_ns()}'
+        if not HISTORY_REPOSITORY.claim_event(key,owner,lease_seconds=HISTORY_GREEN_LEASE_SECONDS):
+            _,media,playable,_=_history_event_catalog_state(date,league,row)
+            return {'eventId':event_id,'state':'IN_PROGRESS','media':media,'playable':playable,
+                    'errors':[],'cached':True}
+    try:
+        return _history_claimed_event(date,league,row,event_id,away,home,force,allow_search_rescue,
+                                      pass_target_tier,fresh_pass,repair_mode)
+    finally:
+        if owner: HISTORY_REPOSITORY.release_event_claim(key,owner)
+
+
+def _history_claimed_event(date,league,row,event_id,away,home,force,allow_search_rescue,
+                           pass_target_tier,fresh_pass,repair_mode):
     previous,existing,existing_playable,existing_candidates=_history_event_catalog_state(date,league,row)
     best_before_candidate_promotion=_history_best_tier(existing_playable)
     promoted=_history_validate_existing_candidates(date,league,row,existing_candidates)
@@ -9765,7 +9827,8 @@ def _history_discover_event(date,league,row,force=False,allow_search_rescue=True
     previous_catalog_complete=_history_catalog_complete(previous)
     previous_quality_complete=_history_quality_complete(previous)
     previous_best=_history_best_tier(existing_playable)
-    native_refresh=not fresh_pass and _history_event_needs_native_refresh(HISTORY_REPOSITORY.get_league(date,league),row)
+    native_refresh=(not fresh_pass and any(x.get('mediaUrl') for x in existing_playable)
+                    and _history_event_needs_native_refresh(HISTORY_REPOSITORY.get_league(date,league),row))
     if promoted and _history_tier_at_least(previous_best,pass_target_tier):
         quality_complete=previous_best==HISTORY_QUALITY_TARGET_TIER
         retry=0 if quality_complete else now+_history_upgrade_retry_seconds(date,previous_best)
@@ -9798,21 +9861,54 @@ def _history_discover_event(date,league,row,force=False,allow_search_rescue=True
     found=[]; errors=[]; lanes={}
     search_budget_bucket=_history_search_budget_bucket(date,previous_best)
     primary_lane_names=[]; fallback_lane_names=[]
+    window=None if force else (int(previous_details.get('attemptCount') or 0), 2 if search_budget_bucket in ('recent','empty') else 1)
+    def strategy(name):
+        return name,league,pass_target_tier,search_budget_bucket
+    def record_result(name,before,after):
+        info=lanes[name]
+        if info.get('skipped'): return
+        improved=HISTORY_TIER_PRIORITY.get(after,0)>HISTORY_TIER_PRIORITY.get(before,0)
+        info.update(bestBefore=before,bestAfter=after,upgraded=improved)
+        HISTORY_STRATEGIES.record(strategy(name),ok=info['ok'],items=info.get('items',0),
+                                  improved=improved,seconds=info['seconds'])
     def lane(name,fn,stage='primary'):
         before=len(found); provider=_history_provider_key(name)
         shared_key=f"{name}:{league}:{date}" if name in ('mlb-official','youtube-official-uploads','youtube-official-activity','youtube-official-day-search','nhl-official-roundups','mls-roundups','premierleague-roundups') else ''
         (primary_lane_names if stage=='primary' else fallback_lane_names).append(name)
+        started=time.monotonic()
+        reserved=getattr(HISTORY_WORKER_LOCAL,'day_reservations',0)
         try:
+            if stage=='fallback':
+                if not force and name in discovery_policy.PUBLIC and HISTORY_STRATEGIES.cooling(strategy(name)):
+                    raise discovery_policy.Deferred('cooldown')
+                if (STATE_DIR/'.sbb-storage-pressure').exists():
+                    raise discovery_policy.Deferred('storage-pressure')
+                if not force and not fresh_pass:
+                    if _media_foreground_busy():
+                        raise discovery_policy.Deferred('media-playback')
+                    if str(getattr(HISTORY_WORKER_LOCAL,'name','')).startswith('green-gap-'):
+                        bg=_history_background_status()
+                        if not bg.get('canWork'):
+                            raise discovery_policy.Deferred(bg.get('pauseReason') or 'foreground-work')
             rows,waited=_history_provider_call(provider,lambda:_history_singleflight_call(shared_key,fn)); rows=rows or []
             if isinstance(rows,list): found.extend(x for x in rows if isinstance(x,dict))
             lanes[name]={'ok':True,'items':max(0,len(found)-before),'provider':provider,'providerWaitSeconds':round(float(waited),3),'stage':stage}
             return rows
+        except discovery_policy.Deferred as exc:
+            HISTORY_STRATEGIES.skip(strategy(name),str(exc))
+            lanes[name]={'ok':False,'skipped':str(exc),'provider':provider,'stage':stage}
+            return []
         except YouTubeRateLimited as exc:
             lanes[name]={'ok':False,'degraded':True,'error':str(exc),'operation':getattr(exc,'operation',''),'provider':provider,'stage':stage}
             errors.append(f'{name}: {exc}'); return []
         except Exception as exc:
             lanes[name]={'ok':False,'degraded':True,'error':f'{type(exc).__name__}: {exc}','provider':provider,'stage':stage}
             errors.append(f'{name}: {type(exc).__name__}: {exc}'); return []
+        finally:
+            if name in lanes:
+                lanes[name]['seconds']=round(time.monotonic()-started,4)
+                if name=='youtube-official-day-search':
+                    lanes[name]['quotaReserved']=getattr(HISTORY_WORKER_LOCAL,'day_reservations',0)-reserved
 
     # Authoritative/native lanes are the primary discovery stage. After every
     # major lane we persist/recalculate the event tier. Once this pass reaches its
@@ -9827,8 +9923,13 @@ def _history_discover_event(date,league,row,force=False,allow_search_rescue=True
             if rows:
                 HISTORY_REPOSITORY.put_media(date,league,rows,merge=True,event_id=event_id)
                 primary_decorated.extend(rows)
-        _r,_m,pitems,_c=_history_event_catalog_state(date,league,row)
-        primary_best=_history_best_tier([annotate_media_tier(x) for x in pitems])
+        # No new candidates means no new assignment made by this source.
+        # Still reconcile once at the end for any concurrent catalog changes.
+        before=primary_best
+        if fresh:
+            _r,_m,pitems,_c=_history_event_catalog_state(date,league,row)
+            primary_best=_history_best_tier([annotate_media_tier(x) for x in pitems])
+        record_result(primary_lane_names[-1],before,primary_best)
         primary_target_hit=_history_tier_at_least(primary_best,pass_target_tier)
         return primary_target_hit
 
@@ -9908,8 +10009,10 @@ def _history_discover_event(date,league,row,force=False,allow_search_rescue=True
     fallback_attempted=False; fallback_hit=False; fallback_seconds=0.0
     decorated=list(primary_decorated)
 
-    if not primary_target_hit and (not fresh_pass or allow_search_rescue):
-        fallback_attempted=True; fallback_started=time.time(); fallback_processed=len(found); fallback_best=primary_best
+    # The repair worker owns its own rescue request. Running generic
+    # discovery here would duplicate it and hold the event lease for minutes.
+    if not repair_mode and not primary_target_hit and (not fresh_pass or allow_search_rescue):
+        fallback_started=time.monotonic(); fallback_processed=len(found); fallback_best=primary_best
         def fallback_checkpoint():
             nonlocal fallback_processed,fallback_best
             fresh=found[fallback_processed:]; fallback_processed=len(found)
@@ -9918,22 +10021,26 @@ def _history_discover_event(date,league,row,force=False,allow_search_rescue=True
                 if rows:
                     HISTORY_REPOSITORY.put_media(date,league,rows,merge=True,event_id=event_id)
                     decorated.extend(rows)
-            _r,_m,pitems,_c=_history_event_catalog_state(date,league,row)
-            fallback_best=_history_best_tier([annotate_media_tier(x) for x in pitems])
+            before=fallback_best
+            if fresh:
+                _r,_m,pitems,_c=_history_event_catalog_state(date,league,row)
+                fallback_best=_history_best_tier([annotate_media_tier(x) for x in pitems])
+            record_result(fallback_lane_names[-1],before,fallback_best)
             return _history_tier_at_least(fallback_best,pass_target_tier)
         # Generic public discovery is fallback only. Re-check after each lane so a
         # free public hit can prevent the next fallback and especially search.list.
         fallback_target_hit=False
         if not fresh_pass:
-            lane('youtube-public-page',lambda:_historical_youtube_web_results(league,date,away,home,max_items=18 if league=='MLB' else 16),'fallback')
+            lane('youtube-public-page',lambda:_historical_youtube_web_results(league,date,away,home,max_items=18 if league=='MLB' else 16,window=window),'fallback')
             fallback_target_hit=fallback_checkpoint()
         if not fresh_pass and not fallback_target_hit:
-            lane('youtube-public-index',lambda:_historical_search_engine_youtube_results(league,date,away,home,max_items=18 if league=='MLB' else 16),'fallback')
+            lane('youtube-public-index',lambda:_historical_search_engine_youtube_results(league,date,away,home,max_items=18 if league=='MLB' else 16,window=window),'fallback')
             fallback_target_hit=fallback_checkpoint()
         if not fallback_target_hit and allow_search_rescue:
             lane('youtube-official-day-search',lambda:_official_youtube_history_day_search_results(league,date,away,home,max_items=30 if league=='MLB' else 24,force=force,budget_bucket=search_budget_bucket),'fallback')
             fallback_target_hit=fallback_checkpoint()
-        fallback_seconds=max(0.0,time.time()-fallback_started)
+        fallback_attempted=any(not lanes[name].get('skipped') for name in fallback_lane_names)
+        if fallback_attempted: fallback_seconds=max(0.0,time.monotonic()-fallback_started)
 
     accepted=[]; accepted_keys=set()
     for item in decorated:
@@ -9950,7 +10057,7 @@ def _history_discover_event(date,league,row,force=False,allow_search_rescue=True
     public_fallback_complete=bool(fallback_attempted and public_fallback_names and all(name in lanes and lanes[name].get('ok') for name in public_fallback_names))
     pass_target_met=_history_tier_at_least(best_tier,pass_target_tier)
     fallback_hit=bool(fallback_attempted and HISTORY_TIER_PRIORITY.get(best_tier,0)>HISTORY_TIER_PRIORITY.get(primary_best,0))
-    search_attempted='youtube-official-day-search' in lanes
+    search_attempted='youtube-official-day-search' in lanes and not lanes['youtube-official-day-search'].get('skipped')
     search_complete=bool(search_attempted and lanes.get('youtube-official-day-search',{}).get('ok'))
     # Free-lane completion is distinct from full catalog completion. If the pass
     # target remains unmet, lack of a completed search-rescue lane leaves the event
@@ -9976,15 +10083,22 @@ def _history_discover_event(date,league,row,force=False,allow_search_rescue=True
         state='DEGRADED_PROVIDER'; retry_at=now+10*60; success=False
     else:
         state='SEARCHED_EMPTY'; retry_at=now+(12*60*60 if catalog_complete else 6*60*60); success=False
-    attempt_count=int(previous_details.get('attemptCount') or 0)+1
+    attempt_count=max(0,int(previous_details.get('attemptCount') or 0))+1
     no_improvement=int(previous_details.get('noImprovementCount') or 0)+1 if best_tier==previous_best else 0
     if no_improvement and retry_at>now:
         base=max(60,retry_at-now); retry_at=now+min(7*24*60*60,base*(2**min(3,no_improvement)))
+    deferred=[info['skipped'] for info in lanes.values() if info.get('skipped')]
+    if not pass_target_met and (deferred or repair_mode):
+        if state=='SEARCHED_EMPTY': state='PENDING_RETRY'
+        if not fallback_attempted:
+            no_improvement=int(previous_details.get('noImprovementCount') or 0)
+        if not playable:
+            retry_at=min(retry_at,now+min(6*3600,1800*2**min(4,attempt_count-1)))
     if fresh_pass and not pass_target_met:
         retry_at=now+(1800 if playable else 600)
         if state=='SEARCHED_EMPTY': state='PENDING_RECENT_MEDIA'
     details={
-        'currentFinalPass':fresh_pass,
+        'currentFinalPass':fresh_pass,'repairMode':repair_mode,'fallbackDeferred':deferred,
         'discoveryVersion':HISTORY_DISCOVERY_VERSION,'lanes':lanes,'mediaItems':len(media),'playableItems':len(playable),
         'candidateItems':len(candidates),'away':away,'home':home,'lastSearchAt':now,
         'tiersFound':tiers,'tierCounts':tier_counts,'bestTier':best_tier,
@@ -10001,9 +10115,10 @@ def _history_discover_event(date,league,row,force=False,allow_search_rescue=True
     }
     HISTORY_REPOSITORY.set_event_discovery(date,league,event_id,state,details,error=' | '.join(errors[-6:]),retry_at=retry_at,success=success)
     for lane_name,lane_info in lanes.items():
+        if lane_info.get('skipped'): continue
         HISTORY_REPOSITORY.record_discovery_attempt(league,event_id,source=lane_name,discovery_version=HISTORY_DISCOVERY_VERSION,query_type='PROVIDER_LANE',
-            result_count=int((lane_info or {}).get('items') or 0),accepted_count=0,best_before=previous_best,best_after=best_tier,quota_cost=(1 if lane_name=='youtube-official-day-search' and (lane_info or {}).get('ok') else 0),
-            failure_reason=str((lane_info or {}).get('error') or ''),details={'budgetBucket':search_budget_bucket,'degraded':bool((lane_info or {}).get('degraded'))})
+            result_count=int((lane_info or {}).get('items') or 0),accepted_count=0,best_before=lane_info['bestBefore'],best_after=lane_info['bestAfter'],quota_cost=lane_info.get('quotaReserved',0),
+            failure_reason=str((lane_info or {}).get('error') or ''),details={'budgetBucket':search_budget_bucket,'degraded':bool(lane_info.get('degraded')),'objective':pass_target_tier,'seconds':lane_info['seconds']})
     _history_mark_normal_discovery_enrichments(league,event_id,previous_best,best_tier,lanes)
     HISTORY_REPOSITORY.record_discovery_attempt(league,event_id,source='event-discovery',discovery_version=HISTORY_DISCOVERY_VERSION,query_type='EVENT_PASS',
         result_count=len(found),accepted_count=len(decorated),best_before=previous_best,best_after=best_tier,quota_cost=0,failure_reason=' | '.join(errors[-6:]),
@@ -10057,7 +10172,7 @@ def _history_discover_day(date,deep=True,only_one_game=False,force=False):
             if not HISTORY_REPOSITORY.claim_event(backfill_claim_key,backfill_claim_owner,lease_seconds=HISTORY_GREEN_LEASE_SECONDS):
                 continue
         try:
-            result=_history_discover_event(date,league,row,force=force,allow_search_rescue=bool(deep and not only_one_game),pass_target_tier=('green' if only_one_game else HISTORY_QUALITY_TARGET_TIER))
+            result=_history_discover_event(date,league,row,force=force,allow_search_rescue=bool(deep and not only_one_game),pass_target_tier=('green' if only_one_game else HISTORY_QUALITY_TARGET_TIER),lease_held=bool(backfill_claim_key))
         finally:
             if backfill_claim_key: HISTORY_REPOSITORY.release_event_claim(backfill_claim_key,backfill_claim_owner)
         if not result.get('cached'):
@@ -10196,13 +10311,16 @@ def _history_background_status():
     interactive_age=now-float(CLIENT_ACTIVITY_STATE.get('lastInteractive') or 0)
     with HISTORY_DISCOVERY_LOCK:
         discovery_running=any(bool((st or {}).get('running')) for st in HISTORY_DISCOVERY_STATE.values())
+    pressure=sbb_load.pressure(STATE_DIR)
     reason=''
-    if mode=='playback':
+    if pressure in ('storage-pressure','resource-pressure'):
+        reason=pressure
+    elif mode=='playback':
         reason='playback-priority'
     elif mode=='search':
         reason=''
     else:
-        if media_age < HISTORY_BACKGROUND_MEDIA_PAUSE_SECONDS: reason='media-playback'
+        if pressure=='media-playback' or media_age < HISTORY_BACKGROUND_MEDIA_PAUSE_SECONDS or _media_foreground_busy(): reason='media-playback'
         elif discovery_running: reason='foreground-history-discovery'
         elif interactive_age < HISTORY_BACKGROUND_INTERACTIVE_PAUSE_SECONDS: reason='foreground-request'
     return {
@@ -10210,6 +10328,13 @@ def _history_background_status():
         'playbackSuspended':mode=='search','searchSuspended':mode=='playback',
         'mediaAgeSeconds':max(0,int(media_age)),'interactiveAgeSeconds':max(0,int(interactive_age)),
         'foregroundDiscoveryRunning':bool(discovery_running),
+        'storagePressure':pressure=='storage-pressure','resourcePressure':pressure=='resource-pressure',
+        # A continuously tuned TV still needs new finals. Between transfers,
+        # permit the first worker to check recent official feeds only.
+        'recentOnly':(mode=='balanced' and pressure=='media-playback'
+                      and media_age>=HISTORY_BACKGROUND_MEDIA_PAUSE_SECONDS
+                      and interactive_age>=HISTORY_BACKGROUND_INTERACTIVE_PAUSE_SECONDS
+                      and not discovery_running and not _media_foreground_busy()),
     }
 
 
@@ -10306,7 +10431,8 @@ def history_green_gap_worker(worker_index=1):
             _history_worker_beat(worker_name,'checking')
             enabled,limit_reason=_history_green_worker_enabled(worker_index)
             bg=_history_background_status()
-            if not enabled or not bg.get('canWork'):
+            recent_only=worker_index==1 and bg.get('recentOnly',False)
+            if not enabled or not (bg.get('canWork') or recent_only):
                 reason=limit_reason or str(bg.get('pauseReason') or 'foreground-work')
                 _green_worker_patch(worker_name,phase=f'paused:{reason}',current='',claimKey='')
                 _history_worker_beat(worker_name,f'paused:{reason}',current='',blocked=True)
@@ -10325,6 +10451,10 @@ def history_green_gap_worker(worker_index=1):
                         fresh_target=candidate
                         claim_key=candidate['canonicalEventKey']
                         break
+            if recent_only and not fresh_target:
+                _history_worker_beat(worker_name,'paused:media-playback',current='',blocked=True)
+                time.sleep(10)
+                continue
             # The staggered operator worker owns catalog-wide telemetry. A
             # missing summary cannot veto work. Candidates and the lease are
             # checked against live records before any provider request.
@@ -10462,12 +10592,12 @@ def history_green_gap_worker(worker_index=1):
 
             fresh_pass=target_kind=='current-final'
             rescue_eligible=not fresh_pass or (before=='none' and target.get('lastDiscoveryAt'))
-            allow_rescue=bool(rescue_eligible and before in ('blue','none','extended') and _history_reserve_green_search_rescue())
+            allow_rescue=bool(not recent_only and rescue_eligible and before in ('blue','none','extended'))
             _green_worker_patch(worker_name,phase='discovering',workType=target_kind,current=current,currentStartedAt=claim_started,claimKey=claim_key,claimStartedAt=claim_started,searchRescueAllowed=allow_rescue)
             _history_worker_beat(worker_name,'discovering',current=current)
             _history_console_log(worker_name,'INFO',f'searching {current} • best={before.upper()} • search-rescue={"YES" if allow_rescue else "NO"}')
 
-            result=_history_discover_event(date,league,row,force=False,allow_search_rescue=allow_rescue,pass_target_tier='green',fresh_pass=fresh_pass)
+            result=_history_discover_event(date,league,row,force=False,allow_search_rescue=allow_rescue,pass_target_tier='green',fresh_pass=fresh_pass,lease_held=True)
             after=str(result.get('bestTier') or _history_best_tier(result.get('playable') or []) or 'none')
             upgraded=bool(after in ('green','gold') and before not in ('green','gold'))
             promoted=int(result.get('candidatePromotedItems') or (1 if result.get('candidatePromoted') else 0))
@@ -10476,7 +10606,8 @@ def history_green_gap_worker(worker_index=1):
             for name,info in (result.get('lanes') or {}).items():
                 info=info or {}; wait=float(info.get('providerWaitSeconds') or 0)
                 suffix=f' wait={wait:.1f}s' if wait>=0.1 else ''
-                if info.get('ok'): lane_parts.append(f'{name}=OK(+{int(info.get("items") or 0)}){suffix}')
+                if info.get('skipped'): lane_parts.append(f'{name}=SKIP({info["skipped"]})')
+                elif info.get('ok'): lane_parts.append(f'{name}=OK(+{int(info.get("items") or 0)}){suffix}')
                 else: lane_parts.append(f'{name}=ERR({str(info.get("error") or "failed")[:120]}){suffix}')
             if result.get('shortCircuited'):
                 lane_parts.insert(0,f'short-circuit={str(result.get("passTargetTier") or "green").upper()}@{str(result.get("primaryBestTier") or after).upper()}')
@@ -10653,7 +10784,7 @@ def history_operator_snapshot_worker():
     # Fast operational truth stays fresh; expensive catalog-wide aggregates are
     # deliberately staggered so they never all compete for SQLite/CPU at once.
     components=[
-        ('eventClaims',5,lambda now:HISTORY_REPOSITORY.active_event_claims(now=now,limit=32)),
+        ('eventClaims',5,_history_public_claims),
         ('dbSummary',120,lambda now:HISTORY_REPOSITORY.summary(include_integrity=False)),
         ('associations',45,lambda now:HISTORY_REPOSITORY.association_integrity_summary()),
         ('silver',45,lambda now:HISTORY_REPOSITORY.silver_summary()),
@@ -11004,6 +11135,13 @@ def _milestone_release_snapshot(frontend_version=''):
     return base
 
 class Handler(SimpleHTTPRequestHandler):
+    def log_request(self, code='-', size='-'):
+        if not CLOUD_MODE:
+            return super().log_request(code, size)
+        # Polls and range requests are already counted. Never persist media query strings.
+        if str(code).startswith(('4','5')):
+            self.log_message("%s %s -> %s", self.command, self.path.partition('?')[0][:120], code)
+
     def parse_request(self):
         valid=super().parse_request()
         # This starts before any installed API wrapper, including ribbon and
@@ -11061,7 +11199,7 @@ class Handler(SimpleHTTPRequestHandler):
         parsed=urlparse(self.path)
         self._sbb_request_path=parsed.path
         self._sbb_request_started_perf=time.perf_counter()
-        if parsed.path.startswith('/api/'):
+        if parsed.path.startswith('/api/') and parsed.path != '/api/history/event/discover':
             CLIENT_ACTIVITY_STATE['lastInteractive']=time.time()
         if parsed.path == '/api/playback/telemetry':
             try:
@@ -11162,12 +11300,19 @@ class Handler(SimpleHTTPRequestHandler):
                 date=str(body.get('date') or '')[:10]; league=str(body.get('league') or '').upper(); event_id=str(body.get('eventId') or '')
                 if not re.match(r'^\d{4}-\d{2}-\d{2}$',date) or league not in HISTORY_LEAGUES or not event_id:
                     return send_json(self,{'ok':False,'error':'BAD_HISTORY_EVENT'},400)
-                _touch_history_focus(date,seconds=180)
+                repair_mode=body.get('repairMode') is True
+                if repair_mode:
+                    if not _history_repair_lease(self.client_address[0],self.headers,body,league,event_id):
+                        return send_json(self,{'ok':False,'error':'REPAIR_LEASE_REQUIRED'},409)
+                else:
+                    CLIENT_ACTIVITY_STATE['lastInteractive']=time.time()
+                    _touch_history_focus(date,seconds=180)
                 row=_history_find_score_row(date,league,event_id)
                 if row is None:
                     _history_ensure_scores(date); row=_history_find_score_row(date,league,event_id)
                 if row is None: return send_json(self,{'ok':False,'error':'HISTORY_EVENT_NOT_FOUND'},404)
-                result=_history_discover_event(date,league,row,force=bool(body.get('force',False)),allow_search_rescue=True,pass_target_tier=HISTORY_QUALITY_TARGET_TIER)
+                result=_history_discover_event(date,league,row,force=bool(body.get('force',False)),allow_search_rescue=not repair_mode,
+                                               pass_target_tier=HISTORY_QUALITY_TARGET_TIER,repair_mode=repair_mode,lease_held=repair_mode)
                 plan=_history_playback_plan(date,league,event_id)
                 return send_json(self,{'ok':True,'result':result,'plan':plan,'repository':_history_served_summary()},200)
             except Exception as exc:
@@ -11256,6 +11401,8 @@ class Handler(SimpleHTTPRequestHandler):
         self._sbb_request_started_perf=time.perf_counter()
         if parsed.path == '/api/media':
             CLIENT_ACTIVITY_STATE['lastMedia']=time.time()
+            if self.headers.get('X-SBB-Prime') != '1' and _media_host_allowed((parse_qs(parsed.query).get('url') or [''])[0]):
+                sbb_load.note_viewer(STATE_DIR)
         elif parsed.path.startswith('/api/'):
             # Polling/status/audit reads are passive and must never keep the 24/7
             # history workers asleep simply because a browser tab is open.
@@ -11490,6 +11637,7 @@ class Handler(SimpleHTTPRequestHandler):
                     'playbackSuspended':_history_playback_suspended(),'searchSuspended':_history_search_suspended(),
                     'threads':threads,'workers':workers,'background':bg,
                     'greenGap':copy.deepcopy(HISTORY_GREEN_GAP_STATE),'greenPool':green_pool,'greenGapQueue':qsum,'associations':associations,
+                    'discoveryStrategies':HISTORY_STRATEGIES.snapshot(),
                     'eventClaims':claims,'providerConcurrency':providers,'discoveryEfficiency':_history_efficiency_snapshot(),'silver':silver,'mediaObjectives':media_objectives,'officialSourceCatchup':official_catchup,'ruleGameCatchup':rule_game_catchup,'ruleCollectionCatchup':_history_rule_collection_catchup_snapshot(operator_snapshot.get('silverIdentity') or {},metadata=metadata),
                     'databaseAudit':_history_database_audit_snapshot(),'recovery':_history_recovery_status(operator_snapshot,cursors=metadata['cursors']),'silverIdentity':operator_snapshot.get('silverIdentity') or {},'operatorSnapshot':{'ready':bool(operator_snapshot.get('ready')),'generatedAt':operator_snapshot.get('generatedAt',0),'ageSeconds':round(max(0,now-float(operator_snapshot.get('generatedAt') or 0)),1) if operator_snapshot.get('generatedAt') else None,'generationMs':operator_snapshot.get('generationMs',0),'maxComponentMs':operator_snapshot.get('maxComponentMs',0),'componentTimings':operator_snapshot.get('componentTimings') or {},'componentErrors':operator_snapshot.get('componentErrors') or {},'error':operator_snapshot.get('error','')},
                     'scheduleSync':dict(HISTORY_SCHEDULE_SYNC_STATE),'playlistCrawler':dict(OPERATOR_MEDIA_PLAYLIST_CRAWL_STATE),'operatorPlaylists':metadata['playlistCount'],
@@ -11715,7 +11863,7 @@ class Handler(SimpleHTTPRequestHandler):
                     MEDIA_FILE_CACHE_ACTIVE_STREAMS.add(cache_key)
                 headers=_media_request_headers(range_header,media_url)
                 media_tag="media-prime" if self.headers.get("X-SBB-Prime")=="1" else "media"
-                print(f"[SBB {media_tag}] request host={host} range={range_header or '-'} url={media_url[:180]}", flush=True)
+                print(f"[SBB {media_tag}] request host={host} range={range_header or '-'}", flush=True)
                 req=Request(media_url, headers=headers)
                 upstream_started=time.perf_counter()
                 try:

@@ -83,7 +83,7 @@ if media.is_dir() and not media.is_symlink():
 print('Recent journal indicators   |   bounded sample per unit   |   no raw log text')
 markers={'disk full':r'no space left|database or disk is full|enospc','disk I/O':r'disk i/o error|input/output error|read-only file system','database lock':r'database is locked|database table is locked','database integrity':r'malformed|database disk image|corrupt','memory':r'out of memory|oom.kill|killed process','permission':r'permission denied|operation not permitted','connection':r'connection refused|dial tcp|failed to connect','timeouts':r'timed out|timeout','upstream limit':r'\b429\b','worker exception':r'traceback|operationalerror|runtimeerror|modulenotfounderror'}
 for unit in units[:3]+units[4:]+['kernel']:
-    scope=['-k'] if unit=='kernel' else ['-u',unit]
+    scope=['-k'] if unit=='kernel' else ['--namespace=*','-u',unit]
     data=run('journalctl',*scope,'-n','500','-o','short-iso','--no-pager','--since','14 days ago')
     if not data:print(unit,'no readable sample');continue
     lines=data.splitlines()

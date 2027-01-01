@@ -48,6 +48,10 @@ _STATE = {
 }
 _PLAYLIST_LAST_KICK = {}
 _GC_LAST_TRY = {}
+_RESULT_RETRY = {}  # Only the result worker writes. Keys expire when the event is gone or resolved.
+_PLAYLIST_REGISTERED = {}
+_MAX_RESULTS = 4
+_RESULT_SECONDS = 30
 
 
 def _clean(v):
@@ -210,117 +214,200 @@ def _shell(event):
     }
 
 
-def _finalize_competition(server, comp, max_events=20):
-    today = _local_today()
-    unresolved = [dict(ev) for ev in (comp.get("events") or []) if _past_unresolved(ev, today)]
-    unresolved.sort(key=lambda ev: (_event_date(ev), _clean(ev.get("scheduledAt"))), reverse=True)
-    if not unresolved:
-        return 0, 0
+def _result_beat(server, phase, current="", progress=False):
+    # Only actual worker milestones update the heartbeat. A hung provider
+    # should still go stale at the normal threshold.
+    with _STATE_LOCK:
+        _STATE["resultHeartbeat"] = time.time()
+    try:
+        if hasattr(server, "_history_worker_beat"):
+            server._history_worker_beat("integrity-results", "integrity:" + phase,
+                                        current=current, progress=progress)
+    except Exception as exc:
+        with _STATE_LOCK:
+            _STATE["lastResultError"] = type(exc).__name__ + ": heartbeat unavailable"
 
-    by_id = {_event_id(ev): dict(ev) for ev in (comp.get("events") or []) if _event_id(ev)}
-    changed = 0
-    attempted = 0
-    for event in unresolved[:max_events]:
-        attempted += 1
+
+def _pressure_reason(server):
+    status = getattr(server, "_history_background_status", lambda: {})()
+    if status.get("storagePressure"):
+        return "storage-pressure"
+    if status.get("resourcePressure"):
+        return "resource-pressure"
+    if not status.get("canWork", True) or getattr(server, "_media_foreground_busy", lambda: False)():
+        return status.get("pauseReason") or "foreground"
+    return ""
+
+
+def _competition_events(comp):
+    return (_clean(comp.get("id")).upper(), comp.get("events") or [])
+
+
+def _due_results(comps, today, now):
+    # Do not restart at the first 20 unresolvable matches on each pass.
+    # New results get the first look, then the oldest attempted match wins.
+    keys = set()
+    due = []
+    for comp in comps:
+        cid, events = _competition_events(comp)
+        for ev in events:
+            if not _past_unresolved(ev, today):
+                continue
+            day = _event_date(ev)
+            key = (cid, _event_id(ev), day, _team_name(ev, "away"), _team_name(ev, "home"),
+                   _clean(ev.get("espnMatchId")))
+            if not key[1] or key in keys:
+                continue
+            keys.add(key)
+            misses, last, retry = _RESULT_RETRY.get(key, (0, 0, 0))
+            if retry <= now:
+                due.append((last, -int(day.replace("-", "")), key, comp, ev, misses))
+    for key in _RESULT_RETRY.keys() - keys:
+        del _RESULT_RETRY[key]
+    due.sort(key=lambda item: item[:2])
+    return len(keys), due
+
+
+def _save_results(server, comp, changes):
+    merged = [changes.get(_event_id(ev), ev) for ev in comp["events"]]
+    persisted = builder._persist_event_reconciliation(server, comp, merged, changed_only=True)
+    if not persisted:
+        return 0
+    comp.update(persisted)
+    try:
+        from . import day_state
+        engine = getattr(day_state, "_ENGINE", None)
+        if engine:
+            refresh = getattr(engine, "focus", None) or getattr(engine, "request", None)
+            if refresh:
+                for day in sorted({_event_date(ev) for ev in changes.values()}):
+                    refresh(day)
+    except Exception:
+        pass
+    return len(changes)
+
+
+def _result_cycle(server):
+    started = time.monotonic()
+    _result_beat(server, "checking")
+    comps = _tennis_competitions()
+    today = _local_today()
+    unresolved, due = _due_results(comps, today, started)
+    attempts = finalized = warmed = 0
+    pressure = _pressure_reason(server)
+    pending = {}
+    for _, _, key, comp, ev, misses in due:
+        # Admit work between lookups, never interrupt a canonical result write.
+        # One lookup may include six scoreboard requests, each bounded at 5s.
+        pressure = pressure or _pressure_reason(server)
+        if (_STOP.is_set() or attempts >= (1 if pressure else _MAX_RESULTS)
+                or time.monotonic() - started >= _RESULT_SECONDS):
+            break
+        cid, eid, day = key[:3]
+        _result_beat(server, "tennis-results", cid + ":" + eid)
+        attempts += 1
+        fixed = None
         try:
-            row = tennis_gc._resolve_match(comp, _shell(event), _event_date(event), event)
-            fixed = _apply_final(event, row) if row else None
-            if fixed:
-                by_id[_event_id(event)] = fixed
-                changed += 1
+            row = tennis_gc._resolve_match(comp, _shell(ev), day, ev)
+            fixed = _apply_final(ev, row) if row else None
         except Exception as exc:
             with _STATE_LOCK:
                 _STATE["lastResultError"] = f"{type(exc).__name__}: {exc}"[:300]
+        if fixed:
+            pending.setdefault(cid, {})[eid] = fixed
+            _RESULT_RETRY.pop(key, None)
+        else:
+            # Late-posted results retry quickly. Repeated archive misses
+            # back off up to six hours, with a new identity eligible immediately.
+            now = time.monotonic()
+            cap = 1800 if day >= (today - timedelta(days=2)).isoformat() else 21600
+            _RESULT_RETRY[key] = (misses + 1, now, now + min(cap, 300 * 2 ** min(misses, 7)))
+        _result_beat(server, "checked", cid + ":" + eid, progress=True)
+    for comp in comps:
+        cid = _clean(comp.get("id")).upper()
+        if cid in pending:
+            finalized += _save_results(server, comp, pending[cid])
+    pressure = pressure or _pressure_reason(server)
+    if not _STOP.is_set() and not pressure and time.monotonic() - started < _RESULT_SECONDS:
+        warmed = _warm_gc_for_recent_finals(server, comps, today)
+    with _STATE_LOCK:
+        _STATE.update(lastResultRun=time.time(), resultFinalized=_STATE["resultFinalized"] + finalized,
+                      unresolvedPastTennis=max(0, unresolved - finalized), resultAttempts=attempts,
+                      resultCoolingDown=unresolved - len(due), resultDeferred=len(due) - attempts,
+                      resultThrottled=bool(pressure), resultPressureReason=pressure,
+                      resultRunSeconds=round(time.monotonic() - started, 2), gameCenterHeartbeat=time.time(),
+                      gameCentersWarmed=_STATE["gameCentersWarmed"] + warmed)
+        if warmed:
+            _STATE["lastGameCenterWarm"] = time.time()
+    _result_beat(server, "idle", progress=bool(finalized or warmed))
 
-    if changed:
-        original = list(comp.get("events") or [])
-        merged = [by_id.get(_event_id(ev), dict(ev)) for ev in original]
-        before = dict(comp)
-        persisted = builder._persist_event_reconciliation(server, comp, merged)
-        next_comp = dict(persisted) if isinstance(persisted, dict) else {**before, "events": merged}
-        comp.clear(); comp.update(next_comp)
-        # Day State/RibbonSnapshot are read models; ask them to rebuild after the
-        # canonical repository has been updated. Never do this on a request thread.
-        try:
-            from . import day_state
-            engine = getattr(day_state, "_ENGINE", None)
-            if engine:
-                dates = sorted({_event_date(ev) for ev in merged if _event_date(ev)})
-                for day in dates[-3:]:
-                    try:
-                        if hasattr(engine, "focus"):
-                            engine.focus(day)
-                        elif hasattr(engine, "request"):
-                            engine.request(day)
-                    except Exception:
-                        pass
-        except Exception:
-            pass
-    return changed, len(unresolved)
 
-
-def _warm_gc_for_recent_finals(comp, max_events=3):
-    today = _local_today()
+def _warm_gc_for_recent_finals(server, comps, today):
     candidates = []
-    for ev in comp.get("events") or []:
+    now = time.monotonic()
+    eligible = set()
+    recent = {(today - timedelta(days=n)).isoformat() for n in range(3)}
+    for comp in comps:
+        cid, events = _competition_events(comp)
+        for ev in events:
+            if _event_date(ev) not in recent or not _terminal(ev):
+                continue
+            key = (cid, _event_id(ev))
+            if key[1]:
+                eligible.add(key)
+                last = _GC_LAST_TRY.get(key, -900)
+                if now - last >= 900:
+                    candidates.append((last, key, comp, ev))
+    for key in _GC_LAST_TRY.keys() - eligible:
+        del _GC_LAST_TRY[key]
+    candidates.sort(key=lambda item: (item[0], -int(_event_date(item[3]).replace("-", ""))))
+    # Bound disk cache reads and attempt at most one network warm per pass.
+    for _, key, comp, ev in candidates[:8]:
+        _GC_LAST_TRY[key] = now
+        with _STATE_LOCK:
+            _STATE["gameCenterHeartbeat"] = time.time()
+        _result_beat(server, "game-center", ":".join(key))
         try:
-            d = datetime.strptime(_event_date(ev), "%Y-%m-%d").date()
-        except Exception:
-            continue
-        if (today - d).days not in (0, 1, 2) or not _terminal(ev):
-            continue
-        eid = _event_id(ev)
-        if not eid:
-            continue
-        if tennis_gc.peek_tennis_game_center(comp.get("id"), eid):
-            continue
-        if time.time() - float(_GC_LAST_TRY.get((comp.get("id"), eid)) or 0) < 900:
-            continue
-        candidates.append(dict(ev))
-    candidates.sort(key=lambda ev: (_event_date(ev), _clean(ev.get("scheduledAt"))), reverse=True)
-    warmed = 0
-    for ev in candidates[:max_events]:
-        key = (str(comp.get("id") or "").upper(), _event_id(ev))
-        _GC_LAST_TRY[key] = time.time()
-        try:
+            if tennis_gc.peek_tennis_game_center(*key):
+                continue
             data = tennis_gc._tennis_game_center(comp, ev)
-            if isinstance(data, dict):
-                try:
-                    tennis_gc._result_put(tennis_gc._route_key(*key), data=data)
-                except Exception:
-                    pass
-                warmed += 1
+            if isinstance(data, dict) and (data.get("tennisGameCenter") or {}).get("state") != "MATCH_NOT_RESOLVED":
+                tennis_gc._result_put(tennis_gc._route_key(*key), data=data)
+                return 1
         except Exception as exc:
             with _STATE_LOCK:
                 _STATE["lastGameCenterError"] = f"{type(exc).__name__}: {exc}"[:300]
-    return warmed
+        break
+    return 0
 
 
 def _recent_media_gaps(server, comp, days=2):
     repo = getattr(server, "HISTORY_REPOSITORY", None)
     if repo is None or not hasattr(repo, "event_media"):
         return 0
+    cid, events = _competition_events(comp)
     today = _local_today()
+    by_date = {}
+    for ev in events:
+        day = _event_date(ev)
+        try:
+            age = (today - datetime.strptime(day, "%Y-%m-%d").date()).days
+        except ValueError:
+            continue
+        if 0 <= age <= days and _terminal(ev) and _event_id(ev):
+            by_date.setdefault(day, []).append(_event_id(ev))
     gaps = 0
-    for ev in comp.get("events") or []:
-        try:
-            d = datetime.strptime(_event_date(ev), "%Y-%m-%d").date()
-        except Exception:
-            continue
-        if (today - d).days < 0 or (today - d).days > days or not _terminal(ev):
-            continue
-        try:
-            rows = repo.event_media(_event_date(ev), str(comp.get("id") or "").upper(), _event_id(ev), include_failed=False) or []
-        except TypeError:
-            try:
-                rows = repo.event_media(_event_date(ev), str(comp.get("id") or "").upper(), _event_id(ev)) or []
-            except Exception:
-                rows = []
-        except Exception:
-            rows = []
-        playable = [x for x in rows if isinstance(x, dict) and x.get("verifiedPlayable") and (x.get("youtubeId") or x.get("mediaUrl"))]
-        if not playable:
-            gaps += 1
+    for day, ids in by_date.items():
+        # Use the same indexed exact-event query as the ribbon. Propagate DB
+        # failures to the worker instead of mistaking an outage for media gaps.
+        bulk = getattr(repo, "ribbon_media_for_date", None)
+        grouped = bulk(day, leagues=[cid], include_failed=False) if bulk else None
+        for eid in ids:
+            rows = (grouped.get(repo.canonical_event_key(cid, eid), []) if grouped is not None
+                    else repo.event_media(day, cid, eid, include_failed=False))
+            if not any(x.get("verifiedPlayable") and (x.get("youtubeId") or x.get("mediaUrl"))
+                       for x in rows or [] if isinstance(x, dict)):
+                gaps += 1
     return gaps
 
 
@@ -342,40 +429,45 @@ def _result_worker():
     if _STOP.wait(3.0):
         return
     while not _STOP.is_set():
-        with _STATE_LOCK:
-            _STATE["resultHeartbeat"] = time.time()
-            _STATE["gameCenterHeartbeat"] = time.time()
         try:
-            if _SERVER and hasattr(_SERVER, "_history_worker_beat"):
-                _SERVER._history_worker_beat("integrity-results", "integrity:tennis-results")
-        except Exception:
-            pass
-        server = _SERVER
-        if server:
-            finalized = 0
-            unresolved = 0
-            warmed = 0
-            for comp in _tennis_competitions():
-                try:
-                    c, u = _finalize_competition(server, comp, max_events=20)
-                    finalized += c; unresolved += u
-                    warmed += _warm_gc_for_recent_finals(comp, max_events=3)
-                except Exception as exc:
-                    with _STATE_LOCK:
-                        _STATE["lastResultError"] = f"{type(exc).__name__}: {exc}"[:300]
+            _result_cycle(_SERVER)
+        except Exception as exc:
             with _STATE_LOCK:
-                _STATE["lastResultRun"] = time.time()
-                _STATE["resultFinalized"] += finalized
-                _STATE["unresolvedPastTennis"] = max(0, unresolved - finalized)
-                _STATE["gameCentersWarmed"] += warmed
-                if warmed:
-                    _STATE["lastGameCenterWarm"] = time.time()
-            try:
-                if hasattr(server, "_history_worker_beat"):
-                    server._history_worker_beat("integrity-results", "integrity:idle", progress=bool(finalized or warmed))
-            except Exception:
-                pass
+                _STATE["lastResultError"] = f"{type(exc).__name__}: {exc}"[:300]
+            _result_beat(_SERVER, "error")
         _STOP.wait(60.0)
+
+
+def _ensure_playlists(server, comp, gaps):
+    # Registration itself can fetch provider metadata, rewrite the store and
+    # launch a crawl. Never register twice on the same pass.
+    cid = _clean(comp.get("id")).upper()
+    sources = comp.get("mediaSources") or {}
+    if not any(sources.values()):
+        return
+    now = time.monotonic()
+    state = getattr(server, "OPERATOR_MEDIA_PLAYLIST_CRAWL_STATE", {}) or {}
+    if state.get("running"):
+        return
+    reason = _pressure_reason(server)
+    if reason == "storage-pressure":
+        return
+    interval = 1800 if reason else 900
+    force = bool(gaps and now >= _PLAYLIST_LAST_KICK.get(cid, -interval) + interval)
+    signature = (comp.get("year"), sources)
+    last, prior = _PLAYLIST_REGISTERED.get(cid, (0, None))
+    if not force and prior == signature and now - last < 3600:
+        return
+    scheduled = builder._register_media_sources(server, comp, force_crawl=force)
+    _PLAYLIST_REGISTERED[cid] = (now, copy.deepcopy(signature))
+    if force:
+        _PLAYLIST_LAST_KICK[cid] = now
+        if scheduled:
+            with _STATE_LOCK:
+                _STATE["playlistKicks"] += 1
+                _STATE["lastPlaylistKick"] = time.time()
+            state["integrityHeartbeat"] = time.time()
+            state["integrityLane"] = VERSION
 
 
 def _playlist_worker():
@@ -403,28 +495,10 @@ def _playlist_worker():
         if server:
             total_gaps = 0
             for comp in _tennis_competitions():
-                cid = str(comp.get("id") or "").upper()
                 try:
                     gaps = _recent_media_gaps(server, comp, days=2)
                     total_gaps += gaps
-                    # Always make sure the wizard-defined playlists are registered.
-                    builder._register_media_sources(server, comp, force_crawl=False)
-                    # If recent final matches are missing media, kick a trusted
-                    # playlist recrawl at most every 15 minutes. This path uses
-                    # playlists/playlistItems/videos, not the exhausted Search API.
-                    if gaps and time.time() - float(_PLAYLIST_LAST_KICK.get(cid) or 0) >= 900:
-                        state = getattr(server, "OPERATOR_MEDIA_PLAYLIST_CRAWL_STATE", {}) or {}
-                        if not bool(state.get("running")):
-                            builder._register_media_sources(server, comp, force_crawl=True)
-                            _PLAYLIST_LAST_KICK[cid] = time.time()
-                            with _STATE_LOCK:
-                                _STATE["playlistKicks"] += 1
-                                _STATE["lastPlaylistKick"] = time.time()
-                            try:
-                                state["integrityHeartbeat"] = time.time()
-                                state["integrityLane"] = VERSION
-                            except Exception:
-                                pass
+                    _ensure_playlists(server, comp, gaps)
                 except Exception as exc:
                     with _STATE_LOCK:
                         _STATE["lastPlaylistError"] = f"{type(exc).__name__}: {exc}"[:300]

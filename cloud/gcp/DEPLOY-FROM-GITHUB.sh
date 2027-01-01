@@ -366,6 +366,33 @@ runuser -u sportsbigboard -- /usr/bin/python3 -I "$RELEASE_DIR/cloud/vm/storage_
 [[ -x "$APP_BASE/media-audit-venv/bin/python" ]]
 "$APP_BASE/media-audit-venv/bin/python" -c 'import selenium'
 command -v google-chrome-stable >/dev/null
+# Exercise the installed driver on a local page before switching the release.
+# Never start the repair queue or an external media request in the preflight.
+runuser -u sportsbigboard -- env HOME="$STATE_DIR" SBB_AUDIT_CACHE_ROOT=/var/lib/sbb-media-cache \
+  timeout 90s "$APP_BASE/media-audit-venv/bin/python" -I - "$RELEASE_DIR" "$STATE_DIR" <<'BROWSER'
+from pathlib import Path
+import sys
+sys.path.insert(0,sys.argv[1])
+from selenium import webdriver
+from selenium.webdriver.chrome.options import Options
+import sbb_browser_space
+options=Options()
+for arg in ('--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--disable-component-update','--mute-audio'):
+    options.add_argument(arg)
+driver,tmp=sbb_browser_space.launch(webdriver,options,Path(sys.argv[2]))
+try:
+    driver.set_page_load_timeout(15)
+    driver.get('data:text/html,<title>probe</title>')
+    actual=Path(driver.capabilities['chrome']['userDataDir']).resolve()
+    if driver.title!='probe' or actual!=Path(tmp.name)/'profile':
+        raise SystemExit("Unexpected Chrome workspace")
+finally:
+    driver.quit()
+    tmp.cleanup()
+if Path(tmp.name).exists():
+    raise SystemExit("Chrome workspace was not removed")
+print("[resources] Chrome launch, separate cache disk and cleanup verified.")
+BROWSER
 systemctl is-active --quiet sports-big-board
 systemctl is-active --quiet sports-big-board-media-audit
 kill -0 "$MONITOR"
@@ -407,6 +434,39 @@ IOSchedulingClass=best-effort
 IOSchedulingPriority=6
 UNIT
 rm -f /etc/systemd/system/sports-big-board-backup.service.d/20-backup-runner.conf
+# The app gets its own rotation budget. Keep existing OS and backup logs intact.
+if [[ "$(systemctl show systemd-journald@sbb.socket -p LoadState --value)" == loaded ]]; then
+  install -d -m 0755 /etc/systemd/journald@sbb.conf.d
+  cat > /etc/systemd/journald@sbb.conf.d/60-sbb-retention.conf <<'CONF'
+[Journal]
+SystemMaxUse=256M
+SystemMaxFileSize=16M
+RuntimeMaxUse=64M
+MaxRetentionSec=7day
+ForwardToSyslog=no
+CONF
+  log_setting=LogNamespace=sbb
+  echo "[resources] Dedicated board journal, 256 MiB and 7-day retention."
+else
+  log_setting=
+  echo "::warning::Journal namespace unavailable. Existing OS rotation and unit rate limits apply."
+fi
+for unit in sports-big-board sports-big-board-media-audit; do
+  cat > "/etc/systemd/system/$unit.service.d/92-resources.conf" <<UNIT
+[Service]
+$log_setting
+LogRateLimitIntervalSec=1min
+LogRateLimitBurst=240
+Environment=SBB_ACTIVITY_DIR=/run/sbb-viewer
+UNIT
+done
+cat >> /etc/systemd/system/sports-big-board.service.d/92-resources.conf <<'UNIT'
+RuntimeDirectory=sbb-viewer
+RuntimeDirectoryMode=0700
+UNIT
+cat >> /etc/systemd/system/sports-big-board-media-audit.service.d/92-resources.conf <<'UNIT'
+Environment=SBB_AUDIT_CACHE_ROOT=/var/lib/sbb-media-cache
+UNIT
 for unit in sports-big-board sports-big-board-media-audit; do
   cat > "/etc/systemd/system/$unit.service.d/95-handoff.conf" <<'UNIT'
 [Service]
@@ -481,7 +541,7 @@ if data.get("version")!=sys.argv[1] or not data.get('canonical') or not data.get
     raise SystemExit("Wrong Media Audit runtime")
 CHECK_AUDIT
 for unit in sports-big-board sports-big-board-media-audit; do
-  journalctl -u "$unit" --since "@$switch_start" --no-pager -o cat | awk -v unit="$unit" '
+  journalctl --namespace='*' -u "$unit" --since "@$switch_start" --no-pager -o cat | awk -v unit="$unit" '
     /[Ss]top.*timed out|Failed with result .timeout./ {timeout=1}
     /\[handoff\] listener inherited/ {inherited=1}
     END {
