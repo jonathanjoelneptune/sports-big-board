@@ -68,6 +68,28 @@ class SwitchTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 switch.validate(dict(source, installed=False), 'integrity', 'release', 'today')
 
+    def test_integrity_transport_retries_are_bounded_and_require_real_health(self):
+        with patch.object(standby, 'HTTPConnection') as factory, patch.object(standby.time, 'sleep') as delay:
+            conn = factory.return_value
+            resp = conn.getresponse.return_value
+            resp.status = 200
+            resp.read.return_value = json.dumps(dict(ok=True, installed=True, resultHeartbeat=8)).encode()
+            conn.getresponse.side_effect = [TimeoutError(), http.client.RemoteDisconnected(), resp]
+            self.assertEqual(standby.capture_integrity()['resultHeartbeat'], 8)
+            self.assertEqual((factory.call_count,conn.close.call_count,delay.call_count), (3,3,2))
+            factory.reset_mock()
+            delay.reset_mock()
+            conn.getresponse.side_effect = TimeoutError
+            with self.assertRaises(TimeoutError):
+                standby.capture_integrity()
+            self.assertEqual((factory.call_count,conn.close.call_count,delay.call_count), (4,4,3))
+            factory.reset_mock()
+            conn.getresponse.side_effect = [resp]
+            resp.status = 503
+            with self.assertRaises(RuntimeError):
+                standby.capture_integrity()
+            self.assertEqual(factory.call_count, 1)
+
     @unittest.skipUnless(shutil.which('caddy') and shutil.which('openssl'), 'Requires local Caddy and OpenSSL')
     def test_real_https_switch(self):
         class Backend(BaseHTTPRequestHandler):

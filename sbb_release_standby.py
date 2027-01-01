@@ -5,7 +5,7 @@ discovery, repair, audit or catalog refresh loops. Mutations stay on the normal
 listeners retained by systemd. No standby listener is open off loopback.
 """
 from contextlib import closing
-from http.client import HTTPConnection
+from http.client import HTTPConnection, HTTPException
 from http.server import ThreadingHTTPServer
 import json
 import os
@@ -19,7 +19,21 @@ from urllib.parse import parse_qs, urlparse
 
 def capture_integrity():
     """Freeze the outgoing worker report without inventing new heartbeats."""
-    connection = HTTPConnection("127.0.0.1", 8080, timeout=8)
+    # A full database check can briefly delay the outgoing server. Retry
+    # transport errors within the warm check's 75 seconds. A response with
+    # invalid health or a previous standby timestamp is still a hard failure.
+    for attempt in range(4):
+        try:
+            return _read_primary_integrity()
+        except (OSError, HTTPException) as error:
+            if attempt == 3:
+                raise
+            print("[standby] retry integrity read", attempt + 1, type(error).__name__, flush=True)
+            time.sleep(0.5 * (attempt + 1))
+
+
+def _read_primary_integrity():
+    connection = HTTPConnection("127.0.0.1", 8080, timeout=12)
     try:
         connection.request("GET", "/api/integrity/status")
         response = connection.getresponse()
