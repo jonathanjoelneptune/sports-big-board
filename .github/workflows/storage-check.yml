@@ -74,9 +74,9 @@ jobs:
           [[ ! -e /run/sbb-deploying ]] || echo "[guest] deploy active"
           cat /opt/sports-big-board/current/VERSION | head -c 15
           echo
-          for name in sports-big-board sports-big-board-media-audit sports-big-board-backup sports-big-board-health-guard caddy; do
+          for name in sports-big-board sports-big-board-media-audit sports-big-board-backup sports-big-board-health-guard caddy sports-big-board-ticker.timer sports-big-board-ticker.service; do
             echo "[guest] $name"
-            systemctl show "$name" -p ActiveState,SubState,NRestarts,Result,ExecMainStatus || true
+            systemctl show "$name" -p ActiveState,SubState,NRestarts,Result,ExecMainStatus,NFileDescriptorStore,LastTriggerUSec,NextElapseUSecMonotonic || true
           done
           python3 -I - <<'PY'
           from pathlib import Path
@@ -140,6 +140,24 @@ jobs:
               data=subprocess.run(['journalctl','--no-pager','-u',unit,'-n','250','--since','20 minutes ago'],text=True,capture_output=True).stdout
               codes=['Traceback','OperationalError','no space left','database is locked','permission denied','disk is full','unable to open','MemoryError','ModuleNotFoundError','syntaxerror','address already in use','killed','corrupt','malformed']
               print('[guest] journal',unit,{s:data.lower().count(s.lower()) for s in codes if s.lower() in data.lower()})
+          # Aggregate only. Never print peers, socket identities, requests or log text.
+          def sockets(port):
+              active={}
+              for line in Path('/proc/net/tcp').read_text().splitlines()[1:]:
+                  f=line.split()
+                  if f[3]=='01' and int(f[1].split(':')[1],16)==port:
+                      active[f[9]]=sum(int(x,16) for x in f[4].split(':'))
+              return active
+          samples={8080:[],8091:[]}
+          for _ in range(24):
+              for port,series in samples.items():
+                  series.append(sockets(port))
+              time.sleep(.45)
+          for port,series in samples.items():
+              peers=set().union(*series)
+              print('[guest] connections',port,'min',min(map(len,series)),'max',max(map(len,series)),
+                    'distinct',len(peers),'persistent',len(set.intersection(*map(set,series))),
+                    'nonempty queues',sum(1 for k in peers if any(s.get(k,0) for s in series)))
           PY
           for url in 8080/api/status 8091/status; do
             curl -sS --max-time 6 -o /dev/null -w "[guest] $url HTTP %{http_code} in %{time_total}s\n" "http://127.0.0.1:$url" || true
