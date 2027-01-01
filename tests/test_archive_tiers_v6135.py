@@ -5,6 +5,7 @@ from pathlib import Path
 import sqlite3
 import tempfile
 import unittest
+from unittest.mock import patch
 import sys
 import os
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -28,7 +29,10 @@ class ArchiveTierTests(unittest.TestCase):
                                                homeTeam={"name": "New York Jets"})])
 
     def test_whole_video_audit_requires_reclassification(self):
-        import media_audit_service as audit
+        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, {
+                'SBB_STATE_DIR':temp,'SBB_RELEASE_STANDBY':'1'}), patch('threading.Thread.start'):
+            (Path(temp)/'cache').mkdir()
+            import media_audit_service as audit
         self.assertEqual(audit._tier(dict(recapTier="gold", title="Full Game Highlights", durationSeconds=180)), "green")
         self.assertEqual(audit._tier(dict(recapTier="gold", title="Touchdown", durationSeconds=16)), "blue")
 
