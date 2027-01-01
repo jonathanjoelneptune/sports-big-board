@@ -27,7 +27,9 @@ _FAST = "Boomer’s 3 Fastest Minutes"
 _SVP = "SportsCenter with Scott Van Pelt"
 _SOURCE = {**{lg:lg for lg in LEAGUES}, "NFL": "NFL on ESPN"}
 _UPLOADS = dict(_CHANNELS, ESPN=ESPN)
-_SVP_TITLE = re.compile(r"(?:^|[|·-]\s*)(?:SC|SportsCenter) (?:with|w/) (?:SVP|Scott Van Pelt)(?:$|\s*[|·-])", re.I)
+_SVP_TITLE = re.compile(r"(?:^|[|·:–—-]\s*)(?:SC|SportsCenter) (?:with |w/ *)(?:SVP|Scott Van Pelt)(?:$|\s*[|·:–—-])", re.I)
+_SVP_DAY = re.compile(r"\b(?:(?!week\b)[A-Za-z]+ \d{1,2}, 20\d\d|20\d\d-\d\d-\d\d)\b", re.I)
+_ARCHIVE = re.compile(r"\b(?:rewind|throwback|classic|flashback|last year|last season|archives?|replay|retrospective)\b", re.I)
 _EXCLUDE = re.compile(r"\b(?:preview|promo|trailer|preseason|predictions?|bad beats|picks|winners|interview|odds)\b", re.I)
 _LEAGUE_TAG = re.compile(r"\b(" + "|".join(LEAGUES) + r")\b", re.I)
 
@@ -52,7 +54,8 @@ def _series(league, title):
     if not isinstance(title, str):
         return None
     title = " ".join(title.replace("’", "'").split())
-    if league in ("ESPN", "NFL") and _SVP_TITLE.search(title) and not _EXCLUDE.search(title):
+    if (league in ("ESPN", "NFL") and _SVP_TITLE.search(title)
+            and not _EXCLUDE.search(title) and not _ARCHIVE.search(title)):
         return _SVP, None
     if league == "ESPN":
         return None
@@ -103,17 +106,50 @@ def _seed(row):
                  or first and last and first <= target <= last and 0 <= (last - first).days <= 6))
 
 
+def _nfl_opener(day):
+    # Use the same Thursday after Labor Day as server._nfl_regular_week_for_date.
+    sept = day.replace(year=day.year - (day.month == 1), month=9, day=1)
+    return sept + timedelta(days=(-sept.weekday()) % 7 + 3)
+
+
 def _svp(row, snippet, release, seed=None):
     # Date authority comes from the program's week or a written game day.
     # Upload time alone cannot identify the slate in a replay or rebroadcast.
     header = snippet["title"] + " " + (snippet.get("description") or "").split("0:00")[0][:480]
+    if _ARCHIVE.search(header):
+        return False
     tags = {s.upper() for s in _LEAGUE_TAG.findall(header)}
     weeks = set(_WEEK.findall(header))
-    if row["channelId"] == _CHANNELS["NFL"]:
+    try:
+        dates = {_day(token) or datetime.strptime(token, "%B %d, %Y").date()
+                 for token in _SVP_DAY.findall(header)}
+    except ValueError:
+        return False
+    if len(dates) > 1:
+        return False
+    nfl_feed = row["channelId"] == _CHANNELS["NFL"]
+    if nfl_feed:
         if tags - {"NFL"}:
             return False
         tags = {"NFL"}
-        if not weeks:
+    if tags == {"NFL"}:
+        if dates:
+            # A publisher game date narrows the schedule to one day. Neither
+            # another week nor a pinned date can silently override that date.
+            day = dates.pop()
+            if (not 0 <= (release - day).days <= 1
+                    or (seed and seed.get("gameDate") != day.isoformat())
+                    or re.search(r"\b(?:week|20\d\d)\b", _WEEK.sub("", _SVP_DAY.sub("", header)), re.I)):
+                return False
+            start = _nfl_opener(day)
+            week = 1 + (day - start).days // 7
+            if not 1 <= week <= 18 or (weeks and weeks != {str(week)}):
+                return False
+            row.update(league="NFL", period="week", season=start.year, week=week,
+                       gameDate=day.isoformat(), firstDate=day.isoformat(), lastDate=day.isoformat(),
+                       source="NFL on ESPN" if nfl_feed else "ESPN")
+            return True
+        if nfl_feed and not weeks:
             # The official NFL feed also publishes overnight shows without
             # week numbers. Use a curated game day, or require corroboration
             # by multiple matchups on the same final slate below.
@@ -126,38 +162,29 @@ def _svp(row, snippet, release, seed=None):
                            source="NFL on ESPN")
                 return True
             if (release.month not in (9, 10, 11, 12, 1)
-                    or re.search(r"\b(?:week|rewind|throwback|classic|flashback|last year|20\d\d)\b",header,re.I)):
+                    or re.search(r"\b(?:week|20\d\d)\b", header, re.I)):
                 return False
-            season = release.year - (release.month == 1)
-            start = release.replace(year=season, month=9, day=1)
-            start += timedelta(days=(-start.weekday()) % 7 + 3)
+            start = _nfl_opener(release)
             week = 1 + (release - start).days // 7
             if not 1 <= week <= 18:
                 return False
-            row.update(league="NFL",period="week",season=season,week=week,
+            row.update(league="NFL",period="week",season=start.year,week=week,
                        gameDate=release.isoformat(),firstDate=(release - timedelta(days=1)).isoformat(),
                        lastDate=release.isoformat(),requireSlate=True,source="NFL on ESPN")
             return True
-    if tags == {"NFL"}:
         if len(weeks) != 1 or release.month not in (9, 10, 11, 12, 1):
             return False
-        season, week = release.year - (release.month == 1), int(weeks.pop())
-        start = release.replace(year=season, month=9, day=1)
-        start += timedelta(days=(-start.weekday()) % 7 + 3 + 7 * (week - 1))
+        opener, week = _nfl_opener(release), int(weeks.pop())
+        start = opener + timedelta(weeks=week - 1)
         if not 0 <= (release - start).days <= 8:
             return False
         last = min(release, start + timedelta(days=6))
         row.update(league="NFL", gameDate=last.isoformat(), firstDate=start.isoformat(),
-                   lastDate=last.isoformat(), week=week, season=season, period="week")
+                   lastDate=last.isoformat(), week=week, season=opener.year, period="week")
     else:
-        dates = set(re.findall(r"\b(?:[A-Za-z]+ \d{1,2}, 20\d\d|20\d\d-\d\d-\d\d)\b", header))
         if len(dates) != 1 or not tags or 'NFL' in tags:
             return False
-        token = dates.pop()
-        try:
-            date = _day(token) or datetime.strptime(token, "%B %d, %Y").date()
-        except ValueError:
-            return False
+        date = dates.pop()
         if not 0 <= (release - date).days <= 3:
             return False
         row.update(league=next(iter(tags)) if len(tags)==1 else "ALL", leagues=sorted(tags),

@@ -36,6 +36,7 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'../..'));
         const q=new URL(url,location.href).searchParams;
         const period=q.get('period');
         calls.push([period,q.get('date'),q.get('league')]);
+        if(window.holdWeek&&period==='week')await new Promise(r=>window.releaseWeek=r);
         if(window.failDay&&period==='day')throw Error('offline');
         const list=period==='day'?[nba]:[show,svp,svp];
         return {ok:true,ready:true,episodes:list.map(e=>({...e,chapters:e.chapters.map(c=>
@@ -96,6 +97,14 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'../..'));
     await ready();
     assert.equal(await status(),'1 game · 1 segment · 0 Gold');
     assert.equal(await count('.ru-review'),1,'link-only chapters excluded');
+    await page.evaluate(()=>{window.holdWeek=true;offset+=121000;});
+    await page.locator('#sbbRoundupsLeague').selectOption('ALL');
+    assert.match(await status(),/1 game.*Checking more shows/);
+    await find('Kings');
+    assert.equal(await count('.ru-review'),1,'fast feed is interactive before slow feed returns');
+    await page.evaluate(()=>releaseWeek());
+    await ready();
+    assert.equal(await count('.ru-review'),1,'late feed preserves the search');
     await page.setViewportSize({width:320,height:800});
     await page.evaluate(()=>document.documentElement.style.fontSize='200%');
     assert(await page.evaluate(()=>['#sbbRoundupsDialog','.ru-period','.ru-filters','.ru-game'].every(sel=>{

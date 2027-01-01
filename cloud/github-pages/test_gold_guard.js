@@ -14,7 +14,7 @@ const ready={ok:true,ready:true,episodes:[episode]};
 const empty={...ready,episodes:[]};
 let response=ready;
 const ticks=new Set();
-const env={URLSearchParams,Date:class extends Date{static now(){return now;}},
+const env={URLSearchParams,setTimeout,Date:class extends Date{static now(){return now;}},
   document:{addEventListener(){}},addEventListener(){},
   apiJsonTimed:async()=>{requests++;return response;},
   setInterval(fn){ticks.add(fn);return fn;},clearInterval(fn){ticks.delete(fn);}};

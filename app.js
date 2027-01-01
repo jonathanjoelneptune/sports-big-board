@@ -1629,7 +1629,12 @@ function activePlaybackRunwaySeconds(){
 function backgroundWarmAllowed(){
   if(sbbResourceMode()==='search')return false;
   const s=window.SBB_PLAYBACK_SESSION?.snapshot?.()||{};
-  if(!sportsBigBoardStarted||!initialized||s.state==='paused'||s.state==='ended')return true;
+  // The first native tune is particularly vulnerable to speculative video
+  // loads. 'initialized' is false until that first playing event arrives.
+  if(!sportsBigBoardStarted||manualPauseRequested||s.state==='ended')return true;
+  if(!initialized && slotMedia[activeSlot]==='native' && slotAssignment[activeSlot]?.role==='active')return false;
+  if(s.state==='starting'||s.state==='buffering')return false;
+  if(!initialized||s.state==='paused')return true;
   if(s.state!=='playing')return false;
   return activePlaybackRunwaySeconds()>=STANDBY_ACTIVE_RUNWAY_SECONDS;
 }
@@ -2160,14 +2165,19 @@ document.addEventListener('keydown', unlockMediaFromGesture, {passive:true});
 
 async function reportNativePlaybackPath(v,slot){
   if(!v)return; const firstFrameMs=Math.max(0,Math.round(performance.now()-Number(v.__sbbTuneStartedAt||performance.now())));
+  const epoch=slotAssignment[slot]?.epoch;
+  if(epoch==null||v.__sbbReportedEpoch===epoch)return;
+  v.__sbbReportedEpoch=epoch;
   let transport=v.__sbbAdoptedHot?'BROWSER_HOT':'DIRECT_VIDEO'; let server={};
+  // Server diagnostics can arrive after a switch to a different game.
+  try{window.SBB_PLAYBACK_SESSION?.markFirstFrame?.(playbackSessionDescriptor(clip(currentIndex),{slot,transport,sourceUrl:v.currentSrc||v.getAttribute('src')||''}));}catch(_){}
   try{
     const current=new URL(v.currentSrc||v.getAttribute('src')||'',location.href);
     const raw=current.pathname.endsWith('/api/media')?current.searchParams.get('url'):'';
     if(raw){ const r=await fetch(`/api/media/diagnostics?url=${encodeURIComponent(raw)}`,{cache:'no-store'}); if(r.ok)server=await r.json(); transport=server?.lastTransport?.mode||transport; }
   }catch(_){ }
   const stalls=Number(v.__sbbBufferStalls||0);
-  try{window.SBB_PLAYBACK_SESSION?.markFirstFrame?.(playbackSessionDescriptor(clip(currentIndex),{slot,transport,sourceUrl:v.currentSrc||v.getAttribute('src')||''}));}catch(_){}
+  if(activeSlot!==slot||nativeEl(slot)!==v||!slotClaimIsCurrent(slot,epoch)||v.__sbbReportedEpoch!==epoch)return;
   console.info('[SBB v4.3.6] native playback path', {slot,transport,firstFrameMs,stalls,cache:server?.cache||{},server:server?.lastTransport||{}});
   setPlaybackDiag({lastAction:`${transport} • first frame ${firstFrameMs}ms${stalls?` • stalls ${stalls}`:''}`});
   try{fetch(`/api/client-log?event=PLAYBACK_FIRST_FRAME&detail=${encodeURIComponent(`${transport}|${firstFrameMs}ms|stalls=${stalls}`)}`,{cache:'no-store'}).catch(()=>{});}catch(_){}
@@ -2183,6 +2193,8 @@ function bindNativeVideoElement(slot,v){
   v.addEventListener('playing',()=>{
     if(!current() || slotMedia[slot] !== 'native') return;
     if(slot!==activeSlot){ v.muted=true; if(!warming[slot])v.pause(); return; }
+    if(manualPauseRequested){v.pause();return;}
+    if(playbackRecovery?.slot===slot){clearPlaybackRecovery();hideBumper();}
     videoReady[slot]=true;
     initialized=true;
     if(mediaInteractionUnlocked){v.muted=false; startupMutedSlots[slot]=false;}
@@ -2311,9 +2323,14 @@ function configureSlotForItem(slot,item,active=false){
       v.classList.remove('hidden');
       v.pause();
       const mediaSrc=nativePlaybackUrl(item);
-      if(v.getAttribute('src') !== mediaSrc){ v.__sbbTuneStartedAt=performance.now(); v.__sbbPlaybackItem=item; v.__sbbBufferStalls=0; v.setAttribute('src', mediaSrc); }
+      const changed=v.getAttribute('src')!==mediaSrc;
+      if(changed){ v.__sbbTuneStartedAt=performance.now(); v.__sbbPlaybackItem=item; v.__sbbBufferStalls=0; v.setAttribute('src', mediaSrc); }
       v.preload='auto'; v.muted=!active||!sportsBigBoardStarted;
-      try{v.load();}catch(e){}
+      if(active||changed||v.error||v.ended||v.networkState===0||v.networkState===3){
+        try{v.load();}catch(e){}
+      }else if(v.readyState>=1&&v.currentTime>0){
+        try{v.currentTime=0;}catch(e){}
+      }
     }
   } else {
     slotMedia[slot]='youtube';
@@ -2645,6 +2662,18 @@ function prepareStandby(slot, index,{transitionCritical=false}={}){
   }
   // Never warm an excerpt by starting its full parent at zero.
   if(item?.hostedChapter||item?.hostedEpisode)return false;
+  const assigned=slotAssignment[slot];
+  const standbyVideo=isNativeItem(item)&&nativeEl(slot);
+  // Rankings and score refreshes can revisit the same standby dozens of
+  // times. A fresh load() would cancel its pending Range request and rewind.
+  if(assigned?.role==='standby' && standbyVideo && !standbyVideo.error &&
+     assigned.key===playbackItemKey(item) && assigned.nativeUrl===nativePlaybackUrl(item) &&
+     standbyVideo.getAttribute('src')===assigned.nativeUrl &&
+     (videoReady[slot] && standbyVideo.readyState>=2 || warming[slot] && !transitionCritical)){
+    assigned.programIndex=index;
+    standbyIndex=(index+PROGRAM.length)%PROGRAM.length;
+    return true;
+  }
   if(!transitionCritical&&!backgroundWarmAllowed()){deferStandbyWithoutPenalty(slot,index,900);return false;}
   if(standbyDeferredTimer[slot]){clearTimeout(standbyDeferredTimer[slot]);standbyDeferredTimer[slot]=null;}
   videoReady[slot]=false;
@@ -2687,7 +2716,8 @@ function prepareStandby(slot, index,{transitionCritical=false}={}){
         v.addEventListener('canplay',prove,{once:true});
       }
       v.addEventListener('error',()=>standbyWarmFailed(slot,item,epoch,index,`native standby error: ${nativeErrorText(v)}`),{once:true});
-      try{v.load();}catch(err){standbyWarmFailed(slot,item,epoch,index,`native standby load failed: ${err?.message||err}`);}
+      // configureSlotForItem already issued the load. A second call here
+      // would also discard any buffered data before the first probe.
     }else standbyWarmFailed(slot,item,epoch,index,'native standby element unavailable');
   } else {
     if(!playerReady[slot]){
@@ -3545,7 +3575,12 @@ function waitForFirstPlayback(slot, options={}){
       setTimeout(()=>{ hideBumper(); swapRequestedAt=0; clearPlaybackRecovery(); }, remaining);
       return;
     }
-    if(performance.now() - startedAt >= timeoutMs){ onTimeout(); return; }
+    if(manualPauseRequested || playbackRecovery?.slot===slot)return;
+    const elapsed=performance.now()-startedAt;
+    if(elapsed>=timeoutMs){
+      const guard=window.SBB_TRANSITION_BUMPER_V5319;
+      if(!guard?.nativeStartupPending?.(slot)||elapsed>=guard.nativeStartupMs){onTimeout();return;}
+    }
     setTimeout(check, 50);
   };
   check();
@@ -3587,6 +3622,7 @@ function armPlaybackStartupRecovery(slot,item,epoch){
   const key=playbackItemKey(item),selection=playbackSelectionToken;
   const token=`${selection}|${slot}|${epoch}|${key}`;
   clearPlaybackStartupRecovery();playbackStartupRecoveryToken=token;
+  const startupMs=slotMedia[slot]==='native'?(window.SBB_TRANSITION_BUMPER_V5319?.nativeStartupMs||20000):PLAYBACK_STARTUP_RECOVERY_MS;
   playbackStartupRecoveryTimer=setTimeout(()=>{
     playbackStartupRecoveryTimer=null;
     if(playbackStartupRecoveryToken!==token||manualPauseRequested||!sportsBigBoardStarted) return;
@@ -3594,9 +3630,11 @@ function armPlaybackStartupRecovery(slot,item,epoch){
     const current=window.SBB_PLAYBACK_SESSION?.snapshot?.()||{};
     if(String(current.mediaKey||'')!==key) return;
     if(current.firstFrameAt || ['playing','paused','ready','ended'].includes(String(current.state||''))) return;
-    try{fetch('/api/client-log?event=PLAYBACK_STARTUP_RECOVERY&detail='+encodeURIComponent(`${key}|${PLAYBACK_STARTUP_RECOVERY_MS}ms`),{cache:'no-store'}).catch(()=>{});}catch(_){}
-    handlePlaybackFailure(slot,new Error(`Playback startup did not reach first frame within ${PLAYBACK_STARTUP_RECOVERY_MS} ms`),false);
-  },PLAYBACK_STARTUP_RECOVERY_MS);
+    try{fetch('/api/client-log?event=PLAYBACK_STARTUP_RECOVERY&detail='+encodeURIComponent(`${key}|${startupMs}ms`),{cache:'no-store'}).catch(()=>{});}catch(_){}
+    handlePlaybackFailure(slot,new Error(startupMs===PLAYBACK_STARTUP_RECOVERY_MS
+      ? `Playback startup did not reach first frame within ${PLAYBACK_STARTUP_RECOVERY_MS} ms`
+      : `Native playback did not reach first frame within ${startupMs} ms`),false);
+  },startupMs);
 }
 function armPlaybackBufferRecovery(){
   if(!sportsBigBoardStarted||manualPauseRequested) return;

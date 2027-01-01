@@ -119,6 +119,47 @@ class Segments(unittest.TestCase):
         self.item['status']['privacyStatus'] = 'unlisted'
         self.assertIsNone(_metadata(self.item,'NFL',time.time()))
 
+    def test_show_title_spacing_and_delimiters_keep_exact_brand(self):
+        for title in ('Highlights | SC w/SVP', 'Highlights – SC w/ SVP',
+                      'SportsCenter with Scott Van Pelt: NFL', 'NFL — SportsCenter w/Scott Van Pelt'):
+            self.assertEqual(_series('ESPN', title), (SEED['program'], None))
+        for title in ('Highlights with SVP', 'SC w/SVP2', 'Unofficial SC with SVP',
+                      'Predictions: SC w/SVP', 'Interview — SC w/SVP', 'Flashback — SC w/SVP'):
+            self.assertIsNone(_series('NFL', title))
+        self.assertIsNone(_series('NBA', 'Highlights – SC w/SVP'))
+
+    def test_explicit_overnight_day_limits_single_game_to_exact_slate(self):
+        self.item['snippet'].update(title='NFL – SC w/SVP', publishedAt='2026-12-07T05:20:00Z',
+            description='December 6, 2026\n0:00 Intro\n0:15 Texans vs. Steelers\n2:44 Desk')
+        self.events.append(dict(self.events[0], date='2026-12-07', eventId='2', canonicalEventKey='NFL:2'))
+        [show] = self.get()
+        [clip] = show['chapters']
+        self.assertEqual((show['date'], show['source'], show['period']), (DAY,'ESPN','week'))
+        self.assertEqual((clip['canonicalEventKey'], clip['startSeconds'], clip['endSeconds']),
+                         ('NFL:401873107',15,164))
+        self.assertFalse(clip['verifiedPlayable'] or clip['narrationVerified'])
+        self.events[0]['completed'] = False
+        self.service.scores_changed(DAY, 'NFL')
+        self.assertFalse(self.get())
+        self.assertEqual(len(self.calls), 5)
+
+    def test_dated_nfl_feed_checks_channel_week_and_conflicting_headers(self):
+        title = 'MNF — SC w/SVP'
+        markers = '\n0:00 Intro\n0:55 Highlights from Giants vs. Lions\n2:41 Analysts join'
+        self.item['snippet'].update(title=title, channelId=_UPLOADS['NFL'], publishedAt='2026-12-29T05:15:00Z')
+        for prefix in ('2026-12-28', 'NFL Week 16 · December 28, 2026'):
+            self.item['snippet']['description'] = prefix + markers
+            row = _metadata(self.item, 'NFL', time.time())
+            self.assertEqual((row['firstDate'], row['lastDate'], row['week'], row['season']),
+                             ('2026-12-28','2026-12-28',16,2026))
+            self.assertIsNone(_metadata(self.item, 'ESPN', time.time()))
+            self.assertIsNone(_metadata(self.item, 'NFL', time.time(), seed=dict(SEED, channelId=_UPLOADS['NFL'])))
+        for prefix in ('2026-12-28 and December 29, 2026', 'Week 15 · 2026-12-28',
+                       'Week 19 · 2026-12-28', 'December 30, 2026', '2026-12-26', '2026-12-32',
+                       'Rewind 2026-12-28', '2026-12-28 replay', '2026-12-28 NFL NBA', '2025 · 2026-12-28'):
+            self.item['snippet']['description'] = prefix + markers
+            self.assertIsNone(_metadata(self.item, 'NFL', time.time()), prefix)
+
     def test_invalid_or_undated_shows(self):
         for title in ('Bad Beats | SC with SVP','Interview | SportsCenter with Scott Van Pelt',
                       'SC with SVP | Predictions','Studio reaction'):

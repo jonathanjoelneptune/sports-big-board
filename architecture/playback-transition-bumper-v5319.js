@@ -27,12 +27,29 @@
   let activeSelectionId=0,proofTimer=null,lastShownAt=0,lastRecoveredSelection=0,launchFailOpenTimer=null;
   let contextGuardTimer=null,contextWaitingSince=0,contextFailOpenCount=0,contextResumeCount=0,wrappedAllCaughtUp=false;
   let overlayTimers=[];
+  const nativeStartupMs=20000;
   const clean=v=>String(v??'').trim();
 
   function currentIndexSafe(){try{return Number(currentIndex)||0;}catch(_){return 0;}}
   function activeSlotSafe(){try{return String(activeSlot||'A');}catch(_){return 'A';}}
   function clipSafe(){try{return typeof clip==='function'?clip(currentIndexSafe()):null;}catch(_){return null;}}
   function experienceStarted(){try{return !!window.SBB_START?.started || (typeof sportsBigBoardStarted!=='undefined'&&!!sportsBigBoardStarted);}catch(_){return !!window.SBB_START?.started;}}
+  function viewerPaused(session){
+    return (typeof manualPauseRequested!=='undefined'&&manualPauseRequested)||
+      (clean(session?.state).toLowerCase()==='paused'&&session.userInitiated);
+  }
+  // An unpaused video can still be waiting for metadata or its first frame.
+  // Extend this load only for the selected native source. Never restart it.
+  function nativeStartupPending(slot=activeSlotSafe()){
+    const session=window.SBB_PLAYBACK_SESSION?.snapshot?.()||{};
+    if(!session.selectionId||slot!==activeSlotSafe()||viewerPaused(session)||session.firstFrameAt||
+       ['failed','ended','unavailable','idle','ready'].includes(clean(session.state).toLowerCase())||
+       (session.slot&&session.slot!==slot)||typeof slotMedia==='undefined'||slotMedia[slot]!=='native')return false;
+    if(typeof activeAssignmentMatchesCurrent==='function'&&!activeAssignmentMatchesCurrent())return false;
+    if(typeof nativeEventMatchesClaim==='function'&&!nativeEventMatchesClaim(slot))return false;
+    const v=typeof nativeEl==='function'?nativeEl(slot):document.getElementById('native'+slot);
+    return !!v&&!v.paused&&!v.ended&&!v.error&&v.networkState===2&&v.readyState<2;
+  }
   function sameGameTransition(session,item){
     const reason=clean(session?.reason).toLowerCase();
     if(/next highlight|reel|same-game|same game/.test(reason))return true;
@@ -60,13 +77,17 @@
     // MutationObserver, can never form a self-sustaining feedback loop.
     for(const delay of [60,180,420,900,1800])overlayTimers.push(setTimeout(hide,delay));
   }
-  function clearVisualTransition(){
+  function clearVisualTransition(keepProof=false){
     setOwned(false);
     try{if(typeof setVideoLoadingOverlay==='function')setVideoLoadingOverlay(false);}catch(_){ }
     document.getElementById('videoLoadingOverlay')?.classList.add('hidden');
     try{if(typeof hideBumper==='function')hideBumper();}catch(_){ }
     document.getElementById('bumper')?.classList.add('hidden');
-    if(proofTimer){clearTimeout(proofTimer);proofTimer=null;}
+    if(!keepProof&&proofTimer){clearTimeout(proofTimer);proofTimer=null;}
+  }
+  function showSlowLoad(){
+    clearVisualTransition(true);
+    if(typeof setVideoLoadingOverlay==='function')setVideoLoadingOverlay(true,'Loading video…');
   }
   function showTransition(session){
     const id=Number(session?.selectionId)||0;if(!id||id===activeSelectionId)return;
@@ -93,29 +114,28 @@
     }catch(_){ }
     return false;
   }
-  function recoverStuck(id){
+  function recoverStuck(id,slowNative){
     if(id!==activeSelectionId||lastRecoveredSelection===id)return;
     const session=window.SBB_PLAYBACK_SESSION?.snapshot?.()||{};
     if(actualPlaying(session)){hideTransition(id);return;}
-    const state=clean(session.state).toLowerCase();
-    if(state==='paused'&&session.userInitiated){hideTransition(id);return;}
-    lastRecoveredSelection=id;
+    if(viewerPaused(session)){hideTransition(id);return;}
 
     // Visual fail-open is unconditional. Recovery must never own or block the
     // viewer's ability to enter/use the board.
     hideTransition(id);
 
-    try{
-      const slot=activeSlotSafe();
-      if(typeof handlePlaybackFailure==='function'){
-        setTimeout(()=>{
-          try{handlePlaybackFailure(slot,new Error('Transition did not prove first-frame playback within 10 seconds'),false);}catch(_){ }
-        },0);
-        return;
-      }
-    }catch(_){ }
+    const slot=activeSlotSafe();
+    const claim=typeof slotAssignment==='undefined'?null:slotAssignment[slot];
     setTimeout(()=>{
-      try{if(typeof manualQueueAdvance==='function')manualQueueAdvance(1,{reason:'v5.5.0 transition timeout'});}catch(_){ }
+      const latest=window.SBB_PLAYBACK_SESSION?.snapshot?.()||{};
+      if(id!==activeSelectionId||Number(latest.selectionId)!==id||slot!==activeSlotSafe()||
+         (claim&&slotAssignment[slot]!==claim)||viewerPaused(latest)||actualPlaying(latest)||
+         ['failed','ended','unavailable','idle','ready'].includes(clean(latest.state).toLowerCase()))return;
+      lastRecoveredSelection=id;
+      const message=slowNative?'Native video did not start within '+(nativeStartupMs/1000)+' seconds':
+        'Transition did not prove first-frame playback within 10 seconds';
+      if(typeof handlePlaybackFailure==='function')handlePlaybackFailure(slot,new Error(message),false);
+      else if(typeof manualQueueAdvance==='function')manualQueueAdvance(1,{reason:'v5.5.0 transition timeout'});
     },0);
   }
   function beginProofLoop(id){
@@ -128,8 +148,13 @@
       if(actualPlaying(session)){hideTransition(id);return;}
       const state=clean(session.state).toLowerCase();
       if(['failed','ended','unavailable'].includes(state)){hideTransition(id);return;}
-      if(state==='paused'&&session.userInitiated){hideTransition(id);return;}
-      if(performance.now()-started>=10000){recoverStuck(id);return;}
+      if(viewerPaused(session)){hideTransition(id);return;}
+      const elapsed=performance.now()-started;
+      if(elapsed>=10000){
+        const pending=nativeStartupPending();
+        if(!pending||elapsed>=nativeStartupMs){recoverStuck(id,pending);return;}
+        if(document.documentElement.dataset.sbbTransitionBumper==='1')showSlowLoad();
+      }
       proofTimer=setTimeout(check,300);
     };
     proofTimer=setTimeout(check,180);
@@ -144,7 +169,8 @@
       // startSportsBigBoardExperience() displays the first bumper before a
       // Playback Session necessarily exists. If transaction/session creation
       // fails, onSession() can never clear that bumper, so clear it here.
-      clearVisualTransition();
+      if(nativeStartupPending())showSlowLoad();
+      else clearVisualTransition();
       try{window.dispatchEvent(new CustomEvent('sbb:startup-transition-failopen',{detail:{at:Date.now(),sessionState:clean(session.state)||'none'}}));}catch(_){ }
     },8500);
   }
@@ -297,5 +323,5 @@
     }
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind,{once:true});else bind();
-  window.SBB_TRANSITION_BUMPER_V5319=Object.freeze({installed:true,version:VERSION,snapshot:()=>({activeSelectionId,lastShownAt,lastRecoveredSelection,launchFailOpenArmed:!!launchFailOpenTimer,contextGuardArmed:!!contextGuardTimer,contextWaitingSince,contextFailOpenCount,contextResumeCount,contextFailOpenState:document.documentElement.dataset.sbbContextFailOpen||'',owned:document.documentElement.dataset.sbbTransitionBumper==='1'})});
+  window.SBB_TRANSITION_BUMPER_V5319=Object.freeze({installed:true,version:VERSION,nativeStartupMs,nativeStartupPending,snapshot:()=>({activeSelectionId,lastShownAt,lastRecoveredSelection,launchFailOpenArmed:!!launchFailOpenTimer,contextGuardArmed:!!contextGuardTimer,contextWaitingSince,contextFailOpenCount,contextResumeCount,contextFailOpenState:document.documentElement.dataset.sbbContextFailOpen||'',owned:document.documentElement.dataset.sbbTransitionBumper==='1'})});
 })();

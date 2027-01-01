@@ -62,13 +62,31 @@
     }
     return Object.freeze({...raw,url,chapters:Object.freeze(chapters),verifiedPlayable:playable(raw)});
   }
-  async function read(path){
-    if(typeof apiJsonTimed==='function')return await apiJsonTimed(path,9000);
-    const res=await fetch(path,{cache:'no-store',signal:AbortSignal.timeout(9000)});
-    if(!res.ok)throw new Error('Hosted programs unavailable');
-    return res.json();
+  // A cold board also loads scores and the first video. Queueing time is
+  // part of fetch's deadline. Allow one transient retry within a single budget.
+  async function read(path,priority='high'){
+    const deadline=Date.now()+22000;
+    for(let attempt=0;attempt<2;attempt++){
+      const remaining=deadline-Date.now();
+      if(remaining<500)throw Error('Catalog timeout');
+      try{
+        let data;
+        if(typeof apiJsonTimed==='function')data=await apiJsonTimed(path,remaining,{priority});
+        else{
+          const res=await fetch(path,{cache:'no-store',priority,signal:AbortSignal.timeout(remaining)});
+          if(!res.ok)throw Object.assign(Error('Hosted programs unavailable'),{status:res.status});
+          data=await res.json();
+        }
+        if(attempt||data?.ready!==false||!path.startsWith('/api/hosted-roundups')||
+           !data.ok||data.episodes?.length||Date.now()+1800>=deadline)return data;
+      }catch(error){
+        const transient=error?.name==='TypeError'||[408,500,502,503,504].includes(error?.status);
+        if(attempt||!transient||Date.now()+1800>=deadline)throw error;
+      }
+      await new Promise(resolve=>setTimeout(resolve,700));
+    }
   }
-  function list(date='',period='day',league='ALL',{refresh=false}={}){
+  function list(date='',period='day',league='ALL',{refresh=false,background=false}={}){
     if((date&&!dayPattern.test(date))||!['day','week','game'].includes(period)||
       (league!=='ALL'&&!leagues.has(league))||(!date&&period==='game'))
       return Promise.reject(new Error('Invalid program filters'));
@@ -76,7 +94,7 @@
     if(inFlight.has(key))return inFlight.get(key);
     if(!refresh&&saved&&saved.until>Date.now())return Promise.resolve(saved.payload);
     const seq=++serial;
-    const promise=read('/api/hosted-roundups?'+new URLSearchParams({date,period,league})).then(data=>{
+    const promise=read('/api/hosted-roundups?'+new URLSearchParams({date,period,league}),background?'low':'high').then(data=>{
       if(data?.ok!==true||!Array.isArray(data.episodes))throw new Error('Invalid program response');
       const episodes=Object.freeze(data.episodes.map(normalize).filter(Boolean));
       const payload=Object.freeze({...data,episodes});
@@ -157,11 +175,11 @@
     return (payload?.episodes||[]).flatMap(e=>e.chapters.filter(c=>c.verifiedPlayable)
       .map(c=>[e.youtubeId,c.canonicalEventKey,c.startSeconds,c.endSeconds].join(':'))).sort().join('|');
   }
-  async function warm(day,refresh=false){
+  async function warm(day,refresh=false,background=false){
     if(!dayPattern.test(day))return;
     const before=signature(cache.get('game/'+day+'/ALL')?.payload);
     try{
-      const payload=await list(day,'game','ALL',{refresh});
+      const payload=await list(day,'game','ALL',{refresh,background});
       if(before!==signature(payload)){
         if(typeof window.dispatchEvent==='function'&&typeof CustomEvent==='function')
           window.dispatchEvent(new CustomEvent('sbb:hosted-chapters',{detail:{day}}));
@@ -179,7 +197,7 @@
         if(!days.has(date)&&scoreMatchesForDate(date).some(isFinal))days.add(date);
       }
     }
-    for(const date of days)warm(date,refresh===true);
+    for(const date of days)warm(date,refresh===true,true);
   }
   window.addEventListener('load',()=>{setTimeout(idleWarm,3200);setInterval(()=>idleWarm(true),age-15000);},{once:true});
   document.addEventListener('visibilitychange',idleWarm);

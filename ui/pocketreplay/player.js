@@ -140,7 +140,7 @@ async function loadDay(date,initial=false){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return;
   const seq=++requestId;
   requested?.abort();clearTimeout(refreshTimer);
-  const controller=requested=new AbortController(),timeout=setTimeout(()=>controller.abort(),11000);
+  const controller=requested=new AbortController(),timeout=setTimeout(()=>controller.abort(),22000);
   if($('day').value!==date)$('day').value=date;
   $('today').setAttribute('aria-pressed',String(date===day()));
   $('yesterday').setAttribute('aria-pressed',String(date===day(-1)));
@@ -149,7 +149,7 @@ async function loadDay(date,initial=false){
   $('status').textContent='Loading '+pretty(date)+'…';
   if(!games.length)$('notice').textContent='Finding recaps…';
   try{
-    const r=await fetch(api+'/api/ribbon-snapshot?date='+date,{signal:controller.signal,cache:'no-store'});
+    const r=await fetch(api+'/api/ribbon-snapshot?date='+date,{signal:controller.signal,cache:'no-store',priority:'high'});
     if(!r.ok||r.status===202)throw Error('Scores are still updating.');
     const data=await r.json();
     if(seq!==requestId)return;

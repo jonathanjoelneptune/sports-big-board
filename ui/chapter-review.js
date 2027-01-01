@@ -116,7 +116,12 @@
     document.body.append(dialog);
     dialog.showModal();
     dialog.addEventListener('keydown',event => event.stopPropagation());
-    const paused = typeof currentSlotPlaying === 'function' && currentSlotPlaying();
+    // A native element can have a play request in progress while its clock
+    // is still at zero. Pause that request too, or two clips can start at once.
+    const activeVideo = typeof nativeEl === 'function' && typeof activeSlot !== 'undefined' &&
+      typeof slotMedia !== 'undefined' && slotMedia[activeSlot] === 'native' && nativeEl(activeSlot);
+    const paused = (activeVideo && !activeVideo.paused && !activeVideo.ended) ||
+      (typeof currentSlotPlaying === 'function' && currentSlotPlaying());
     if (paused) document.getElementById('playBtn')?.click();
     const slot = typeof activeSlot === 'undefined' ? null : activeSlot;
     const selection = typeof playbackSelectionToken === 'undefined' ? null : playbackSelectionToken;
@@ -150,7 +155,16 @@
       const invalid = () => finish(false,'Replay the full segment at normal speed with sound. Keep this tab visible and avoid skipping.');
       const expired = () => finish(false,'This review expired. Close and refresh the show to try again.');
       if (!eligible(e,c)) return expired();
-      if (!window.YT?.Player) return blocked();
+      if (!window.YT?.Player) {
+        status.textContent = 'Connecting to the YouTube player…';
+        const deadline = performance.now() + 12000;
+        timer = setInterval(() => {
+          if (id !== generation || !dialog.open) return;
+          if (window.YT?.Player) start();
+          else if (performance.now() >= deadline) blocked();
+        },200);
+        return;
+      }
       const host = document.createElement('div');
       box.append(host);
       status.textContent = 'Watch this segment with sound. Press play if needed.';
@@ -161,6 +175,8 @@
         if (!eligible(e,c)) return expired();
         if (!dialog.open || document.hidden) return invalid();
         const now = performance.now();
+        if (!started && now - lastProgress > 6000 && !status.textContent.startsWith('Press play'))
+          status.textContent = 'Waiting for YouTube. If a play button appears, press it to begin.';
         if (now - lastProgress > 30000) return blocked();
         try {
           if (!ended && player.getPlayerState?.() !== 1) return;
@@ -171,6 +187,7 @@
           if (!started) {
             if (t > first + 0.75 || ended) return invalid();
             started = now;
+            status.textContent = 'Watch with sound until this game segment ends.';
           }
           if (t > previous) lastProgress = now;
           previous = t;

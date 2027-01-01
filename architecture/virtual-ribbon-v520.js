@@ -254,6 +254,7 @@
   // last few near dates and never extend their life by re-reading a snapshot.
   const tabKey='sbb:ribbon:1:'+location.pathname+':'+(window.SBB_API?.base||'')+':';
   const FETCH_LIMIT_MS=12500;
+  const FOREGROUND_SNAPSHOT_MS=22000;
   const activeWindow=()=>document.hidden||interactionActive(3000)||
     Date.now()-Number(window.SBB_SELECTED_EVENT?.get?.()?.selectedAt||0)<5000;
   function usable(payload,date){
@@ -355,7 +356,7 @@
     }
     if(bundleController)bundleController.abort();
   }
-  async function fetchSnapshot(date,{apply=true,timeoutMs=FETCH_LIMIT_MS,background=false}={}){
+  async function fetchSnapshot(date,{apply=true,background=false,timeoutMs=background?FETCH_LIMIT_MS:FOREGROUND_SNAPSHOT_MS}={}){
     date=clean(date).slice(0,10);if(!date)return null;
     let entry=snapshotInflight.get(date);
     if(!entry){

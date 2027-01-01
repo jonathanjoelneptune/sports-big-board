@@ -73,6 +73,7 @@
       if(state.sessionId!==generationSessionId||state.confirmed||canonicalManualPause())return;
       const session=activeSession(),after=transportSample(session);
       if(after.playing){state.lastReason='provider resumed; recovery suppressed';record('recovery-suppressed',{reason:'playing-after-confirm'});return;}
+      if(window.SBB_TRANSITION_BUMPER_V5319?.nativeStartupPending?.(after.slot))return;
       if(beforeClock!=null&&after.clock!=null&&after.clock-beforeClock>=EPS/2){observeProgress(after,now()-state.selectedPerf);state.lastReason='late clock movement; recovery suppressed';record('recovery-suppressed',{reason:'clock-moving'});return;}
       // Unknown/unreadable transport state is not proof that the media failed. The
       // canonical player may still be audible inside an embed. Fail only when we can
@@ -92,6 +93,9 @@
     // satisfied for the selection. It cannot later skip the queue because of a
     // transient provider-state hiccup or stale slot metadata.
     if(state.confirmed)return;
+    // A slow first range request belongs to the bounded startup timer. A
+    // second play command or a metadata-only stall diagnosis would race it.
+    if(sample.kind==='DIRECT_VIDEO'&&window.SBB_TRANSITION_BUMPER_V5319?.nativeStartupPending?.(sample.slot))return;
     const kicked=state.history.some(x=>x.selectionId===state.selectionId&&x.type==='soft-kick');
     if(elapsed>=SOFT_KICK_MS&&!kicked&&!sample.playing)softKick(sample);
     const recovered=state.history.some(x=>x.selectionId===state.selectionId&&x.type==='recovery');

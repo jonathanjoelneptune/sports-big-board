@@ -92,7 +92,7 @@
     const toggles = [...panel.querySelectorAll('[data-roundups-period]')];
     const search = byId('ruSearch'), approved = byId('ruApproved');
     const findBar = panel.querySelector('.ru-find');
-    let period = 'day', latest = false, ticket = 0, segments = [], partial = false;
+    let period = 'day', latest = false, ticket = 0, segments = [], partial = false, gathering = false;
     const activeFilter = () => toggles.find(btn => btn.dataset.roundupsPeriod === period);
     const clipKey = (e,c) => [e.youtubeId, c.canonicalEventKey, c.date, c.startSeconds, c.endSeconds].join('/');
     const gold = (e,c) => c.verifiedPlayable === true && c.narrationVerified === true &&
@@ -240,22 +240,26 @@
 
     // Combine recent shows only when this view opens. An explicit date is
     // always a game date, even for an overnight show or a weekly roundup.
-    async function readSegments(refresh) {
+    async function readSegments(refresh,paintFirst) {
       const catalog = window.SBB_HOSTED_CATALOG;
-      const lg = league.value;
-      const requests = latest
-        ? ['day','week'].map(kind => catalog.list('',kind,lg,{refresh}))
-        : [catalog.list(date.value,'game',lg,{refresh})];
-      const responses = await Promise.allSettled(requests);
-      const good = responses.filter(r => r.status === 'fulfilled' && r.value?.ok && r.value.ready);
-      if (!good.length) throw Error('Commentary unavailable');
+      const lg = league.value, when = latest ? '' : date.value;
+      const feeds = latest ? ['day','week'] : ['game'];
       const unique = new Map();
-      for (const {value} of good) for (const e of value.episodes) for (const c of e.chapters) {
-        if (!c.away || !c.home || !destination(e,c) || (lg !== 'ALL' && c.league !== lg) ||
-            (!latest && c.date !== date.value) || (!gold(e,c) && !canReview(e,c))) continue;
-        unique.set(clipKey(e,c),{e,c});
-      }
-      return {items:[...unique.values()], partial:good.length !== requests.length};
+      let received = 0;
+      await Promise.allSettled(feeds.map(async kind => {
+        const data = await catalog.list(when,kind,lg,{refresh});
+        if (!data?.ok || !data.ready || !Array.isArray(data.episodes)) return;
+        for (const e of data.episodes) for (const c of e.chapters || []) {
+          if (!c.away || !c.home || !destination(e,c) || (lg !== 'ALL' && c.league !== lg) ||
+              (when && c.date !== when) || (!gold(e,c) && !canReview(e,c))) continue;
+          unique.set(clipKey(e,c),{e,c});
+        }
+        received++;
+        // A slow weekly show must not hide a daily segment already available.
+        if (received < feeds.length && unique.size) paintFirst([...unique.values()]);
+      }));
+      if (!received) throw Error('Commentary unavailable');
+      return {items:[...unique.values()], partial:received !== feeds.length};
     }
 
     function renderSegments() {
@@ -296,8 +300,10 @@
         : onlyGold ? 'No confirmed Gold clips for these filters.' :
           search.value.trim() ? 'No matching teams or shows.' :
           latest ? 'No recent game segments available for review.' : 'No game segments for ' + label(date.value) + '.';
-      status.textContent = summary + (partial ? ' Some shows could not load.' : '');
+      status.textContent = (gathering && !total ? 'Checking for matches…' : summary) +
+        (gathering && total ? ' Checking more shows…' : '') + (partial ? ' Some shows could not load.' : '');
       results.replaceChildren();
+      if (gathering && !total) return;
       if (partial) results.append(action('Retry missing shows',()=>load(true)));
       if (total) {
         const note = make('p','ru-note','Preview stops at the end of the game segment. YouTube continues into the next segment.');
@@ -347,7 +353,7 @@
       const empty = 'No ' + which + ' for ' + range + '. ';
       updateControls();
       const scroller = getComputedStyle(panel).display === 'block' ? panel : status.parentElement;
-      const scroll = restore ? scroller.scrollTop : 0;
+      let scroll = restore ? scroller.scrollTop : 0, restoreIndex = 0;
       if (results.contains(document.activeElement)) focus(activeFilter());
       segments = [];
       search.disabled = approved.disabled = true;
@@ -359,8 +365,26 @@
       try {
         if (period === 'commentary') {
           status.textContent = 'Looking for game segments…';
-          const list = await readSegments(refresh);
+          gathering = true;
+          partial = false;
+          const slow = setTimeout(() => {
+            if (isCurrent() && !segments.length) status.textContent = 'Still waiting for shows. You can keep browsing the board.';
+          },4500);
+          const list = await readSegments(refresh, items => {
+            if (!isCurrent()) return;
+            segments = items;
+            search.disabled = approved.disabled = false;
+            renderSegments();
+          }).finally(() => clearTimeout(slow));
           if (!isCurrent()) return;
+          gathering = false;
+          const focused = document.activeElement;
+          const row = focused?.closest('[data-clip-key]');
+          if (!restore && row && results.contains(row)) {
+            restore = row.dataset.clipKey;
+            scroll = scroller.scrollTop;
+            restoreIndex = [...row.querySelectorAll('button,a')].indexOf(focused);
+          }
           segments = list.items;
           partial = list.partial;
           search.disabled = approved.disabled = false;
@@ -402,11 +426,12 @@
         status.textContent = period === 'commentary' ? 'Could not load game segments.' : (fallback ? empty : '') + 'Could not load ' + (fallback ? 'recent shows.' : 'shows.');
       } finally {
         if (isCurrent()) {
+          gathering = false;
           results.setAttribute('aria-busy', 'false');
           if (restore) {
             const row = [...results.querySelectorAll('[data-clip-key]')].find(n=>n.dataset.clipKey===restore);
             scroller.scrollTop = scroll;
-            const target = row?.querySelector('button,a');
+            const target = row?.querySelectorAll('button,a')[restoreIndex] || row?.querySelector('button,a');
             if (target) {focus(target); target.scrollIntoView({block:'nearest'});}
             else focus(activeFilter());
           }
