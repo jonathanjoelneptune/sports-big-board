@@ -13,7 +13,7 @@ jobs:
   inspect:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 7
     steps:
       - uses: actions/checkout@v7
         with:
@@ -162,6 +162,43 @@ jobs:
           for url in 8080/api/status 8091/status; do
             curl -sS --max-time 6 -o /dev/null -w "[guest] $url HTTP %{http_code} in %{time_total}s\n" "http://127.0.0.1:$url" || true
           done
+          # Read-only matched latency sample. No bodies or identities in logs.
+          python3 -I - <<'BENCH'
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+          import json,time,statistics,http.client
+          day=datetime.now(ZoneInfo('America/Los_Angeles')).strftime('%Y-%m-%d')
+          routes={'status':'/api/status','ribbon':'/api/ribbon-snapshot?date='+day,'diagnostics':'/api/history/worker-console?limit=10'}
+          def probe(route):
+              start=time.perf_counter()
+              c=http.client.HTTPConnection('127.0.0.1',8080,timeout=16)
+              try:
+                  c.request('GET',route,headers={'Connection':'close'})
+                  r=c.getresponse()
+                  data=r.read(2000000)
+                  if r.status!=200:raise ValueError
+              finally:c.close()
+              ms=round((time.perf_counter()-start)*1000,1)
+              d=json.loads(data)
+              if not d.get('ok') or ('date=' in route and (d.get('date')!=day or not d.get('scoreRowsByLeague'))):raise ValueError
+              return d,ms
+          samples={k:[] for k in routes}; errors={k:0 for k in routes}
+          version='?'
+          for i in range(5):
+              for k,route in routes.items():
+                  try:
+                      d,t=probe(route)
+                      if k=='status':version=d.get('version')
+                      samples[k].append(t)
+                  except Exception:errors[k]+=1
+              time.sleep(.24)
+          for k,times in samples.items():
+              print('[timing]',day,version,k,'ms',times,'median',statistics.median(times) if times else None,'errors',errors[k],flush=True)
+          try:
+              d,t=probe('/api/backend-snapshot/status')
+              print('[timing] Inspector', {k:d.get(k) for k in ('rows','reusedRows','hydratedRows','buildMs','building','scannedRows')})
+          except Exception: print('[timing] Inspector unavailable')
+          BENCH
           GUEST
           gcloud compute ssh sports-big-board --project=sportsbigboard --zone=us-west2-b \
             --quiet --ssh-key-expire-after=5m --ssh-key-file="$key/key" \
