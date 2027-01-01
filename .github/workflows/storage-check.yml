@@ -190,6 +190,55 @@ jobs:
           for url in 8080/api/status 8091/status; do
             curl -sS --max-time 6 -o /dev/null -w "[guest] $url HTTP %{http_code} in %{time_total}s\n" "http://127.0.0.1:$url" || true
           done
+          # Temporary .36 release diagnostic. Recheck only the published SVP fixture.
+          # The application owns provider access. Emit booleans and counts only.
+          if test "$(cat /opt/sports-big-board/current/VERSION)" = "6.1.36"; then
+            systemd-run --wait --pipe --quiet --collect -p Type=exec -p User=sportsbigboard -p Group=sportsbigboard \
+              -p NoNewPrivileges=yes -p PrivateTmp=yes -p WorkingDirectory=/opt/sports-big-board/current \
+              -p EnvironmentFile=/etc/sports-big-board/sbb.env -p RuntimeMaxSec=35s -p MemoryMax=384M \
+              /usr/bin/env SBB_RELEASE_STANDBY=1 SBB_STATE_DIR=/var/lib/sports-big-board HOME=/var/lib/sports-big-board \
+              /opt/sports-big-board/media-audit-venv/bin/python -IB - <<'SHOW' || echo "[show] check unavailable"
+          import contextlib,sys,os,io,time,json
+          from pathlib import Path
+          def check():
+              sys.path.insert(0, os.getcwd())
+              import server
+              from sbb import hosted_roundups as h
+              key='U6M0izzAsqM'
+              cached=json.loads((server.STATE_DIR/'cache'/'hosted_roundups.json').read_text())
+              entry=cached['videos'].get(key)
+              out=dict(cached=bool(entry), accepted=bool((entry or {}).get('row')), ESPN='ESPN' in cached['uploads'])
+              if out['accepted'] or cached.get('calls',96)>=96 or not server.YOUTUBE_GATEWAY.operation_available('videos'):
+                  return out
+              items=server._hosted_fetch('videos',dict(part='snippet,contentDetails,status',id=key))['items']
+              out['found']=bool(items)
+              if not items:return out
+              item=items[0]
+              s=item['snippet']
+              d=item['contentDetails']
+              st=item['status']
+              region=d.get('regionRestriction',{})
+              t=h._timestamp(s['publishedAt'])
+              release=h.datetime.fromtimestamp(t,h._EASTERN).date()
+              week={}
+              out.update(channel=s['channelId']==h.ESPN,officialNFL=s['channelId']==h._CHANNELS['NFL'],
+                         title=bool(h._series('ESPN',s['title'])), public=st.get('privacyStatus')=='public',
+                         us=('allowed' not in region or 'US' in region['allowed']) and 'US' not in region.get('blocked',[]),
+                         processed=st.get('uploadStatus')=='processed',embed=st.get('embeddable')==True,
+                         live=s.get('liveBroadcastContent','none')!='none',rated=bool((d.get('contentRating') or {}).get('ytRating')),
+                         validWeek=h._svp(week,s,release),week13=week.get('week')==13,season=week.get('season')==2026,
+                         markers=len(h.parse_chapters(s.get('description'))),
+                         timestampLines=sum(1 for line in s.get('description','').splitlines() if line[:1].isdigit() and ':' in line),
+                         normalized=bool(h._metadata(item,'ESPN',time.time())))
+              return out
+          try:
+              with contextlib.redirect_stderr(io.StringIO()),contextlib.redirect_stdout(io.StringIO()):
+                  values=check()
+              print('[show] checked',values)
+          except Exception as error:
+              print('[show] check failed',type(error).__name__)
+          SHOW
+          fi
           # Read the application catalog as its service user. Report aggregate
           # counts only and bound both the scan and time holding the WAL reader.
           runuser -u sportsbigboard -- /usr/bin/python3 -I - <<'COUNTS'
