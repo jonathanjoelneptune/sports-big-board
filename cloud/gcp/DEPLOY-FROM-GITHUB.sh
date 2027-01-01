@@ -392,17 +392,18 @@ UNIT
 done
 systemctl daemon-reload
 systemctl reset-failed sports-big-board sports-big-board-media-audit || true
-# A legacy process cannot hand off its socket. Drain each port immediately
-# before that specific restart. The other service can keep taking traffic.
-if [[ ! -f "$PREVIOUS/sbb_http_handoff.py" ]]; then
-  python3 -I "$CHECKS" drain 8080
-fi
+# The saved socket queues *new* arrivals. A request already accepted by
+# the old worker can still hold up server_close() for the entire stop
+# timeout. Wait for a gap while the old process is still serving traffic.
+python3 -I "$CHECKS" drain 8080
+switch_start="$(date +%s)"
 touch "$WORK/switching" /run/sbb-deploying
 trap rollback ERR HUP TERM INT
 ln -sfn "$RELEASE_DIR" "$APP_BASE/.next-$SHA"
 mv -Tf "$APP_BASE/.next-$SHA" "$CURRENT_LINK"
 echo "[deploy] Moving the API to the verified release."
 systemctl restart sports-big-board
+echo "[deploy] API process replaced after $(( $(date +%s) - switch_start ))s."
 healthy=0
 LOCAL_HEALTH_ATTEMPTS="${SBB_LOCAL_HEALTH_ATTEMPTS:-180}"
 for ((attempt=1; attempt<=LOCAL_HEALTH_ATTEMPTS; attempt++)); do
@@ -429,9 +430,7 @@ fi
 # Restart audit only once the API is healthy. The existing systemd unit
 # already runs the selected release. Never restart Caddy or reinstall Chrome
 # as a side effect of an ordinary code rollout.
-if [[ ! -f "$PREVIOUS/sbb_http_handoff.py" ]]; then
-  python3 -I "$CHECKS" drain 8091
-fi
+python3 -I "$CHECKS" drain 8091
 systemctl restart sports-big-board-media-audit
 curl -fsS --retry 10 --retry-delay 1 --retry-all-errors --max-time 10 http://127.0.0.1:8091/status > "$WORK/audit.json"
 python3 - "$VERSION" "$WORK/audit.json" <<'CHECK_AUDIT'
@@ -441,6 +440,13 @@ if data.get("version")!=sys.argv[1] or not data.get('canonical') or not data.get
     raise SystemExit("Wrong Media Audit runtime")
 CHECK_AUDIT
 for unit in sports-big-board sports-big-board-media-audit; do
+  journalctl -u "$unit" --since "@$switch_start" --no-pager -o cat | awk -v unit="$unit" '
+    /[Ss]top.*timed out|Failed with result .timeout./ {timeout=1}
+    /\[handoff\] listener inherited/ {inherited=1}
+    END {
+      print "[deploy]", unit, "inherited listener:", inherited+0, "stop timeout:", timeout+0
+      if(timeout) print "::warning::Review service shutdown time for " unit
+    }' || echo "::warning::Shutdown metrics unavailable for $unit."
   count="$(systemctl show "$unit" -p NFileDescriptorStore --value)"
   echo "[deploy] $unit saved listeners: ${count:-unreported}"
   if [[ -n "$count" && "$count" != 1 ]]; then

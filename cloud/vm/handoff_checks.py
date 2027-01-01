@@ -26,7 +26,7 @@ def prepare(source):
     return source
 
 
-def drain_legacy(port, timeout, tcp=Path('/proc/net/tcp')):
+def drain_port(port, timeout, tcp=Path('/proc/net/tcp')):
     """Wait for a gap on the listener about to restart, including local clients."""
     if port not in (8080, 8091):
         raise ValueError('Unexpected board port')
@@ -34,7 +34,9 @@ def drain_legacy(port, timeout, tcp=Path('/proc/net/tcp')):
     next_log = 0
     while True:
         rows = [line.split() for line in tcp.read_text().splitlines()[1:]]
-        active = sum(row[3] == '01' and int(row[1].split(':')[1], 16) == port for row in rows)
+        # Include CLOSE_WAIT. A disconnected caller can still have a
+        # running request handler, which the HTTP server joins on exit.
+        active = sum(row[3] in ('01','08') and int(row[1].split(':')[1], 16) == port for row in rows)
         elapsed = time.monotonic() - start
         if not active:
             print('[deploy] Drained', port, 'in', round(elapsed, 2), 'seconds', flush=True)
@@ -99,7 +101,7 @@ def main():
     parser.add_argument('work', type=Path, nargs='?')
     args = parser.parse_args()
     if args.action == 'drain':
-        drain_legacy(int(args.target), 360 if args.target == '8080' else 60)
+        drain_port(int(args.target), 360 if args.target == '8080' else 60)
         return
     if not args.work:
         parser.error('Missing work directory')
