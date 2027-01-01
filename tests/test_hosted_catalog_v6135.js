@@ -40,6 +40,6 @@ const catalog=ctx.window.SBB_HOSTED_CATALOG;
   approved=true;await catalog.list(day,'game','ALL',{refresh:true});
   assert.ok(catalog.isApproved(e,c));now+=120001;assert.ok(!catalog.isApproved(e,c));
   now+=600000;await catalog.list(day,'game');assert.ok(!catalog.isApproved(e,c));
-  await assert.rejects(catalog.list('','game'));await assert.rejects(catalog.list(day,'day','MLB'));
+  await assert.rejects(catalog.list('','game'));await assert.rejects(catalog.list(day,'day','UNKNOWN'));
   console.log('PASS hosted cache, immutable identity, final status, renewal, revocation and expiry');
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -47,8 +47,17 @@ def is_commentary(item):
             or not re.fullmatch(r"[a-zA-Z0-9_-]{11}", str(item.get("youtubeId") or ""))):
         return False
     league = item.get("league")
-    if ((league, item.get("source")) not in (("NBA", "NBA"), ("NFL", "NFL on ESPN"))
-            or item.get("canonicalEventKey") != f"{league}:{item['eventId']}"):
+    source, channel = item.get("source"), item.get("channelId")
+    if channel:
+        from .gold_chapters import ESPN, LEAGUES, SILVER_CHANNELS, _CHANNELS
+        expected = ("NFL on ESPN" if channel == _CHANNELS["NFL"] else
+                    "NBC Sports" if channel == "UCqZQlzSHbVJrwrn5XvzrzcA" else league)
+        trusted = (league in LEAGUES and channel == ESPN and source == "ESPN"
+                   and item.get("program") == "SportsCenter with Scott Van Pelt"
+                   or channel in SILVER_CHANNELS.get(league, ()) and source == expected)
+    else:
+        trusted = (league, source) in (("NBA", "NBA"), ("NFL", "NFL on ESPN"))
+    if not trusted or item.get("canonicalEventKey") != f"{league}:{item['eventId']}":
         return False
     start, end = item.get("startSeconds"), item.get("endSeconds")
     if type(start) is not int or type(end) is not int or not 0 <= start < end:

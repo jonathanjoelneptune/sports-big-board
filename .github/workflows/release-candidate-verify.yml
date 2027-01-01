@@ -37,3 +37,20 @@ jobs:
           grep -q "architecture/milestone-console.js?v=${EXPECTED_VERSION}" /tmp/sbb-pages-rehearsal/index.html
       - name: Candidate verified
         run: echo "PASS - this exact branch is ready to promote to main"
+
+  check-embeds:
+    name: Observe publisher embed support
+    if: startsWith(github.ref, 'refs/heads/release-candidate-6.1.36')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check the official player without issuing approvals
+        run: |
+          python3 -m venv "$RUNNER_TEMP/board-browser"
+          source "$RUNNER_TEMP/board-browser/bin/activate"
+          python -m pip install --quiet 'playwright>=1.52,<2'
+          export SBB_CHROME_PATH="$(command -v google-chrome)"
+          python3 tools/check_hosted_embed.py

@@ -899,16 +899,20 @@ class AuditStore:
 
     def repair_catalog_search(self, away_terms, home_terms, event_date, limit=500):
         """Deep-search already-known source media, including media not assigned to this event."""
-        away_terms=[_search_norm(x) for x in away_terms if _search_norm(x)]
-        home_terms=[_search_norm(x) for x in home_terms if _search_norm(x)]
+        away_terms=list(filter(None, map(_search_norm, away_terms)))
+        home_terms=list(filter(None, map(_search_norm, home_terms)))
         if not away_terms or not home_terms: return []
         a=min((x for x in away_terms if len(x)>=3),key=len,default=away_terms[0]); h=min((x for x in home_terms if len(x)>=3),key=len,default=home_terms[0])
         with closing(self.connect(timeout=2)) as conn:
+            # Terms contain only ASCII letters, digits and spaces. Stock SQLite
+            # LIKE already folds ASCII. Avoid LOWER on every archived title
+            # while retaining the legacy query on case-sensitive SQLite builds.
+            column = 'title' if conn.execute("SELECT 'A' LIKE 'a'").fetchone()[0] else 'LOWER(title)'
             rows=conn.execute(
-                """SELECT asset_key,provider,provider_media_id,canonical_url,title,duration_seconds,published_at,channel_id,channel_name,
+                f"""SELECT asset_key,provider,provider_media_id,canonical_url,title,duration_seconds,published_at,channel_id,channel_name,
                           validation_state,runtime_state,runtime_success_at,runtime_failure_at,runtime_failure_reason,asset_json,updated_at
                    FROM history_source_media
-                   WHERE scope='GAME' AND LOWER(title) LIKE ? AND LOWER(title) LIKE ?
+                   WHERE scope='GAME' AND {column} LIKE ? AND {column} LIKE ?
                    ORDER BY CASE WHEN substr(published_at,1,10)=? THEN 0 ELSE 1 END, updated_at DESC LIMIT ?""",
                 ('%'+a+'%','%'+h+'%',str(event_date or '')[:10],int(limit)),
             ).fetchall()
@@ -3440,8 +3444,11 @@ class MediaRepairEngine(threading.Thread):
         away_terms,home_terms=self._matched_terms
         text=_search_norm((title or '')+' '+(description or ''))
         if not text or not away_terms or not home_terms: return 0.0
+        # _search_norm converts every separator to one space and _event_terms
+        # sorts longest first. Padded literal matching retains word boundaries.
+        padded=' '+text+' '
         def matched(terms):
-            return max((len(t) for t in terms if t and re.search(r'(^|\s)'+re.escape(t)+r'(\s|$)',text)),default=0)
+            return next((len(t) for t in terms if t and ' '+t+' ' in padded),0)
         am=matched(away_terms); hm=matched(home_terms)
         if not am or not hm: return 0.0
         score=.72+min(.10,am/200)+min(.10,hm/200)

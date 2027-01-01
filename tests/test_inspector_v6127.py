@@ -23,6 +23,14 @@ class Changes(unittest.TestCase):
         self.assertTrue(snap._load_disk())
         return snap._payload({'limit':['500']})
 
+    def assertRestored(self, expected):
+        # Age is computed at read time. A slow disk or busy runner can cross
+        # the tenth-second boundary even for a byte-identical checkpoint.
+        restored = self.restart()
+        age = restored['snapshotAgeSeconds']
+        self.assertGreaterEqual(age, expected['snapshotAgeSeconds'])
+        self.assertEqual(restored, dict(expected, snapshotAgeSeconds=age))
+
     def test_dirty_only_replay_and_recovery_without_full_rewrite(self):
         self.seed()
         self.build()
@@ -42,7 +50,7 @@ class Changes(unittest.TestCase):
             self.assertEqual(query.call_count,1)
             self.assertEqual(set(query.call_args.args[1]),{'NHL:1','NHL:2','NHL:4','NFL:0'})
             self.assertEqual(second['summary'],self.repo._audit_summary(second['rows'], 207))
-            self.assertEqual(second,self.restart())
+            self.assertRestored(second)
             with patch.object(self.repo,'_read_connect',side_effect=AssertionError), \
                  patch.object(snap,'_persist_overlay',side_effect=AssertionError):
                 self.assertEqual(self.build()['rows'],second['rows'])
@@ -50,7 +58,7 @@ class Changes(unittest.TestCase):
             db.execute("DELETE FROM history_catalog_event WHERE league IN ('NFL','NBA')")
         third = self.build()
         self.assertEqual(third['summary'],self.repo._audit_summary(third['rows'],205))
-        self.assertEqual(third,self.restart())
+        self.assertRestored(third)
         self.assertEqual(original,snap._SNAPSHOT_PATH.read_bytes())
 
     def test_update_after_revision_read_is_not_lost(self):
@@ -95,7 +103,7 @@ class Changes(unittest.TestCase):
             earlier.pop(key)
         with gzip.open(snap._SNAPSHOT_PATH,'wt') as fh:
             json.dump(earlier,fh)
-        self.assertEqual(first, self.restart())
+        self.assertRestored(first)
         with patch.object(self.repo,'inspector_revisions',side_effect=sqlite3.OperationalError):
             self.assertEqual(first['rows'], self.build()['rows'])
             self.assertEqual(snap._STATE['scanMode'],'stamps')

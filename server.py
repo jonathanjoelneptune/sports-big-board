@@ -5517,6 +5517,7 @@ def _game_media_source_registry():
     add('MLB','PRIMARY','OFFICIAL API','MLB game highlights / Stats API','https://www.mlb.com/video','GREEN / EXTENDED','ALL','mlb-official','OFFICIAL','Fast native source; short-circuits at qualifying Green.')
     add('MLB','FALLBACK','YOUTUBE CHANNEL','Official MLB uploads','https://www.youtube.com/@MLB','GAME COVERAGE','ALL','youtube-official-uploads','OFFICIAL','Used after primary playlist/native lanes.')
     # Hosted roundups are separate from single-game coverage and search.
+    add('NFL','SILVER','YOUTUBE CHANNEL','SportsCenter with Scott Van Pelt','https://www.youtube.com/channel/UCiWLfSweyRNmLpgEHekhoAg','WEEKLY RECAP','ALL','hosted-roundups','OFFICIAL','ESPN. Only timestamped segments tied to final games qualify for review.')
     add('NFL','SILVER','YOUTUBE CHANNEL','NFL PrimeTime and Boomer’s 3 Fastest Minutes','https://www.youtube.com/channel/UCiio0ydw439X13KyZgMIcHw','WEEKLY RECAP','ALL','hosted-roundups','OFFICIAL','NFL on ESPN. Only reviewed game chapters qualify for Gold.')
     add('NBA','SILVER','YOUTUBE CHANNEL','NBA Nightly Recap','https://www.youtube.com/channel/UCWJ2lWNubArHWmf3FIHbfcQ','DAILY RECAP','ALL','hosted-roundups','OFFICIAL','Full show and chapter links. Inline playback requires publisher permission and verification.')
     # NFL
@@ -10359,8 +10360,10 @@ def _start_hosted_roundups():
     if _HOSTED_ROUNDUPS is not None or os.environ.get('SBB_RELEASE_STANDBY') == '1':
         return
     from sbb.hosted_roundups import HostedRoundups
+    from sbb.silver_programs import silver_candidates
     _HOSTED_ROUNDUPS = HostedRoundups(
         STATE_DIR, ROOT / 'data' / 'hosted-roundups.json', load_events=_hosted_events,
+        load_silver=lambda day: silver_candidates(HISTORY_REPOSITORY, day),
         fetch=_hosted_fetch, can_poll=_hosted_can_poll, can_project=_hosted_can_project,
         reviews_path=STATE_DIR / 'hosted-reviews.json')
     threading.Thread(target=_HOSTED_ROUNDUPS.run, daemon=True, name='sbb-hosted-roundups').start()

@@ -13,6 +13,17 @@ _CHANNELS = {
     "NBA": "UCWJ2lWNubArHWmf3FIHbfcQ",  # @NBA
     "NFL": "UCiio0ydw439X13KyZgMIcHw",  # @ESPNNFL
 }
+ESPN = "UCiWLfSweyRNmLpgEHekhoAg"
+LEAGUES = ("NBA", "NFL", "NHL", "MLB", "EPL", "MLS", "NCAAF")
+# Pin publisher identities separately from program names and display labels.
+SILVER_CHANNELS = {
+    "NBA": frozenset([_CHANNELS["NBA"]]),
+    "NFL": frozenset([_CHANNELS["NFL"], "UCDVYQ4Zhbm3S2dlz7P1GBDg"]),
+    "NHL": frozenset(["UCqFMzb-4AUf6WAIbl132QKA"]),
+    "MLB": frozenset(["UCoLrcjPV5PbUrUyXq5mjc_A"]),
+    "MLS": frozenset(["UCSZbXT5TLLW_i-5W8FZpFsg"]),
+    "EPL": frozenset(["UCG5qGWdu8nIRZqJ_GgDwQ-w","UCqZQlzSHbVJrwrn5XvzrzcA"]),
+}
 _MARKER = re.compile(r"(?:(\d{1,2}):)?(\d{1,2}):([0-5]\d)\s+(?:[-–—]\s+)?(.+)", re.ASCII)
 _MATCHUP = re.compile(r"(.+?) (at|vs\.?) (.+)")
 
@@ -73,8 +84,12 @@ def _names(team):
         return ()
     full = " ".join(team.casefold().split())
     # Match a full name or the whole nickname, never a city or a partial token.
-    nickname = "trail blazers" if full.endswith(" trail blazers") else full.split()[-1]
-    return full, nickname
+    if full.endswith((" fc", " sc", " united", " city", " club", " state", " sox", " jackets",
+                      " wings", " knights", " leafs", " jays", " blazers", " lightning bolts")):
+        suffix = " ".join(full.split()[-2:])
+        # A city, United, FC, Sox or a one-word fragment is never enough.
+        return full, suffix
+    return full, full.split()[-1]
 
 
 def chapter_candidates(episode, events, *, nfl_windows=None):
@@ -87,7 +102,11 @@ def chapter_candidates(episode, events, *, nfl_windows=None):
     if not isinstance(episode, dict) or not isinstance(events, (list, tuple)):
         return []
     league, video = episode.get("league"), episode.get("id")
-    if (league not in ("NFL", "NBA") or episode.get("channelId") != _CHANNELS[league]
+    channel = episode.get("channelId")
+    valid_source = ((league in _CHANNELS and channel == _CHANNELS[league])
+                    or (channel == ESPN and episode.get("program") == "SportsCenter with Scott Van Pelt")
+                    or (episode.get("silver") is True and channel in SILVER_CHANNELS.get(league, ())))
+    if (league not in LEAGUES or not valid_source
             or not isinstance(video, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{11}", video)):
         return []
     bounds = _window(episode, nfl_windows)
@@ -108,6 +127,7 @@ def chapter_candidates(episode, events, *, nfl_windows=None):
 
     matches = []
     for index, (start, label) in enumerate(markers):
+        label = re.sub(r"^" + league + r"\s*[:|]\s*", "", label, flags=re.I)
         pair = _MATCHUP.fullmatch(" ".join(label.casefold().split()))
         if not pair:
             continue

@@ -2,6 +2,9 @@
    One truth feeds score rails, resolver, alternates, and playback failover. */
 (() => {
   const manifests=new Map(),listeners=new Set();
+  // Chapters have expiring episode-specific proof. The hosted catalog owns
+  // them. Re-check old entries too, since discovery can finish after ingest.
+  const ordinary=a=>a&&!a.hostedChapter&&!a.hostedEpisode&&!window.SBB_HOSTED_CATALOG?.isWholeProgram?.(a);
   const clean=v=>String(v??'').trim();
   function eventKey(eventLike){return window.SBB_EVENT_IDENTITY?.key?.(eventLike)||`${clean(eventLike?.competitionId||eventLike?.league||'SPORTS').toUpperCase()}:${clean(eventLike?.eventId||eventLike?.matchId||eventLike?.id)}`;}
   function assetKey(asset){return window.SBB_PLAYBACK_TRANSPORTS?.playbackKey?.(asset)||clean(asset?.mediaId||asset?.id||asset?.youtubeId||asset?.mediaUrl||asset?.externalUrl);}
@@ -27,7 +30,7 @@
     const m=ensure(eventLike);if(!m)return null;
     let changed=false;
     for(const raw of (assets||[])){
-      if(!raw)continue;
+      if(!ordinary(raw))continue;
       const ctx={eventId:eventLike?.eventId||eventLike?.scoreEventId||eventLike?.matchId||eventLike?.gamePk||eventLike?.id||'',away:eventLike?.awayTeam?.displayName||eventLike?.awayTeam?.name||eventLike?.away?.displayName||eventLike?.away?.name||'',home:eventLike?.homeTeam?.displayName||eventLike?.homeTeam?.name||eventLike?.home?.displayName||eventLike?.home?.name||''};
       if(window.SBB_MEDIA_SCOPE && !window.SBB_MEDIA_SCOPE.isGame(raw,ctx))continue;
       const a=normalizeAsset(eventLike,raw,{external});const key=assetKey(a);if(!key||key==='unsupported')continue;
@@ -40,6 +43,7 @@
     return snapshotManifest(m);
   }
   function mark(eventLike,asset,patch={}){
+    if(!ordinary(asset))return null;
     const m=ensure(eventLike);if(!m)return null;const key=assetKey(asset);if(!key)return null;
     const prev=m.assets.get(key)||normalizeAsset(eventLike,asset);
     const next={...prev,...patch,lastStateAt:Date.now()};m.assets.set(key,next);notify(m,'state',next);return {...next};
@@ -51,7 +55,7 @@
     const prev=m.assets.get(key)||normalizeAsset(eventLike,asset);
     return mark(eventLike,asset,{runtimeState:'buffering',bufferingCount:Number(prev.bufferingCount||0)+1,lastBufferingAt:Date.now()});
   }
-  function list(eventLike,{includeExternal=true}={}){const m=ensure(eventLike);if(!m)return[];return [...m.assets.values()].filter(a=>includeExternal||!a.externalOnly).map(a=>({...a}));}
+  function list(eventLike,{includeExternal=true}={}){const m=ensure(eventLike);if(!m)return[];return [...m.assets.values()].filter(a=>ordinary(a)&&(includeExternal||!a.externalOnly)).map(a=>({...a}));}
   function playable(eventLike){return list(eventLike).filter(a=>a.runtimeState!=='failed'&&window.SBB_PLAYBACK_TRANSPORTS?.inAppPlayable?.(a)&&window.SBB_PLAYBACK_READINESS?.eligible?.(a)!==false);}
   function external(eventLike){return list(eventLike).filter(a=>a.externalOnly||(!window.SBB_PLAYBACK_TRANSPORTS?.inAppPlayable?.(a)&&a.externalUrl));}
   function availability(eventLike){
@@ -60,7 +64,7 @@
     for(const a of all){const tier=c?.tier?.(a)||'blue';const bucket=window.SBB_PLAYBACK_TRANSPORTS?.inAppPlayable?.(a)&&a.runtimeState!=='failed'&&window.SBB_PLAYBACK_READINESS?.eligible?.(a)!==false?'internal':'external';if(tier==='gold')avail.gold=avail[bucket].gold=true;else if(tier==='extended')avail.extended=avail[bucket].extended=true;else if(tier==='green')avail.green=avail[bucket].green=true;else avail.blue=avail[bucket].blue=true;}
     return avail;
   }
-  function snapshotManifest(m){return m?{eventKey:m.eventKey,event:{...m.event},assets:[...m.assets.values()].map(x=>({...x})),updatedAt:m.updatedAt,revision:m.revision}:null;}
+  function snapshotManifest(m){return m?{eventKey:m.eventKey,event:{...m.event},assets:[...m.assets.values()].filter(ordinary).map(x=>({...x})),updatedAt:m.updatedAt,revision:m.revision}:null;}
   function get(eventLike){const m=ensure(eventLike);return snapshotManifest(m);}
   function subscribe(fn){if(typeof fn!=='function')return()=>{};listeners.add(fn);return()=>listeners.delete(fn);}
   function clear(){manifests.clear();}

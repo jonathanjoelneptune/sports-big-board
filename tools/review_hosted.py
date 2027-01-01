@@ -33,7 +33,7 @@ def lookup(day, video, segment):
 def record(state, video, segment, evidence):
     if not re.fullmatch(r'[a-zA-Z0-9_-]{11}', video):
         raise ValueError('Invalid video ID')
-    if segment and not re.fullmatch(r'(NFL|NBA):[^:\s]+:\d+:\d+', segment):
+    if segment and not re.fullmatch(r'(NFL|NBA|NHL|MLB|EPL|MLS|NCAAF):[^:\s]+:\d+:\d+', segment):
         raise ValueError('Use LEAGUE:EVENT:START:END')
     target = state / 'hosted-reviews.json'
     with (state / '.hosted-reviews.lock').open('a') as lock:
@@ -73,7 +73,7 @@ def main():
             evidence.update(narration=True, gameFootage=True, outcome=True)
     else:
         # Revoke the decision even when the upstream video is no longer listed.
-        evidence = {}
+        evidence = dict(revoked=True)
     record(Path(os.environ.get('SBB_STATE_DIR','/var/lib/sports-big-board')), args.video, args.segment, evidence)
     print('Saved. The worker rechecks reviews every minute. Publisher restrictions still apply.')
 

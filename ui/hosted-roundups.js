@@ -65,6 +65,7 @@
         </div>
         <select id="sbbRoundupsLeague" aria-label="League">
           <option value="ALL">All leagues</option><option>NFL</option><option>NBA</option>
+          <option>NHL</option><option>MLB</option><option>MLS</option><option>EPL</option><option>NCAAF</option>
         </select>
         <div class="ru-date">
           <button type="button" id="sbbRoundupsPrev" aria-label="Previous day">‹</button>
@@ -141,7 +142,22 @@
         row.setAttribute('data-roundups-chapter', chapter.canonicalEventKey);
         const text = make('span', 'ru-match', name);
         if (episode.period === 'week' && chapter.date) text.append(make('small', 'ru-game-day', label(chapter.date)));
-        const when = make('span', 'ru-time', timecode(chapter.startSeconds));
+        const range = timecode(chapter.startSeconds) + '–' + timecode(chapter.endSeconds);
+        const when = make('span', 'ru-time', range);
+        const review = window.SBB_CHAPTER_REVIEW;
+        const reload = () => { if (panel.open) load(true); };
+        if (target === external && review?.eligible(episode,chapter) && !verified) {
+          target = action('', () => review.open(episode,chapter,range,reload),'ru-review');
+          target.setAttribute('aria-label', 'Review ' + name + ' for Gold');
+          row.append(target);
+        } else if (target !== external && chapter.localReview) {
+          const undo = action('Undo', async () => { await review.forget(episode,chapter); reload(); });
+          undo.setAttribute('aria-label','Remove Gold in this tab for ' + name);
+          row.append(undo);
+        }
+        if (target !== external && verified) {
+          text.append(make('small','ru-gold',chapter.localReview ? 'Gold · This tab' : 'Gold'));
+        }
         target.prepend(when, text);
       }
       row.append(external);
@@ -155,6 +171,7 @@
       item.setAttribute('data-roundups-episode', episode.youtubeId);
       const info = make('div', 'ru-info');
       info.append(make('span', 'ru-league', episode.league));
+      if (episode.silver) info.append(make('span','ru-series','Silver'));
       if (episode.program && !episode.title.includes(episode.program)) {
         info.append(make('span', 'ru-series', episode.program));
       }
@@ -175,14 +192,15 @@
       }
       if (chapters.childElementCount) {
         const count = chapters.childElementCount;
-        item.append(make('h4', '', count + (count === 1 ? ' game chapter' : ' game chapters')), chapters);
+        item.append(make('h4', '', count + (count === 1 ? ' game chapter' : ' game chapters')),
+          make('p','ru-note','Board playback stops at the end time. YouTube links start at the marker and continue.'), chapters);
       }
       return item;
     }
 
     function choosePeriod(value) {
       period = value;
-      // Daily NBA and weekly NFL programs are the two available series.
+      // Preserve the existing NBA and NFL shortcuts.
       if ((period === 'week' && league.value === 'NBA') ||
           (period === 'day' && league.value === 'NFL')) league.value = 'ALL';
     }
@@ -260,7 +278,7 @@
       date.value = board?.value || date.max;
       if (!date.value || date.value > date.max) date.value = date.max;
       const selected = filters.querySelector('[data-score-filter].active')?.dataset.scoreFilter;
-      league.value = ['NFL','NBA'].includes(selected) ? selected : 'ALL';
+      league.value = ['NFL','NBA','NHL','MLB','EPL','MLS','NCAAF'].includes(selected) ? selected : 'ALL';
       period = league.value === 'NFL' ? 'week' : 'day';
       latest = false;
       window.SBB_CURATED_BROWSE?.close?.();

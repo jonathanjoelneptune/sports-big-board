@@ -130,11 +130,68 @@ def _persist_overlay(payload, changed, deleted, previous):
                    (json.dumps(header,separators=(',',':'),default=str),))
 
 
+# The writer stores one compact JSON object, with rows at the end. Parsing the
+# entire archive in json.load() holds the GIL across every game and media asset.
+# Keep the on-disk format readable by existing releases while decoding batches.
+_CHECKPOINT_BLOCK = 128 * 1024
+
+
+def _read_checkpoint(fh):
+    marker = b',"rows":['
+    header = bytearray()
+    offset = 0
+    while header.find(marker, offset) < 0:
+        offset = max(0, len(header) - len(marker) + 1)
+        chunk = fh.read(_CHECKPOINT_BLOCK)
+        if not chunk:
+            # Older snapshots written with whitespace or other field order.
+            return json.loads(header)
+        header.extend(chunk)
+    meta, _, rest = header.partition(marker)
+    del header
+    try:
+        result = json.loads(meta + b'}')
+    except json.JSONDecodeError:
+        # The first "rows" belonged to a different, nested object.
+        return json.loads(meta + marker + rest + fh.read())
+    rows = []
+    while True:
+        if _STOP.is_set():
+            raise InterruptedError("Inspector stopping")
+        chunk = fh.read(_CHECKPOINT_BLOCK)
+        if not chunk:
+            # Require the closing object as well as the array. gzip has also
+            # validated the stream checksum by this point.
+            tail = json.loads(b'{"rows":[' + rest)
+            rows.extend(tail.pop('rows'))
+            result.update(tail)
+            if 'total' in result and len(rows) != int(result['total']):
+                raise ValueError("Incomplete Inspector snapshot")
+            result['rows'] = rows
+            return result
+        rest.extend(chunk)
+        # A split hint, never the parser. A nested date field cannot form a
+        # complete top-level array, so retry an earlier boundary in that case.
+        end = len(rest)
+        for _ in range(4):
+            end = rest.rfind(b'},{"date":', 0, end)
+            if end < 0:
+                break
+            try:
+                batch = json.loads(b'[' + rest[:end+1] + b']')
+            except json.JSONDecodeError:
+                continue
+            rows.extend(batch)
+            del rest[:end+2]
+            break
+
+
 def _load_disk():
     global _CACHE
     try:
-        with gzip.open(_SNAPSHOT_PATH, "rt", encoding="utf-8") as fh:
-            payload = json.load(fh)
+        started = time.perf_counter()
+        with gzip.open(_SNAPSHOT_PATH, "rb") as fh:
+            payload = _read_checkpoint(fh)
         if not isinstance(payload, dict) or not isinstance(payload.get("rows"), list):
             return False
         checkpoint_at = payload['generatedAt']
@@ -172,6 +229,7 @@ def _load_disk():
             _STATE["ready"] = len(_CACHE["rows"]) > len(legacy)
             _STATE["generatedAt"] = _CACHE["generatedAt"]
             _STATE["rows"] = len(_CACHE["rows"]) - len(legacy)
+            _STATE["loadMs"] = round((time.perf_counter() - started) * 1000, 1)
         return True
     except Exception:
         return False

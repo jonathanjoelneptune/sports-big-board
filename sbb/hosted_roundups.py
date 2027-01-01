@@ -16,7 +16,7 @@ import threading
 import time
 from zoneinfo import ZoneInfo
 
-from .gold_chapters import _CHANNELS, _day, chapter_candidates, parse_chapters
+from .gold_chapters import ESPN, LEAGUES, SILVER_CHANNELS, _CHANNELS, _day, chapter_candidates, parse_chapters
 
 _DAY = 86400
 _POLL = 3600
@@ -24,7 +24,13 @@ _VIDEO = re.compile(r"[\w-]{11}", re.ASCII)
 _NIGHTLY = "NBA Nightly Recap"
 _PRIME = "NFL PrimeTime"
 _FAST = "Boomer’s 3 Fastest Minutes"
-_SOURCE = {"NFL": "NFL on ESPN", "NBA": "NBA"}
+_SVP = "SportsCenter with Scott Van Pelt"
+_SOURCE = {**{lg:lg for lg in LEAGUES}, "NFL": "NFL on ESPN"}
+_UPLOADS = dict(_CHANNELS, ESPN=ESPN)
+_SVP_TITLE = re.compile(r"(?:^|[|·-]\s*)(?:SC|SportsCenter) (?:with|w/) (?:SVP|Scott Van Pelt)(?:$|\s*[|·-])", re.I)
+_EXCLUDE = re.compile(r"\b(?:preview|promo|trailer|preseason|predictions?|bad beats|picks|winners|interview|odds)\b", re.I)
+_LEAGUE_TAG = re.compile(r"\b(" + "|".join(LEAGUES) + r")\b", re.I)
+
 _WATCH = "https://www.youtube.com/watch?v="
 _WEEK = re.compile(r"\bweek\s+(1[0-8]|[1-9])\b", re.I)
 _EASTERN = ZoneInfo("America/New_York")
@@ -46,6 +52,10 @@ def _series(league, title):
     if not isinstance(title, str):
         return None
     title = " ".join(title.replace("’", "'").split())
+    if league == "ESPN":
+        if _SVP_TITLE.search(title) and not _EXCLUDE.search(title):
+            return _SVP, None
+        return None
     if league == "NBA":
         found = re.fullmatch(r"NBA(?:'s)? Nightly Recap\s*[|:·-]\s*([a-z]+ \d{1,2}, \d{4})",
                              title, re.I)
@@ -71,13 +81,18 @@ def _seed(row):
     league = row["league"]
     info = _series(league, row.get("title"))
     target = _day(row.get("gameDate"))
+    if row.get("channelId") == ESPN and league == "NFL":
+        info = _series("ESPN", row.get("title"))
+        weeks = _WEEK.findall(row.get("title") or "")
+        if info and len(weeks) == 1:
+            info = _SVP, int(weeks[0])
     # The human-curated seed has concise titles independent of uploader wording.
     if league == "NFL" and isinstance(row.get("title"), str):
         normalized = re.fullmatch(r"(NFL PrimeTime|Chris Berman) · Week (1[0-8]|[1-9]) · (\d{4})", row["title"])
         if normalized and int(normalized[3]) == row.get("season"):
             info = (_PRIME if normalized[1] == _PRIME else _FAST, int(normalized[2]))
     if (not info or row.get("program") != info[0] or not target
-            or row.get("channelId") != _CHANNELS[league] or not isinstance(row.get("id"), str)
+            or row.get("channelId") != (ESPN if info[0] == _SVP else _CHANNELS[league]) or not isinstance(row.get("id"), str)
             or not _VIDEO.fullmatch(row["id"])):
         return False
     if league == "NBA":
@@ -88,12 +103,49 @@ def _seed(row):
                  or first and last and first <= target <= last and 0 <= (last - first).days <= 6))
 
 
-def _metadata(item, league, now):
+def _svp(row, snippet, release):
+    # Date authority comes from the program's week or a written game day.
+    # Upload time alone cannot identify the slate in a replay or rebroadcast.
+    header = snippet["title"] + " " + (snippet.get("description") or "").split("0:00")[0][:480]
+    tags = {s.upper() for s in _LEAGUE_TAG.findall(header)}
+    if tags == {"NFL"}:
+        weeks = set(_WEEK.findall(header))
+        if len(weeks) != 1 or release.month not in (9, 10, 11, 12, 1):
+            return False
+        season, week = release.year - (release.month == 1), int(weeks.pop())
+        start = release.replace(year=season, month=9, day=1)
+        start += timedelta(days=(-start.weekday()) % 7 + 3 + 7 * (week - 1))
+        if not 0 <= (release - start).days <= 8:
+            return False
+        last = min(release, start + timedelta(days=6))
+        row.update(league="NFL", gameDate=last.isoformat(), firstDate=start.isoformat(),
+                   lastDate=last.isoformat(), week=week, season=season, period="week")
+    else:
+        dates = set(re.findall(r"\b(?:[A-Za-z]+ \d{1,2}, 20\d\d|20\d\d-\d\d-\d\d)\b", header))
+        if len(dates) != 1 or not tags or 'NFL' in tags:
+            return False
+        token = dates.pop()
+        try:
+            date = _day(token) or datetime.strptime(token, "%B %d, %Y").date()
+        except ValueError:
+            return False
+        if not 0 <= (release - date).days <= 3:
+            return False
+        row.update(league=next(iter(tags)) if len(tags)==1 else "ALL", leagues=sorted(tags),
+                   gameDate=date.isoformat(), period="day")
+    row['source'] = 'ESPN'
+    return True
+
+
+def _metadata(item, league, now, ref=None):
     """Retain normalized public data only, including chapter boundaries, never prose."""
     snippet = item.get("snippet") or {}
     status, details = item.get("status") or {}, item.get("contentDetails") or {}
     region = details.get("regionRestriction", {})
-    if (snippet.get("channelId") != _CHANNELS[league] or status.get("privacyStatus") != "public"
+    silver = (ref and ref.get("channelId") in SILVER_CHANNELS.get(league, ()) and
+              ref.get("id") == item.get("id") and ref.get("league") == league and
+              ref.get("title") == snippet.get("title") and ref.get("channelId") == snippet.get("channelId"))
+    if ((not silver and (league not in _UPLOADS or snippet.get("channelId") != _UPLOADS[league])) or status.get("privacyStatus") != "public"
             or status.get("uploadStatus") != "processed" or snippet.get("liveBroadcastContent", "none") != "none"
             or not isinstance(region, dict) or set(region) - {"allowed", "blocked"}
             or not all(isinstance(v, list) for v in region.values())
@@ -101,6 +153,8 @@ def _metadata(item, league, now):
             or "US" in region.get("blocked", []) or (details.get("contentRating") or {}).get("ytRating")):
         return None
     info = _series(league, snippet.get("title"))
+    if silver and not info:
+        info = (league + (" weekly recap" if ref["period"] == "week" else " daily recap"), None)
     published = _timestamp(snippet.get("publishedAt"))
     duration = re.fullmatch(r"PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?", details.get("duration", ""))
     if not info or published is None or published > now or not duration:
@@ -113,8 +167,24 @@ def _metadata(item, league, now):
     row = dict(id=item["id"], channelId=snippet["channelId"], title=snippet["title"],
                league=league, program=info[0], durationSeconds=seconds,
                embeddable=status.get("embeddable") is True and not region,
+               deviceEligible=status.get("embeddable") is True,
                publishedAt=snippet["publishedAt"])
-    if league == "NBA":
+    if league == "ESPN":
+        if not _svp(row, snippet, release):
+            return None
+    elif silver:
+        day = _day(ref["gameDate"])
+        if (not day or not 0 <= (release-day).days <= 3 or
+                ref["period"]=="week" and (ref.get("week") not in range(1,19) or not ref.get("season"))):
+            return None
+        if info[0] == _NIGHTLY and info[1] != day:
+            return None
+        if info[0] in (_PRIME, _FAST) and info[1] != ref.get("week"):
+            return None
+        row.update({k:ref[k] for k in ("gameDate","period","firstDate","lastDate","season","week") if k in ref})
+        row.update(silver=True,source=("NFL on ESPN" if snippet["channelId"] == _CHANNELS["NFL"] else
+                                       "NBC Sports" if snippet["channelId"] == "UCqZQlzSHbVJrwrn5XvzrzcA" else league))
+    elif league == "NBA":
         if not 0 <= (release - info[1]).days <= 3:
             return None
         row.update(gameDate=info[1].isoformat())
@@ -123,6 +193,8 @@ def _metadata(item, league, now):
             return None
         row.update(gameDate=release.isoformat(), season=release.year - (release.month == 1), week=info[1])
     markers = parse_chapters(snippet.get("description"))
+    if league=="ESPN" and len(markers)<2:
+        return None  # Interviews and unrelated shows cannot become SVP packages.
     row["description"] = "\n".join(f"{t//3600}:{t//60%60:02}:{t%60:02} {label}"
                                    for t, label in markers) if info[0] != _FAST else ""
     return row
@@ -155,10 +227,11 @@ def _read(path, default):
 class HostedRoundups:
     """Poll in one daemon. A viewer request never triggers discovery or catalog work."""
 
-    def __init__(self, state_dir, seed_path, *, load_events, fetch, can_poll, reviews_path, can_project=None):
+    def __init__(self, state_dir, seed_path, *, load_events, fetch, can_poll, reviews_path, can_project=None, load_silver=None):
         self._path = Path(state_dir) / "cache" / "hosted_roundups.json"
         self._seed_path, self._reviews_path = Path(seed_path), Path(reviews_path)
         self._fetch, self._events, self._can_poll = fetch, load_events, can_poll
+        self._load_silver = load_silver
         self._cache = None
         self._lock = threading.Lock()
         self._snapshot = (False, (), {})
@@ -199,15 +272,28 @@ class HostedRoundups:
     def _poll(self, now):
         cache = self._cache
         uploads = cache.get("uploads")
-        if not uploads or now - cache.get("channelsAt", 0) >= 7 * _DAY:
-            channels = self._request("channels", part="contentDetails", id=",".join(_CHANNELS.values()))
+        sources = self._sources
+        if not uploads or set(uploads) != set(sources) or now - cache.get("channelsAt", 0) >= 7 * _DAY:
+            channels = self._request("channels", part="contentDetails", id=",".join(sources.values()))
             found = {x["id"]: x["contentDetails"]["relatedPlaylists"]["uploads"] for x in channels}
-            uploads = {league: found[channel] for league, channel in _CHANNELS.items()}
-            if not all(uploads.values()):
+            uploads = {league: found[channel] for league, channel in sources.items() if channel in found}
+            if not uploads or not all(uploads.values()):
                 raise ValueError("Missing official uploads")
             cache.update(uploads=uploads, channelsAt=now)
         videos = cache["videos"]
-        wanted = {vid: ep["league"] for vid, ep in self._seeds.items()}
+        wanted = {vid: "ESPN" if ep["channelId"] == ESPN else ep["league"]
+                  for vid, ep in self._seeds.items()}
+        references = {}
+        if self._load_silver:
+            try:
+                references = {r["id"]: r for r in self._load_silver(cache["day"])[:12]}
+                cache["silverError"] = False
+            except Exception:
+                cache["silverError"] = True
+            for vid, ref in references.items():
+                if _VIDEO.fullmatch(vid):
+                    wanted.setdefault(vid,ref["league"])
+            cache["silverCandidates"] = len(references)
         for league, playlist in uploads.items():
             items = self._request("playlistItems", part="snippet,contentDetails",
                                   playlistId=playlist, maxResults=50)
@@ -219,7 +305,7 @@ class HostedRoundups:
         # Revalidate older episodes even after they leave the latest uploads page.
         for vid, saved in videos.items():
             if saved.get("row") and (len(wanted) < 40 or vid in self._seeds):
-                wanted.setdefault(vid, saved["row"]["league"])
+                wanted.setdefault(vid, "ESPN" if saved["row"]["channelId"] == ESPN else saved["row"]["league"])
         due = [vid for vid in wanted if vid not in videos or now - videos[vid]["at"] >= 12 * 3600]
         due.sort(key=lambda vid: videos.get(vid, {}).get("at", 0))
         batch = due[:50]
@@ -229,7 +315,7 @@ class HostedRoundups:
         by_id = {item["id"]: item for item in details}
         checked = {}
         for vid in batch:
-            row = _metadata(by_id[vid], wanted[vid], now) if vid in by_id else None
+            row = _metadata(by_id[vid], wanted[vid], now, references.get(vid)) if vid in by_id else None
             seed = self._seeds.get(vid)
             if seed and row:
                 if (row["program"] != seed["program"] or row.get("week") != seed.get("week")
@@ -259,14 +345,15 @@ class HostedRoundups:
             target = _day(row["gameDate"])
             first = row.get("firstDate") or (target - timedelta(days=6 if league == "NFL" else 0)).isoformat()
             last = row.get("lastDate") or row["gameDate"]
-            key = (first, last, league)
-            pending.append((vid, row, entry, key))
+            for lg in (row.get("leagues") or [league]):
+                key = (first, last, lg)
+                pending.append((vid, row, entry, key))
 
         # Share one bounded catalog query across nearby episode dates. The loader
         # intentionally declines partial schedules, so keep groups under 14 days.
         targets = {key for vid, row, _, key in pending if row["program"] != _FAST or vid not in self._seeds}
         self._schedule_windows = tuple(targets)
-        for league in _SOURCE:
+        for league in LEAGUES:
             windows = sorted(k for k in targets if k[2] == league and events.get(k) is None)
             while windows:
                 start = windows[0][0]
@@ -284,9 +371,9 @@ class HostedRoundups:
         for vid, row, entry, key in pending:
             first, last, league = key
             rows = events.get(key) or []
-            item = dict(row)
+            item = dict(row, league=league)
             windows = None
-            if league == "NFL":
+            if league == "NFL" and row.get("week") is not None:
                 season, week = row["season"], row["week"]
                 trusted = "firstDate" in row and "lastDate" in row
                 rows = [r for r in rows if (r.get("season") == season or trusted and r.get("season") is None)
@@ -305,14 +392,36 @@ class HostedRoundups:
             timestamp = _timestamp(row.get("publishedAt"))
             published = (datetime.fromtimestamp(timestamp, _EASTERN).date().isoformat() if timestamp
                          else row.get("publishedAt") or row["gameDate"])
-            episode = dict(youtubeId=vid, title=row["title"], program=row["program"], league=league,
-                           source=_SOURCE[league], destination="YouTube", date=row["gameDate"],
-                           publishedDate=published, period="week" if league == "NFL" else "day", url=_WATCH + vid)
+            episode = dict(youtubeId=vid, channelId=row["channelId"], durationSeconds=row.get("durationSeconds"),
+                           title=row["title"], program=row["program"], league=row["league"],
+                           source=row.get("source") or ("ESPN" if row["channelId"] == ESPN else _SOURCE[league]),
+                           silver=bool(row.get("silver")), destination="YouTube", date=row["gameDate"],
+                           publishedDate=published, period=row.get("period") or ("week" if league == "NFL" else "day"), url=_WATCH + vid)
             owner_until = 0
-            if entry and row.get("embeddable") is True and not self._seeds.get(vid, {}).get("embedBlocked"):
-                owner_until = entry["at"] + _DAY
+            if entry and not self._seeds.get(vid, {}).get("embedBlocked"):
+                if row.get("embeddable") is True:
+                    owner_until = entry["at"] + _DAY
+                # In allowed regions the official player still has to accept
+                # this device. Never grant a global approval for a limited embed.
+                if owner_until or row.get("deviceEligible") is True:
+                    episode["_reviewExpiry"] = entry["at"] + _DAY
             records.append((episode, chapters, owner_until, entry["at"] + 7 * _DAY if entry else None))
-        return sorted(records, key=lambda row: row[0]["date"], reverse=True)
+        # A mixed episode is shown once. Discard any segment that matches
+        # multiple sports rather than breaking the tie by scan order.
+        unique = {}
+        for record in records:
+            vid = record[0]["youtubeId"]
+            if vid in unique:
+                unique[vid][1].extend(record[1])
+            else:
+                unique[vid] = record
+        for ep, chapters, _, _ in unique.values():
+            if ep["league"] == "ALL":
+                from collections import Counter
+                counts = Counter(c["startSeconds"] for c in chapters)
+                chapters[:] = sorted((c for c in chapters if counts[c["startSeconds"]]==1),
+                                     key=lambda c:c["startSeconds"])
+        return sorted(unique.values(), key=lambda row: row[0]["date"], reverse=True)
 
     def refresh(self):
         """Run one bounded iteration. Provider backoff survives a restart."""
@@ -337,6 +446,8 @@ class HostedRoundups:
         if self._cache is None:
             seeds = _read(self._seed_path, [])
             self._seeds = {row["id"]: row for row in seeds[:12] if _seed(row)}
+            self._sources = _UPLOADS if self._load_silver or any(
+                ep["channelId"] == ESPN for ep in self._seeds.values()) else _CHANNELS
             try:
                 saved = _read(self._path, {})
                 if not isinstance(saved, dict) or saved.get("version") != 1:
@@ -345,6 +456,11 @@ class HostedRoundups:
                 saved = {}
             self._cache = dict({"version": 1, "videos": {}}, **saved)
         cache = self._cache
+        # On upgrade, add the third playlist at the next safe opportunity.
+        # Preserve outstanding throttles, negative availability and daily usage.
+        if (cache.get("uploads") and "ESPN" in self._sources and "ESPN" not in cache["uploads"]
+                and not cache.get("failures") and not cache.get("addedESPN")):
+            cache.update(next=0, addedESPN=True)
         events = {}
         if not ready:
             self._snapshot = True, self._project(now, events), reviews
@@ -383,7 +499,8 @@ class HostedRoundups:
                 self._save()
             except OSError:
                 pass  # Keep serving memory snapshots if the volume is unavailable.
-        self._status = dict(callsToday=cache["calls"], lastSuccessAt=cache.get("lastSuccessAt", 0),
+        self._status = dict(callsToday=cache["calls"],silverCandidates=cache.get("silverCandidates",0),
+                            silverError=cache.get("silverError",False), lastSuccessAt=cache.get("lastSuccessAt", 0),
                             failures=cache.get("failures", 0),
                             paused=not allowed or cache["calls"] >= 96 or bool(cache.get("failures")))
         recheck = self._scores_changed.is_set() or now >= self._next_projection
@@ -409,7 +526,7 @@ class HostedRoundups:
     def payload(self, day, period="day", league="ALL"):
         anchor = _day(day)
         if ((day and not anchor) or period not in ("day", "week", "game")
-                or league not in ("ALL", "NFL", "NBA") or (period == "game" and not anchor)):
+                or league not in ("ALL", *LEAGUES) or (period == "game" and not anchor)):
             return dict(ok=False, ready=False, date=day, period=period, episodes=[])
         first = (anchor - timedelta(days=min(6, anchor.toordinal() - 1))).isoformat() if anchor else None
         ready, records, reviews = self._snapshot
@@ -418,7 +535,7 @@ class HostedRoundups:
         for episode, chapters, owner_until, expires in records:
             if reviews is None or expires is not None and now >= expires:
                 continue
-            if (league != "ALL" and episode["league"] != league
+            if (league != "ALL" and episode["league"] not in ("ALL",league)
                     or period != "game" and episode["period"] != period):
                 continue
             if anchor and period == "day" and episode["date"] != day:
@@ -432,20 +549,27 @@ class HostedRoundups:
             whole, segments = review.get("episode", {}), review.get("chapters", {})
             if not isinstance(whole, dict) or whole.get("disabled") or not isinstance(segments, dict):
                 continue
+            episode = episode.copy()
+            review_until = episode.pop("_reviewExpiry", 0)
             visible = []
             for chapter in chapters:
+                if league != "ALL" and chapter["league"] != league:
+                    continue
                 if period == "game" and chapter["date"] != day:
                     continue
                 key = "{canonicalEventKey}:{startSeconds}:{endSeconds}".format_map(chapter)
                 evidence = segments.get(key, {})
                 if isinstance(evidence, dict) and not evidence.get("disabled"):
                     candidate = dict(chapter, source=episode["source"], destination="YouTube",
+                                     channelId=episode["channelId"], program=episode["program"],
                                      hostedChapter=True, youtubeId=episode["youtubeId"],
                                      **_approval(evidence, owner_until, now, chapter=True))
+                    if now < review_until and not evidence.get("revoked") and not whole.get("revoked"):
+                        candidate["reviewUntil"] = datetime.fromtimestamp(review_until, timezone.utc).isoformat()
                     if candidate["verifiedPlayable"] and candidate["narrationVerified"]:
                         candidate["recapTier"] = "gold"
                     visible.append(candidate)
-            if period == "game" and not visible:
+            if (period == "game" or episode["league"] == "ALL" and league != "ALL") and not visible:
                 continue
             if not in_week and not any(c["date"] == day for c in visible):
                 continue

@@ -60,12 +60,11 @@
     return out;
   }
   function currentAsset(asset){
-    if(asset?.hostedChapter)return window.SBB_HOSTED_PLAYER?.eligible?.(asset)===true;
-    return !window.SBB_HOSTED_CATALOG?.isProgram?.(asset?.youtubeId);
+    return asset&&!asset.hostedChapter&&!asset.hostedEpisode&&!window.SBB_HOSTED_CATALOG?.isWholeProgram?.(asset);
   }
   function resolve(eventLike,request,{assets=[],externalAssets=[],includeExternalFallback=true}={}){
     const manifest=window.SBB_MEDIA_MANIFEST;
-    const uniqueAssets=uniquePhysical(assets).filter(currentAsset),uniqueExternal=uniquePhysical(externalAssets);
+    const uniqueAssets=uniquePhysical(assets).filter(currentAsset),uniqueExternal=uniquePhysical(externalAssets).filter(currentAsset);
     if(uniqueAssets.length)manifest?.ingest?.(eventLike,uniqueAssets);
     if(uniqueExternal.length)manifest?.ingest?.(eventLike,uniqueExternal,{external:true});
     const internal=uniquePhysical(manifest?.playable?.(eventLike)||[]).filter(currentAsset).filter(a=>a.runtimeState!=='failed'&&window.SBB_PLAYBACK_READINESS?.eligible?.(a)!==false);

@@ -192,7 +192,7 @@ class HostedTests(unittest.TestCase):
         self.assertEqual(self.chapter()["youtubeId"], ID)
         self.assertFalse(self.service.payload("2026-02-30")["ok"])
         self.assertFalse(self.service.payload("", "game")["ok"])
-        self.assertFalse(self.service.payload("", league="MLB")["ok"])
+        self.assertFalse(self.service.payload("", league="UNKNOWN")["ok"])
 
     def test_approval_bound_to_chapter_freshness_and_revocation(self):
         self.approve(key=KEY + "1")

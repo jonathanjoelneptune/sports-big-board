@@ -182,6 +182,12 @@
     if(!p||!playerIsReady(slot,p)){status('Preparing YouTube player…','WAITING_FOR_PLAYER');return false;}
     if(!assignmentMatches(slot,item)){status('Synchronizing first video…','WAITING_FOR_ASSIGNMENT');return false;}
     try{p.mute?.();}catch(_){}
+    if(item.hostedChapter||item.hostedEpisode||window.SBB_HOSTED_CATALOG?.unboundedGame?.(item)){
+      // Wait for the gesture to validate and load the reviewed bounds. A
+      // zero-second cue could expose the whole show before that assignment.
+      status('Player prepared • tap to start','READY');
+      return true;
+    }
     let actual='';try{actual=String(p.getVideoData?.()?.video_id||'');}catch(_){}
     if(actual!==id && cueIssuedFor!==key){
       try{
