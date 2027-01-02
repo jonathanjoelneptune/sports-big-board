@@ -8005,6 +8005,24 @@ def _parse_request_range(value,total):
     if start>=total: return None
     return start,min(end,total-1)
 
+def _board_media_range(value,host,query):
+    """Keep the first response small enough to cross a buffering proxy quickly.
+
+    The board opts in only for direct ESPN games. Keep suffixes, explicit
+    intervals, audit clients and all other hosts on their original contract.
+    """
+    if host!="espnmedia-cdn.akamaized.net" or query.get("window")!=["1"]:
+        return value
+    match=re.fullmatch(r"bytes=([0-9]{1,16})-",value or "",re.I)
+    if not match:
+        return value
+    start=int(match[1])
+    mib=1024*1024
+    # A 4 MiB opener plus 12 MiB align with the normal 16 MiB warm head.
+    # Chrome requests the next range using the total from Content-Range.
+    size=(4 if start==0 else 12 if start==4*mib else 16)*mib
+    return f"bytes={start}-{start+size-1}"
+
 def _media_request_headers(range_value=None,media_url=""):
     host=(urlparse(str(media_url or "")).hostname or "").lower()
     referer="https://www.espn.com/" if ("espn" in host or "akamai" in host) else ("https://www.nfl.com/" if "nfl" in host else "https://www.mlb.com/")
@@ -10405,12 +10423,15 @@ def _start_hosted_roundups():
         return
     from sbb.hosted_roundups import HostedRoundups
     from sbb.fastcast import FastCast
+    from sbb.commentary_worker import CommentaryWorker
     from sbb.silver_programs import silver_candidates
+    fastcast = FastCast(_hosted_events, _hosted_can_project, state_dir=STATE_DIR)
+    quality = CommentaryWorker(STATE_DIR, fastcast, _hosted_can_project)
     _HOSTED_ROUNDUPS = HostedRoundups(
         STATE_DIR, ROOT / 'data' / 'hosted-roundups.json', load_events=_hosted_events,
         load_silver=lambda day: silver_candidates(HISTORY_REPOSITORY, day), discover_programs=True,
         fetch=_hosted_fetch, can_poll=_hosted_can_poll, can_project=_hosted_can_project,
-        fastcast=FastCast(_hosted_events, _hosted_can_project),
+        fastcast=fastcast, quality=quality,
         reviews_path=STATE_DIR / 'hosted-reviews.json')
     threading.Thread(target=_HOSTED_ROUNDUPS.run, daemon=True, name='sbb-hosted-roundups').start()
 
@@ -11977,7 +11998,8 @@ class Handler(SimpleHTTPRequestHandler):
                 host=(upstream.hostname or "").lower()
                 if not _media_host_allowed(media_url):
                     return send_json(self, {"ok":False,"error":"MEDIA_HOST_NOT_ALLOWED"}, 400)
-                range_header=self.headers.get("Range")
+                original_range=self.headers.get("Range")
+                range_header=_board_media_range(original_range,host,qs)
                 # Local disk is always checked before opening an upstream media connection.
                 if _media_cache_serve(self,media_url,range_header): return
                 # If a WARM cache has only the startup range, stream those local
@@ -12078,7 +12100,7 @@ class Handler(SimpleHTTPRequestHandler):
                                 _media_cache_save(meta)
                                 if meta.get('fullReady'):
                                     with MEDIA_FILE_CACHE_LOCK: MEDIA_FILE_CACHE_STATS['fullReady']+=1
-                                elif total:
+                                elif total and range_header==original_range:
                                     _schedule_media_cache_full(media_url,int(total))
                             return
                         finally:

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 from pathlib import Path
-import json, os, shutil, sys
+import json, os, re, shutil, sys
 from urllib.parse import urlparse
 
 root=Path(__file__).resolve().parents[2]
@@ -36,6 +36,17 @@ if not soundtrack:
     soundtrack=f'{api}/api/soundtrack'
 config=f"window.SBB_CONFIG = Object.freeze({{apiBase:{json.dumps(api)},soundtrackBase:{json.dumps(soundtrack)},soundtrackTransport:'private-gcs',deployment:'github-pages'}});\n"
 (out/'config.js').write_text(config,encoding='utf-8')
+# Avoid a blocking round trip before the first score request. Keep config.js
+# available to the other pages and to clients of older releases.
+board=out/'index.html'
+inline=config.replace('<',r'\u003c')
+html,count=re.subn(r'<script src="config\.js\?[^"]+"></script>',
+                   lambda _: f'<script>{inline}</script>',board.read_text(encoding='utf-8'),count=1)
+if not count:
+    raise SystemExit('Missing board configuration bootstrap')
+from pack_board import pack
+html=pack(html,out)
+board.write_text(html,encoding='utf-8')
 (out/'.nojekyll').write_text('',encoding='utf-8')
 print(f'Built GitHub Pages frontend -> {out}')
 print(f'API base -> {api}')

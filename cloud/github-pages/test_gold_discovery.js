@@ -38,6 +38,12 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'../..'));
         calls.push([period,q.get('date'),q.get('league')]);
         if(window.holdWeek&&period==='week')await new Promise(r=>window.releaseWeek=r);
         if(window.failDay&&period==='day')throw Error('offline');
+        if (window.largeArchive && period==='day') {
+          return {ok:true,ready:true,episodes:[{...nba,chapters:Array.from({length:80},(_,i)=>({
+            ...nba.chapters[0],channelId:nba.channelId,eventId:String(i+100),
+            canonicalEventKey:'NBA:'+(i+100),away:'Kings '+(i+100)
+          }))}]};
+        }
         const list=period==='day'?[nba]:[show,svp,svp];
         return {ok:true,ready:true,episodes:list.map(e=>({...e,chapters:e.chapters.map(c=>
           ({...c,channelId:e.channelId,narrationVerified:!!c.narrationVerified&&!window.revoked}))}))};
@@ -110,6 +116,15 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'../..'));
     assert(await page.evaluate(()=>['#sbbRoundupsDialog','.ru-period','.ru-filters','.ru-game'].every(sel=>{
       const el=document.querySelector(sel);return el.scrollWidth<=el.clientWidth+2;
     })));
+    await page.evaluate(()=>{window.largeArchive=true; window.holdWeek=false; offset+=121000;});
+    await page.locator('#sbbRoundupsLeague').selectOption('NBA');
+    await ready();
+    assert.equal(await count('.ru-game'),36);
+    await page.getByText('Show more games').click();
+    assert.equal(await count('.ru-game'),72);
+    await find('Kings 179');
+    assert.equal(await count('.ru-game'),1);
+    assert.equal(await count('[data-roundups-chapter="NBA:179"]'),1);
     assert.deepEqual(errors,[]);
     console.log('PASS Commentary discovery, distinct shows, game dates, partial results, small screens and stale review recovery');
   } finally {await browser.close();}

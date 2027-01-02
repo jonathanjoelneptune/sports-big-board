@@ -97,7 +97,7 @@
       if(entry?.row){entry.row.click();return true;}
       const idx=Number(entry?.idx);
       if(!Number.isFinite(idx)||idx<0)return false;
-      if(typeof jumpTo==='function'){jumpTo(idx);return true;}
+      if(typeof jumpTo==='function'){jumpTo(idx,{manualNext:entry.viaNext===true});return true;}
       if(typeof tuneProgramIndexV5==='function'){
         tuneProgramIndexV5(idx,{userInitiated:true,reason:'Coming Up card selection v5.5.0'});
         return true;
@@ -202,7 +202,7 @@
       const target=nextVisibleQueueIndex();
       if(target<0)return false;
       if(typeof showBumper==='function')showBumper(target,400,'UP NEXT');
-      tuneProgramIndexV5(target,{userInitiated:true,reason:'manual next control v5.5.0 fallback'});
+      tuneProgramIndexV5(target,{userInitiated:true,manualNext:true,reason:'manual next control v5.5.0 fallback'});
       state.nextFallbacks++;
       return true;
     }catch(err){state.lastError=String(err?.message||err);return false;}
@@ -217,6 +217,9 @@
       try{
         if(typeof sbbPlaybackAllowed==='function'&&!sbbPlaybackAllowed({notify:true}))return;
         const entry=canonicalProgramEntries(1)[0];
+        // Only tag this fresh queue entry. A card click or a score resume
+        // carries an explicit selection and must keep its requested video.
+        if(entry&&state.source==='visibleQueueEntries')entry.viaNext=true;
         if(entry&&tuneEntry(entry))return;
         const row=canonicalNextRow();
         if(row){row.click();return;}

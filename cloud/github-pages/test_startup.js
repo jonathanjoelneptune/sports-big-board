@@ -28,6 +28,13 @@ function checkAutomaticOpener(){
   assert.equal(pick([{...embed,hostedChapter:true},direct],[0,1]),0);
   for(const patch of [{hostedEpisode:true},{mediaScope:'WEEK_LEAGUE'},{gameDate:'2026-12-02'},{externalOnly:true}])
     assert.equal(pick([embed,{...direct,...patch}],[0,1]),0);
+  const green={...direct,recapTier:'green',duration:72,canonicalEventKey:'NBA:33'};
+  const shorter={...green,mediaUrl:'short',duration:54,canonicalEventKey:'NBA:54'};
+  const hint={key:shorter.canonicalEventKey,mediaUrl:shorter.mediaUrl};
+  assert.equal(pick([green,shorter],[0,1],hint),1);
+  assert.equal(pick([green,shorter],[0,1],{...hint,key:'NBA:33'}),0);
+  for(const patch of [{recapTier:'gold'},{recapTier:'blue'},{hostedChapter:true}])
+    assert.equal(pick([{...green,...patch},shorter],[0,1],hint),0);
 }
 checkAutomaticOpener();
 
@@ -38,15 +45,66 @@ function game(date) {
   const primary = {id:'recap-'+eventId, league, date, eventId, scoreEventId:eventId, canonicalEventKey,
     away:event.awayTeam.name, home:event.homeTeam.name, title:'Ravens at Bengals game highlights',
     verifiedPlayable:true, nativeValidated:true, mediaScope:'GAME', mediaUrl:'https://espnmedia-cdn.akamaized.net/fixture.mp4',
-    programType:'recap', overview:true, duration:18, provider:'ESPN', sourceType:'espn-event-video'};
+    programType:'recap', recapTier:'green', overview:true, duration:18, provider:'ESPN', sourceType:'espn-event-video'};
   return {date, league, eventId, canonicalEventKey, event, primary, databaseAuthority:true, catalogPlayableCount:1, playable:[primary]};
 }
 
-async function run(browser, early, providerFirst=false) {
+// Fail a pending standby only after the active clip ends. The next valid
+// candidate needs time to prove that its decoder is advancing off-screen.
+async function checkEndedHandoff(page){
+  let failStandby;
+  const waitForEnd=new Promise(resolve=>{failStandby=resolve;});
+  const mediaRequests=[];
+  await page.route('**/api/media?**',async route=>{
+    const source=new URL(route.request().url()).searchParams.get('url');
+    mediaRequests.push(source);
+    if(source.endsWith('/bad.mp4')){
+      await waitForEnd;
+      return route.fulfill({headers,status:503});
+    }
+    await new Promise(resolve=>setTimeout(resolve,275));
+    return route.fulfill({headers,contentType:'video/webm',body:video});
+  });
+  try{
+    await page.evaluate(()=>{
+      const current=clip(currentIndex),v=nativeEl(activeSlot);
+      const candidate=id=>({...current,id,matchId:id,eventId:id,scoreEventId:id,
+        canonicalEventKey:'NFL:'+id,scoreGameKey:id,dateGameKey:id,gameKey:id,away:id,home:id,
+        mediaUrl:'https://espnmedia-cdn.akamaized.net/'+id+'.mp4'});
+      // Keep this fixed queue separate from the one-game launch snapshot.
+      mergeLiveProgram=()=>{};
+      PROGRAM=[current,candidate('bad'),candidate('replacement')];currentIndex=0;
+      window.preparations=0;
+      const prepare=prepareStandby;
+      prepareStandby=(...args)=>{window.preparations++;return prepare(...args);};
+      v.addEventListener('ended',()=>{window.clipEnd=performance.now();},{once:true});
+      prepareStandby(otherSlot(activeSlot),1);
+      v.playbackRate=8;
+    });
+    await page.waitForFunction(()=>window.clipEnd>0);
+    assert(mediaRequests.some(s=>s.endsWith('/bad.mp4')));
+    failStandby();
+    await page.waitForFunction(()=>{
+      const v=nativeEl(activeSlot);
+      return clip(currentIndex)?.id==='replacement'&&!v.paused&&v.currentTime>.1&&
+        v.getVideoPlaybackQuality().totalVideoFrames>1&&document.getElementById('bumper').classList.contains('hidden');
+    },null,{timeout:5000});
+    assert.equal(mediaRequests.filter(s=>s.endsWith('/replacement.mp4')).length,1);
+    assert(await page.evaluate(()=>window.preparations<8),'a replacement must survive multiple animation frames');
+    console.log('PASS failed standby after end to visible replacement in',
+      Math.round(await page.evaluate(()=>performance.now()-window.clipEnd)),'ms');
+  }finally{failStandby();}
+}
+
+async function run(browser, early, providerFirst=false, inFlight=false) {
   const page = await browser.newPage({viewport:{width:1536,height:780},timezoneId:'America/Los_Angeles'});
   const errors = [], requests = [];
   let release;
   const hold = new Promise(resolve => {release=resolve;});
+  let releaseApp;
+  const appHold = new Promise(resolve => {releaseApp=resolve;});
+  let releaseStyles;
+  const styleHold=new Promise(resolve=>{releaseStyles=resolve;});
   page.on('pageerror', e=>errors.push(e.message));
   await page.addInitScript(()=>{
     // A stale diagnostic preference must never override the viewer default.
@@ -59,6 +117,8 @@ async function run(browser, early, providerFirst=false) {
   await page.route('**/*', async r=>{
     const req=r.request(), url=new URL(req.url()), p=url.pathname;
     if(req.url().startsWith(base)){
+      if(inFlight&&p==='/sports-big-board/styles.css')await styleHold;
+      if(!early&&p==='/sports-big-board/app.js')await appHold;
       const file=path.resolve(root,p.slice('/sports-big-board/'.length)||'index.html');
       if(file.startsWith(root+path.sep)&&fs.existsSync(file))return r.fulfill({path:file});
       return r.abort();
@@ -80,20 +140,39 @@ async function run(browser, early, providerFirst=false) {
       }
       return json({date,ok:true,scoreInventoryComplete:true,scoreRowsByLeague:{},eventPlans:plans});
     }
-    if(p==='/api/media')return r.fulfill({headers,contentType:'video/webm',body:video});
+    if(p==='/api/media'){
+      if(inFlight)await hold;
+      return r.fulfill({headers,contentType:'video/webm',body:video});
+    }
     return json({ok:true,data:[],events:[],matches:[],media:[]});
   });
   try {
     page.setDefaultTimeout(15000);
-    await page.goto(base,{waitUntil:'domcontentloaded'});
+    const loading=page.goto(base,{waitUntil:'domcontentloaded'});
+    if(!early){
+      await page.waitForRequest(r=>new URL(r.url()).pathname==='/api/media');
+      if(inFlight){
+        assert.equal(await page.locator('#nativeA').count(),0,'preparing before styles finish');
+        releaseStyles();
+        await page.locator('#nativeA').waitFor({state:'attached'});
+      }
+      assert.equal(await page.evaluate(()=>{
+        const v=document.getElementById('nativeA');
+        return !!v.__sbbOpening&&v.paused&&v.muted&&v.crossOrigin==='anonymous'&&!window.SBB_START;
+      }),true,'one silent decoder should be preparing before app.js');
+      if(!inFlight)await page.waitForFunction(()=>document.getElementById('nativeA').readyState>=3);
+      releaseApp();
+    }
+    await loading;
     await page.waitForFunction(()=>highlightlyRateLimited);
     if(early)assert.equal(await page.evaluate(()=>PROGRAM.length),0);
+    else if(inFlight)await page.waitForFunction(()=>PROGRAM.length&&!nativeEl(activeSlot).__sbbOpening);
     else {
       await page.waitForFunction(()=>document.getElementById('launchWarmProgressPct').textContent==='100%');
       assert.equal(await page.evaluate(()=>nativeEl(activeSlot).paused && nativeEl(activeSlot).readyState>=3),true);
     }
     assert.equal(await page.locator('#app-shell').evaluate(n=>n.inert),true);
-    if(!early){
+    if(!early&&!inFlight){
       assert.match(await page.locator('#launchTitle').textContent(),/Ravens.*Bengals/i);
       await page.locator('#launchPlayBtn').focus();
       await page.keyboard.press('Space');
@@ -129,13 +208,15 @@ async function run(browser, early, providerFirst=false) {
       assert.equal(requests.filter(p=>p==='/api/media').length,1,'only one decoder should fetch the startup clip');
     }
     assert.equal(await page.evaluate(()=>window.beforeStart),0);
+    assert.equal(requests.filter(p=>p==='/api/media').length,1,'adopt the exact opening request without reloading');
+    if(!early)assert.equal(requests.filter(p=>p==='/api/ribbon-snapshot').length,2,'share both early score reads');
     assert.equal(await page.evaluate(()=>scoreBrowseDate===localDateISO(0)&&clip(currentIndex).gameDate===localDateISO(-1)),true);
     if(!requests.includes('/api/espn/scoreboard'))await page.waitForRequest(r=>new URL(r.url()).pathname==='/api/espn/scoreboard');
     assert(!requests.some(x=>['/api/history/audit','/api/history/media-sources','/api/browse/participants'].includes(x)));
     assert.equal(await page.locator('#app-shell').evaluate(n=>n.inert),false);
     assert.equal(await page.locator('.sport-feed-diagnostics').isVisible(),false);
     assert.equal(await page.locator('#coveragePipeline').isVisible(),false);
-    if(!early){
+    if(!early&&!inFlight){
       // Exercise the actual gesture so a second brand handler cannot mask a regression.
       const brand=page.locator('.top-nav-header .brand');
       await brand.click({clickCount:5});
@@ -153,10 +234,13 @@ async function run(browser, early, providerFirst=false) {
         assert(boxes.every(r=>r.left>=0&&r.right<=width&&r.right>r.left),'Controls fit at '+width);
         assert(title.right<=play.left||title.bottom<=play.top,'Title clears controls at '+width);
       }
+      await checkEndedHandoff(page);
     }
     assert.deepEqual(errors,[]);
-    console.log('PASS MLB 429, '+(providerFirst?'provider first and single-game Next':early?'early Start':'buffered Start')+', fallback, decoded frames, pause, resume, no hidden audits');
+    console.log('PASS MLB 429, '+(providerFirst?'provider first and single-game Next':inFlight?'pending preload':early?'early Start':'buffered Start')+', fallback, decoded frames, pause, resume, no hidden audits');
   } finally {
+    releaseStyles();
+    releaseApp();
     release();
     await page.close();
   }
@@ -164,6 +248,6 @@ async function run(browser, early, providerFirst=false) {
 
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.SBB_CHROME||undefined});
-  try{await run(browser,false);await run(browser,true);await run(browser,true,true);}
+  try{await run(browser,false);await run(browser,false,false,true);await run(browser,true);await run(browser,true,true);}
   finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

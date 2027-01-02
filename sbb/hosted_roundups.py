@@ -18,6 +18,8 @@ from zoneinfo import ZoneInfo
 
 from .commentary_sources import (DISCOVERY_IDS, PINNED_DAYS,
                                  classify, extra_series, signals, single_game, timed_lead)
+from .commentary_quality import binding, transcript_ready
+from .commentary_worker import active as active_check
 from .gold_chapters import (FEEDS, GAMEDAY, GOLAZO, SINGLE_PROGRAMS, ESPN, LEAGUES, SILVER_CHANNELS,
                             _CHANNELS, _day, chapter_candidates, parse_chapters)
 from .premium_sources import CBS_RECAP, PROGRAM_FEEDS, program_markers, program_metadata
@@ -363,7 +365,8 @@ class HostedRoundups:
     """Poll in one daemon. A viewer request never triggers discovery or catalog work."""
 
     def __init__(self, state_dir, seed_path, *, load_events, fetch, can_poll, reviews_path, can_project=None,
-                 load_silver=None, discover_programs=False, fastcast=None):
+                 load_silver=None, discover_programs=False, fastcast=None, quality=None):
+        self._quality = quality
         self._fastcast = fastcast
         self._path = Path(state_dir) / "cache" / "hosted_roundups.json"
         self._seed_path, self._reviews_path = Path(seed_path), Path(reviews_path)
@@ -730,6 +733,12 @@ class HostedRoundups:
         if (not cache.get("failures") and not cache.get("checkedNflSvp")
                 and any(ep.get("requireProvider") and vid not in cache["videos"] for vid,ep in self._seeds.items())):
             cache.update(next=0, checkedNflSvp=True)
+        # Look up newly added archive IDs once, even after a rolling deploy.
+        # Keep the daily counter, permission checks and any retry delay intact.
+        if (self._discover_programs and not cache.get("failures") and
+                not cache.get("checkedRecapArchive") and cache.get("videos") and
+                any(vid not in cache["videos"] for vid in DISCOVERY_IDS)):
+            cache.update(next=0,checkedRecapArchive=True)
         events = {}
         if not ready:
             self._snapshot = True, self._project(now, events), reviews
@@ -807,6 +816,8 @@ class HostedRoundups:
             self._snapshot = True, records, reviews
 
     def run(self):
+        if self._quality:
+            self._quality.start(lambda: self._snapshot[2] if self._snapshot[0] else None)
         while True:
             try:
                 self.refresh()
@@ -832,7 +843,12 @@ class HostedRoundups:
         ready, records, reviews = self._snapshot
         now = time.time()
         status = self._status.copy()
+        results = {}
+        if self._quality:
+            results,status["commentary"] = self._quality.snapshot()
         if self._fastcast:
+            if anchor and period in ("day","game") and league in ("ALL","MLB") and hasattr(self._fastcast,"request_date"):
+                self._fastcast.request_date(day)
             native, checks = self._fastcast.snapshot()
             status["fastcast"] = checks.copy()
             records = sorted((*records, *native), key=lambda r:r[0]["date"], reverse=True)
@@ -855,6 +871,7 @@ class HostedRoundups:
             whole, segments = review.get("episode", {}), review.get("chapters", {})
             if not isinstance(whole, dict) or whole.get("disabled") or not isinstance(segments, dict):
                 continue
+            original = episode
             episode = episode.copy()
             checked = episode.pop("_checked", None)
             permission = episode.pop("_permission", "unknown")
@@ -882,12 +899,34 @@ class HostedRoundups:
                                      hostedChapter=True, **identity,
                                      playback=_playback(checked, permission, now, revoked or evidence.get("revoked")),
                                      **_approval({} if revoked else evidence, owner_until, now, chapter=True))
+                    t = candidate.pop("_transcript",None)
                     if direct and candidate["playback"]["status"]=="eligible":
                         candidate["playback"]["reason"] = "publisher_range_verified"
                     if now < review_until and not evidence.get("revoked") and not revoked:
                         if "timedEvidence" in evidence:
                             candidate.update(timed_lead(evidence, chapter, episode))
                         candidate["reviewUntil"] = datetime.fromtimestamp(review_until, timezone.utc).isoformat()
+                        if (direct and t and key not in segments and owner_until>now and
+                                candidate["playback"]["status"]=="eligible"):
+                            # Any explicit private decision wins, including a revocation.
+                            # Never mark the parent show or another cut of the same game.
+                            span=chapter["endSeconds"]-chapter["startSeconds"]
+                            passed=transcript_ready(t,span)
+                            result=results.get(binding(original,chapter)) if passed and results else None
+                            if active_check(result,now):
+                                verified=all(result.get(k) is True for k in
+                                    ("qualified","video","audio","transcript","through")) and result.get("alignedPlays",0)>=2
+                                candidate["quality"]=dict(status="passed" if verified else "review",
+                                    video=result["video"],audio=result["audio"],transcript=True,
+                                    alignedPlays=result["alignedPlays"],checkedAt=result["at"])
+                                if verified:
+                                    expiry=min(owner_until,review_until,result["at"]+7*_DAY)
+                                    candidate.update(approvalSource="automatic",verifiedPlayable=True,
+                                        narrationVerified=True,verifiedUntil=datetime.fromtimestamp(expiry,timezone.utc).isoformat())
+                            elif passed:
+                                candidate["quality"]=dict(status="awaiting_media",transcript=True)
+                            else:
+                                candidate["quality"]=dict(status="review",transcript=False)
                     if candidate["verifiedPlayable"] and candidate["narrationVerified"]:
                         candidate["recapTier"] = "gold"
                     visible.append(candidate)
@@ -904,5 +943,8 @@ class HostedRoundups:
             counts["episodes"][item["playback"]["status"]] += 1
             for segment in item["chapters"]:
                 counts["chapters"][segment["playback"]["status"]] += 1
+        if "commentary" in status:
+            status["commentary"]["automaticGold"]=sum(c.get("approvalSource")=="automatic"
+                for item in output for c in item["chapters"])
         return dict(ok=True, ready=ready, date=day, period=period, episodes=output,
                     status=dict(status, playbackCounts=counts))

@@ -25,16 +25,90 @@
   <script src="config.js?v=5.5.0"></script>
   <script id="sbbLaunchSnapshot">
     // Start the same score read the board needs while the rest of the page loads.
-    // No video, player, scoring decision or second cache lives in this bootstrap.
     (()=>{
       if(!window.SBB_CONFIG||document.hidden||!window.fetch||typeof AbortController==='undefined')return;
       const now=new Date(),pad=n=>String(n).padStart(2,'0');
-      const date=[now.getFullYear(),pad(now.getMonth()+1),pad(now.getDate())].join('-');
-      const url=String(window.SBB_CONFIG.apiBase||'').trim().replace(/\/+$/,'')+'/api/ribbon-snapshot?date='+date;
-      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),16000);
-      const result=fetch(url,{cache:'no-store',signal:controller.signal,priority:'high'})
-        .then(r=>r.ok&&r.status!==202?r.json():null).catch(()=>null).finally(()=>clearTimeout(timer));
-      window.SBB_LAUNCH_SNAPSHOT={date,url,at:now.getTime(),controller,result};
+      const day=d=>[d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-');
+      const base=String(window.SBB_CONFIG.apiBase||'').trim().replace(/\/+$/,'');
+      const read=date=>{
+        const url=base+'/api/ribbon-snapshot?date='+date;
+        const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),16000);
+        const result=fetch(url,{cache:'no-store',signal:controller.signal,priority:'high'})
+          .then(r=>r.ok&&r.status!==202?r.json():null).catch(()=>null).finally(()=>clearTimeout(timer));
+        return {date,url,at:Date.now(),controller,result};
+      };
+      const first=window.SBB_LAUNCH_SNAPSHOT=read(day(now));
+      const previous=new Date(now);
+      previous.setDate(previous.getDate()-1);
+      first.previous=()=>read(day(previous));
+    })();
+  </script>
+  <script id="sbbOpeningVideo">
+    // Use the actual first decoder while the rest of the application
+    // loads. The program controller alone can select or play a clip.
+    (()=>{
+      const first=window.SBB_LAUNCH_SNAPSHOT;
+      if(!first||location.hash||navigator.connection?.saveData||
+         new URLSearchParams(location.search).get('forceBlue')==='1')return;
+      let video;
+      // Stylesheets can block the parser for several seconds. If the scores
+      // arrive first, mount the already loading element in the normal slot.
+      first.attach=slot=>{
+        if(!video){video=slot;return;}
+        for(const {name,value} of slot.attributes)video.setAttribute(name,value);
+        slot.replaceWith(video);
+      };
+      const idle=()=>!document.hidden&&!window.SBB_START&&!video?.hasAttribute('src')&&
+        !first.controller.signal.aborted&&window.SBB_RESOURCE_MODE!=='search';
+      const warm=async read=>{
+        const data=await read.result;
+        if(!idle()||!data?.ok||data.pending||data.date!==read.date||
+           read.controller.signal.aborted||Date.now()-read.at>=16000)return;
+        const watched=new Set(JSON.parse(sessionStorage.getItem('sports-big-board.playedGameIds.v1')||'[]'));
+        const games=[];
+        for(const plan of Object.values(data.eventPlans||{})){
+          const x=plan?.primary, event=plan?.event, id=plan?.eventId, league=plan?.league;
+          if(!x||!event||plan.date!==read.date||!plan.databaseAuthority||!plan.catalogPlayableCount||
+             !league||!/^\d+$/.test(id)||event.state?.completed!==true||event.completed===false||
+             String(event.id)!==String(id)||plan.canonicalEventKey!==league+':'+id||
+             x.canonicalEventKey!==plan.canonicalEventKey||x.date!==read.date||
+             String(x.eventId)!==String(id)||String(x.scoreEventId)!==String(id)||
+             !x.verifiedPlayable||!x.nativeValidated||x.externalOnly||x.youtubeId||
+             x.hostedChapter||x.hostedEpisode||x.mediaScope!=='GAME'||x.provider!=='ESPN'||
+             !/^https:\/\/espnmedia-cdn\.akamaized\.net\/[A-Za-z0-9_./-]+\.mp4$/.test(x.mediaUrl)||
+             !['green','blue'].includes(x.recapTier)||!(x.duration>0&&x.duration<=180)||
+             watched.has(league+':match:'+id)||watched.has(league+':event:'+id))continue;
+          games.push(x);
+        }
+        // Prefer short complete recaps, then quick highlights. Keep
+        // this speculative read to one verified game, never a show.
+        games.sort((a,b)=>(b.recapTier==='green')-(a.recapTier==='green')||a.duration-b.duration);
+        const item=games[0];
+        if(!item)return;
+        const src=first.url.split('/api/ribbon-snapshot?')[0]+'/api/media?url='+
+          encodeURIComponent(item.mediaUrl)+'&eventId='+item.eventId+'&date='+read.date+'&window=1';
+        video ||= document.createElement('video');
+        const pending=video.__sbbOpening={src,key:item.canonicalEventKey,mediaUrl:item.mediaUrl};
+        if(window.SBB_CONFIG?.deployment==='github-pages')video.crossOrigin='anonymous';
+        video.preload='auto';
+        video.muted=true;
+        video.setAttribute('src',src);
+        // Do not leave an unused decoder buffering if startup failed.
+        setTimeout(()=>{
+          if(video.__sbbOpening!==pending||video.getAttribute('src')!==src)return;
+          delete video.__sbbOpening;
+          video.removeAttribute('src');
+          video.load();
+        },22000);
+      };
+      warm(first).catch(()=>{});
+      // Overnight and on quiet days let yesterday's games start
+      // loading before the normal foreground scripts finish parsing.
+      setTimeout(()=>{
+        if(!idle())return;
+        const prior=window.SBB_LAUNCH_PREVIOUS=first.previous();
+        warm(prior).catch(()=>{});
+      },650);
     })();
   </script>
   <link rel="preconnect" href="https://www.youtube.com">
@@ -374,6 +448,7 @@
           <div class="player-layer active" id="layerA">
             <div id="playerA" class="youtube-player-host"></div>
             <video id="nativeA" class="native-player hidden" playsinline preload="auto" controls></video>
+            <script>window.SBB_LAUNCH_SNAPSHOT?.attach?.(document.getElementById('nativeA'));</script>
             <div id="contextA" class="context-program hidden"></div>
           </div>
           <div class="player-layer" id="layerB">

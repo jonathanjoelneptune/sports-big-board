@@ -289,7 +289,7 @@ let standbyProbeTimer = { A:null, B:null };
 let standbyDeferredTimer = { A:null, B:null };
 let standbyWarmStartedAt = { A:0, B:0 };
 const STANDBY_WARM_TIMEOUT_MS=8000;
-const STANDBY_TRANSITION_MAX_WAIT_MS=24000;
+const STANDBY_TRANSITION_MAX_WAIT_MS=12000;
 const STANDBY_ACTIVE_RUNWAY_SECONDS=5;
 const STANDBY_MIN_PROGRESS_SECONDS=0.45;
 const STANDBY_REJECT_TTL_MS=5*60*1000;
@@ -1176,7 +1176,12 @@ function nativePlaybackUrl(item,guarded=false){
   // HTTPS direct asset gets the same localhost range cache / buffering runway.
   if(/^https:\/\//i.test(raw) && window.SBB_PLAYBACK_TRANSPORTS?.transportForAsset?.(item)==='DIRECT_VIDEO'){
     const eventId=item?.eventId||item?.matchId||item?.gamePk||'';
-    const proxy=`/api/media?url=${encodeURIComponent(raw)}&eventId=${encodeURIComponent(eventId)}&date=${encodeURIComponent(item?.gameDate||item?.date||'')}`;
+    // An open-ended Range can cause a buffering proxy to hold the first
+    // frame behind the entire movie. Opt in only for ESPN game assets.
+    const bounded=eventId&&!item.youtubeId&&item.provider==='ESPN'&&item.mediaScope==='GAME'&&
+      /^https:\/\/espnmedia-cdn\.akamaized\.net\//i.test(raw);
+    const proxy=`/api/media?url=${encodeURIComponent(raw)}&eventId=${encodeURIComponent(eventId)}&date=${encodeURIComponent(item?.gameDate||item?.date||'')}`+
+      (bounded?'&window=1':'');
     return window.SBB_API?.url?.(proxy)||proxy;
   }
   return raw;
@@ -1575,10 +1580,12 @@ function scoreMediaPreflightSnapshot(itemOrKey){
 function scoreIntentCurrent(transactionId){
   return !transactionId||window.SBB_PLAYBACK_ORCHESTRATOR?.snapshot?.().transactionId===transactionId;
 }
-async function waitForScoreMediaHot(item,timeoutMs=SCORE_MEDIA_PREFLIGHT_WAIT_MS,transactionId=''){
+async function waitForScoreMediaHot(item,timeoutMs=SCORE_MEDIA_PREFLIGHT_WAIT_MS,transactionId='',stillNeeded=null){
   const started=performance.now(),elapsed=()=>Math.round(performance.now()-started);
   if(item?.hostedChapter||item?.hostedEpisode)return {ok:scoreMediaAirReady(item),elapsedMs:0};
-  if(!isNativeItem(item)||scoreMediaAirReady(item))return {ok:true,readiness:scoreMediaReadiness(item),elapsedMs:0};
+  // A speculative alternative for Next must actually decode now. A previous
+  // play earlier in this session is insufficient to replace a pending recap.
+  if(!isNativeItem(item)||(!stillNeeded&&scoreMediaAirReady(item)))return {ok:true,readiness:scoreMediaReadiness(item),elapsedMs:0};
   if(!scoreIntentCurrent(transactionId))return {ok:false,stale:true};
   const slot=otherSlot(activeSlot),v=nativeEl(slot);
   if(!v||!runtimeMediaUsable(item)||document.hidden)return {ok:false,elapsedMs:0};
@@ -1599,6 +1606,7 @@ async function waitForScoreMediaHot(item,timeoutMs=SCORE_MEDIA_PREFLIGHT_WAIT_MS
     const request=v.play();
     if(request?.catch)request.catch(()=>{blocked=true;});
     while(owns()&&scoreIntentCurrent(transactionId)&&elapsed()<timeoutMs&&!blocked&&!v.error){
+      if(stillNeeded&&!stillNeeded())return {ok:false,stale:true,elapsedMs:elapsed()};
       if(v.readyState>=3 && !v.paused && v.currentTime>=STANDBY_MIN_PROGRESS_SECONDS &&
          (nativeBufferedAhead(v)>=0.75||v.readyState===4)){
         v.pause();v.currentTime=0;
@@ -1750,6 +1758,9 @@ function standbyWarmFailed(slot,item,epoch,index,reason='standby warm failed'){
   try{window.SBB_PLAYBACK_READINESS?.noteWarmFailure?.(item,reason);}catch(_){}
   try{pauseSlot(slot);}catch(_){}
   setPlaybackDiag({lastAction:`standby rejected: ${reason}`});updateDiagnostics();
+  // During an automatic handoff the transition controller already owns
+  // fallback selection. A second timer would replace the proof in progress.
+  if(transitionInFlight&&slotAssignment[slot]?.handoff)return true;
   const next=nextReadinessCandidateIndex(index);
   if(next>=0&&next!==index)setTimeout(()=>{
     if(slot!==activeSlot&&slotClaimIsCurrent(slot,epoch,item)&&!manualPauseRequested)prepareStandby(slot,next);
@@ -1771,7 +1782,7 @@ function armStandbyDeadline(slot,item,epoch,index,{transitionCritical=false}={})
       if(slot!==activeSlot)deferStandbyWithoutPenalty(slot,index,1600);
       return;
     }
-    if(!transitionCritical&&transitionInFlight){
+    if(!transitionCritical&&transitionInFlight&&!slotAssignment[slot]?.handoff){
       armStandbyDeadline(slot,item,epoch,index,{transitionCritical:true});
       return;
     }
@@ -2333,7 +2344,7 @@ function bindNativeVideoElement(slot,v){
     if(!current() || slotMedia[slot] !== 'native') return;
     // A standby native slot is only HOT after its muted play/rewind warm cycle
     // completes. canplay alone must not advertise an exact-click promotion yet.
-    if(slot!==activeSlot && warming[slot]){ updateDiagnostics(); return; }
+    if(slot!==activeSlot){ updateDiagnostics(); return; }
     videoReady[slot]=true;
     updateDiagnostics();
   });
@@ -2407,6 +2418,8 @@ function configurePreparedNativeSlot(slot,item,entry,active=false){
 function configureSlotForItem(slot,item,active=false){
   const epoch=claimSlot(slot,item,active?'active':'standby');
   const v=nativeEl(slot), host=ytHost(slot), ctx=contextEl(slot);
+  const opening=v?.__sbbOpening;
+  if(opening)delete v.__sbbOpening;
   if(contextTimer[slot]){ clearTimeout(contextTimer[slot]); contextTimer[slot]=null; }
   videoReady[slot]=false;
   if(isContextItem(item)){
@@ -2426,15 +2439,28 @@ function configureSlotForItem(slot,item,active=false){
       if(v.style)v.style.visibility='';
       v.pause();
       const mediaSrc=nativePlaybackUrl(item);
+      // Share the Pages score request's anonymous API connection. Return
+      // the slot to its default mode before handing it to a publisher.
+      const shared=window.SBB_CONFIG?.deployment==='github-pages'&&item.provider==='ESPN'&&
+        mediaSrc.endsWith('&window=1');
+      if(shared&&v.crossOrigin!=='anonymous')v.crossOrigin='anonymous';
+      if(!shared&&v.crossOrigin==='anonymous')v.removeAttribute('crossorigin');
       if(!mediaSrc){
         v.muted=true;
         if(v.getAttribute('src')){v.removeAttribute('src');v.load();}
         return epoch;
       }
       const changed=v.getAttribute('src')!==mediaSrc;
-      if(changed){ v.__sbbTuneStartedAt=performance.now(); v.__sbbPlaybackItem=item; v.__sbbBufferStalls=0; v.setAttribute('src', mediaSrc); }
+      // A load() here would cancel both a pending Range request and any
+      // decoded frames from the opening preload. Require an exact match.
+      const adopt=active&&!changed&&opening?.src===mediaSrc&&opening.key===item.canonicalEventKey&&
+        !v.error&&!v.ended&&v.currentTime===0&&(v.readyState>0||v.networkState===2);
+      if(changed||opening){ v.__sbbTuneStartedAt=performance.now(); v.__sbbPlaybackItem=item; v.__sbbBufferStalls=0; }
+      if(changed)v.setAttribute('src',mediaSrc);
       v.preload='auto'; v.muted=!active||!sportsBigBoardStarted;
-      if(active||changed||v.error||v.ended||v.networkState===0||v.networkState===3){
+      if(adopt){
+        videoReady[slot]=v.readyState>=3;
+      }else if(active||changed||v.error||v.ended||v.networkState===0||v.networkState===3){
         try{v.load();}catch(e){}
       }else if(v.readyState>=1&&v.currentTime>0){
         try{v.currentTime=0;}catch(e){}
@@ -2808,7 +2834,7 @@ function prepareStandby(slot, index,{transitionCritical=false}={}){
   if(assigned?.role==='standby' && standbyVideo && !standbyVideo.error &&
      assigned.key===playbackItemKey(item) && assigned.nativeUrl===nativePlaybackUrl(item) &&
      standbyVideo.getAttribute('src')===assigned.nativeUrl &&
-     (videoReady[slot] && standbyVideo.readyState>=2 || warming[slot] && !transitionCritical)){
+     (videoReady[slot] && standbyVideo.readyState>=2 || warming[slot])){
     assigned.programIndex=index;
     standbyIndex=(index+PROGRAM.length)%PROGRAM.length;
     return true;
@@ -3310,7 +3336,7 @@ function resumeGeneralProgramAfterSelection(){
 }
 
 const PlaybackController={
-  tuneProgramIndex(targetIndex,{userInitiated=false,reason='selection',restart=true,programFallback=false}={}){
+  tuneProgramIndex(targetIndex,{userInitiated=false,reason='selection',restart=true,programFallback=false,manualNext=false}={}){
     let item=clip(targetIndex);
     if(!item) return Promise.reject(new Error(`No program item at index ${targetIndex}`));
     // Automated programming never knowingly tunes an asset already quarantined by
@@ -3418,6 +3444,7 @@ const PlaybackController={
         try{ pauseSlot(previousActive); }catch(e){}
         launchRequested[previousActive]=false;
       }
+      if(adoptPending&&manualNext&&userInitiated)armPendingNextAlternate(targetSlot,item,token);
       waitForFirstPlayback(targetSlot,{timeoutMs:12000,userInitiated,selectionToken:token,epoch,onTimeout:()=>{
         if(token!==playbackSelectionToken || !slotClaimIsCurrent(targetSlot,epoch,item)) return;
         // Once a native stream has used its entire network grace period, the
@@ -3565,7 +3592,7 @@ function manualQueueAdvance(direction=1){
   // Manual transport controls are authoritative. Hot Standby may make the command
   // instant, but missing readiness metadata must never make NEXT/PREV do nothing.
   transitionInFlight=false;showBumper(targetIndex,250,direction<0?'PREVIOUS':'NEXT');
-  tuneProgramIndexV5(targetIndex,{userInitiated:true,reason:direction<0?'manual previous button':'manual next button'});
+  tuneProgramIndexV5(targetIndex,{userInitiated:true,manualNext:direction>0,reason:direction<0?'manual previous button':'manual next button'});
   return true;
 }
 
@@ -3603,41 +3630,69 @@ function advance(direction=1){
   performSwapWhenReady(standbySlot, targetIndex, performance.now());
 }
 
-function performSwapWhenReady(slot, targetIndex, started){
-  const maxWait = STANDBY_WARM_TIMEOUT_MS+750;
-  let claim=slotAssignment[slot];
-  // Once a transition is actually requested, preparing the next item is no longer
-  // speculative bandwidth. It is transition-critical and may run even though the
-  // previous clip has ended or has no remaining buffer runway.
-  const requestedItem=clip(targetIndex);
-  if(!videoReady[slot]&&(!warming[slot]||!claim||claim.key!==playbackItemKey(requestedItem))){
-    prepareStandby(slot,targetIndex,{transitionCritical:true});
-    claim=slotAssignment[slot];
-  }
-  // A failed target may already have been replaced off-screen by another candidate.
-  // Promote the exact item that actually proved HOT_READY, never the stale index.
-  if(videoReady[slot]&&claim){
-    const readyIndex=Number.isInteger(claim.programIndex)?claim.programIndex:targetIndex;
-    const readyItem=clip(readyIndex);
-    if(readyItem&&claim.key===playbackItemKey(readyItem)){promotePreparedV5(slot,readyIndex,{userInitiated:false,reason:'automatic hot standby promotion'});return;}
-  }
-  if(performance.now()-started>STANDBY_TRANSITION_MAX_WAIT_MS){
-    // v4.4.3 never intentionally puts an unproven automatic candidate on air.
-    // If the current clip is still healthy, keep it visible. If it ended, keep
-    // the bumper up and continue the off-screen candidate search.
-    const current=window.SBB_PLAYBACK_SESSION?.snapshot?.()||{};
-    const fallback=nextReadinessCandidateIndex(Number.isInteger(claim?.programIndex)?claim.programIndex:targetIndex);
-    if(fallback>=0){showBumper(fallback,0,'PREPARING VERIFIED VIDEO');prepareStandby(slot,fallback,{transitionCritical:true});requestAnimationFrame(()=>performSwapWhenReady(slot,fallback,performance.now()));return;}
+function performSwapWhenReady(slot,targetIndex,started){
+  // One owner, one deadline across all candidates. A failed standby can
+  // change the target while the old video is ending. Re-requesting the old
+  // index every animation frame used to restart the replacement's decoder.
+  const owner=slotAssignment[activeSlot],selection=playbackSelectionToken;
+  const expires=started+STANDBY_TRANSITION_MAX_WAIT_MS;
+  let key=playbackItemKey(clip(targetIndex));
+  function stopWaiting(){
     transitionInFlight=false;
-    if(current.state==='playing'||current.state==='paused'){hideBumper();setFeedNote('Next video is not playback-ready yet • keeping current video on air');}
-    else{showBumper(targetIndex,0,'NO PLAYBACK-READY VIDEO');setFeedNote('No playback-ready video is available yet');}
-    return;
+    if(slotAssignment[slot]?.handoff&&warming[slot]){
+      // A late probe must not restart the search after the shared deadline.
+      clearStandbyProbe(slot);
+      warming[slot]=false;
+      pauseSlot(slot);
+    }
+    const state=window.SBB_PLAYBACK_SESSION?.snapshot?.()?.state;
+    if(state==='playing'||state==='paused')hideBumper();
+    else showBumper(targetIndex,0,'NO PLAYBACK-READY VIDEO');
+    setFeedNote('No video is ready yet. Choose another game or press Next to retry.');
   }
-  if(performance.now()-started>maxWait&&!warming[slot]&&!videoReady[slot]){
-    const fallback=nextReadinessCandidateIndex(Number.isInteger(claim?.programIndex)?claim.programIndex:targetIndex);
-    if(fallback>=0)prepareStandby(slot,fallback,{transitionCritical:true});
+  function check(){
+    if(!transitionInFlight||selection!==playbackSelectionToken||slot===activeSlot||
+       owner!==slotAssignment[activeSlot])return;
+    let claim=slotAssignment[slot];
+    if(manualPauseRequested||!sportsBigBoardStarted||claim?.role==='score-probe'){
+      transitionInFlight=false;
+      if(manualPauseRequested)hideBumper();
+      return;
+    }
+    // A refresh may change positions. Never let this handoff promote an
+    // unrelated old slot, the completed clip, or a quarantined candidate.
+    if(!PROGRAM[targetIndex]||playbackItemKey(PROGRAM[targetIndex])!==key){
+      targetIndex=PROGRAM.findIndex(x=>playbackItemKey(x)===key);
+    }
+    let item=PROGRAM[targetIndex];
+    if(!item||targetIndex===currentIndex||isGamePlayed(item)||standbyRejected(item)||
+       (!isContextItem(item)&&!runtimeMediaUsable(item))){
+      const fallback=nextReadinessCandidateIndex(targetIndex);
+      if(fallback<0)return stopWaiting();
+      targetIndex=fallback;item=PROGRAM[targetIndex];key=playbackItemKey(item);
+      showBumper(targetIndex,0,'PREPARING VERIFIED VIDEO');
+    }
+    if(item.hostedChapter||item.hostedEpisode){
+      // Only the guarded player may open an excerpt at its approved bounds.
+      tuneProgramIndexV5(targetIndex,{userInitiated:false,reason:'verified hosted program'});
+      return;
+    }
+    const exact=claim?.role==='standby'&&claim.key===key;
+    // Require a finished standby proof for this exact clip.
+    if(exact&&videoReady[slot]&&!warming[slot]){
+      claim.programIndex=targetIndex;
+      promotePreparedV5(slot,targetIndex,{userInitiated:false,reason:'automatic hot standby promotion'});
+      return;
+    }
+    if(performance.now()>=expires)return stopWaiting();
+    if(!exact||!warming[slot]){
+      if(!prepareStandby(slot,targetIndex,{transitionCritical:true}))return stopWaiting();
+      claim=slotAssignment[slot];
+    }
+    if(claim?.role==='standby'&&claim.key===key)claim.handoff=true;
+    setTimeout(check,60);
   }
-  requestAnimationFrame(() => performSwapWhenReady(slot, targetIndex, started));
+  check();
 }
 
 function doSwapLegacy(newActive, targetIndex){
@@ -3842,9 +3897,29 @@ function handleCuratedPlaybackFailure(item,reason='Curated playback failed'){
   return true;
 }
 
+// A manual Next may adopt a request already several seconds old. Count
+// that time once. Keep the requested recap loading while one direct
+// alternative for the same game proves progress on muted standby.
+function armPendingNextAlternate(slot,item,selection){
+  if(item.hostedChapter||item.hostedEpisode||item.__sbbCuratedOverride||
+     manualRecapAlternate||recapTier(item)!=='green')return;
+  const claim=slotAssignment[slot];
+  const age=performance.now()-claim.claimedAt;
+  setTimeout(()=>{
+    if(document.hidden||window.navigator?.connection?.saveData||manualPauseRequested||
+       userPlaybackSession||manualRecapAlternate||selection!==playbackSelectionToken||
+       slot!==activeSlot||slotAssignment[slot]!==claim||claim.programProbe||
+       !activeAssignmentMatchesCurrent()||nativeEl(slot)?.readyState!==0||
+       slotAssignment[otherSlot(slot)]?.role==='score-probe'||
+       window.SBB_PLAYBACK_SESSION?.snapshot?.()?.transport==='PENDING'||
+       !window.SBB_TRANSITION_BUMPER_V5319?.nativeStartupPending?.(slot))return;
+    tryProgramAlternate(slot,new Error('Slow pending recap on Next'),true,{pendingNext:true});
+  },Math.max(250,STANDBY_WARM_TIMEOUT_MS-age));
+}
+
 // A launch plan puts just its primary in PROGRAM. Look only in the resident
 // exact event plan, never the loose team/date index or a new provider search.
-function programAlternate(item){
+function programAlternate(item,{pendingNext=false}={}){
   const key=item?.canonicalEventKey,date=scoreEventDate(item);
   if(!key||!date||item.__sbbCuratedOverride||item.hostedChapter||item.hostedEpisode||
      !window.SBB_MEDIA_SCOPE?.isGame(item))return null;
@@ -3854,34 +3929,41 @@ function programAlternate(item){
      !plan.eventId||String(plan.eventId)!==eventId(item)||plan.league!==roundupLeague(item)||
      !plan.event||!window.SBB_HOSTED_CATALOG?.isFinal(plan.event)||!Array.isArray(plan.playable))return null;
   const eligible=plan.playable.slice(0,16).filter(x=>
-    x?.verifiedPlayable&&!x.externalOnly&&(x.mediaUrl||x.youtubeId)&&
+    x?.verifiedPlayable&&!x.externalOnly&&(x.mediaUrl||x.youtubeId)&&(!pendingNext||isNativeItem(x))&&
     !x.__sbbCuratedOverride&&!x.hostedChapter&&!x.hostedEpisode&&!window.SBB_HOSTED_CATALOG.isWholeProgram(x)&&
     x.canonicalEventKey===key&&eventId(x)===eventId(item)&&scoreEventDate(x)===date&&roundupLeague(x)===plan.league&&
     (!x.mediaScope||x.mediaScope==='GAME')&&window.SBB_MEDIA_SCOPE.isGame(x)&&mediaMatchesScoreGame(x,plan.event)&&
     x.mediaUrl!==item.mediaUrl&&playbackItemKey(x)!==playbackItemKey(item)&&runtimeMediaUsable(x));
   const native=eligible.filter(isNativeItem);
+  if(pendingNext)return native.find(x=>recapTier(x)==='green')||
+    native.find(x=>recapTier(x)==='blue')||null;
   return eligible.find(scoreMediaAirReady)||native.find(isFullRecapCandidate)||native[0]||null;
 }
 
-function tryProgramAlternate(slot,err,userInitiated){
+function tryProgramAlternate(slot,err,userInitiated,{pendingNext=false}={}){
   const claim=slotAssignment[slot],index=currentIndex,failed=clip(index);
   const session=window.SBB_PLAYBACK_SESSION?.snapshot?.();
-  if(!sportsBigBoardStarted||claim.programFallback||err?.name==='NotAllowedError')return false;
+  if(!sportsBigBoardStarted||claim.programFallback||(claim.pendingNextTried&&!session?.firstFrameAt)||
+     err?.name==='NotAllowedError')return false;
   // An expired link or a confirmed mid-stream stall can invalidate an
   // earlier successful start. Never replay the original or seek blindly.
   const media=nativeEl(slot),resumeAt=Number(media?.currentTime||0);
   const midstream=!!session?.firstFrameAt;
   if(midstream&&!media?.error&&session.state!=='buffering')return false;
-  const candidate=programAlternate(failed);
+  const candidate=programAlternate(failed,{pendingNext});
   if(!candidate)return false;
   const selection=playbackSelectionToken,tx=window.SBB_PLAYBACK_ORCHESTRATOR?.snapshot?.().transactionId;
-  claim.programFallback=true;
+  if(pendingNext)claim.pendingNextTried=true;
+  else claim.programFallback=true;
   claim.programProbe=true;
   clearPlaybackStartupRecovery();
-  setVideoLoadingOverlay(true,'Preparing another video…');
+  setVideoLoadingOverlay(true,pendingNext?'Checking another clip from this game…':'Preparing another video…');
   // Prove one cold stream on muted standby. If the original starts while
   // waiting, leave it playing. A fresh selection or a pause always wins.
-  waitForScoreMediaHot(candidate,SCORE_MEDIA_PREFLIGHT_WAIT_MS,tx).catch(()=>null).then(proof=>{
+  const stillNeeded=pendingNext?()=>!manualPauseRequested&&!userPlaybackSession&&!document.hidden&&
+    selection===playbackSelectionToken&&slot===activeSlot&&slotAssignment[slot]===claim&&
+    (media.error||media.readyState===0&&!media.paused):null;
+  waitForScoreMediaHot(candidate,SCORE_MEDIA_PREFLIGHT_WAIT_MS,tx,stillNeeded).catch(()=>null).then(proof=>{
     claim.programProbe=false;
     const latest=window.SBB_PLAYBACK_SESSION?.snapshot?.();
     if(manualPauseRequested||!sportsBigBoardStarted||userPlaybackSession||
@@ -3891,6 +3973,12 @@ function tryProgramAlternate(slot,err,userInitiated){
     if(midstream){
       if(!media?.error && (latest?.state!=='buffering'||media.currentTime>resumeAt+.1))return;
     }else if(latest?.firstFrameAt||currentSlotPlaying())return;
+    // A slow primary is still valid. If it catches up, or the second
+    // stream cannot prove progress, leave the original deadline intact.
+    if(pendingNext&&!media.error&&(!stillNeeded()||!proof?.ok||proof.stale||!scoreMediaAirReady(candidate))){
+      setVideoLoadingOverlay(true,'Loading video…');
+      return;
+    }
     if(!proof?.ok||proof.stale||!scoreMediaAirReady(candidate)){
       handlePlaybackFailure(slot,err,userInitiated);
       return;
@@ -3898,7 +3986,7 @@ function tryProgramAlternate(slot,err,userInitiated){
     // A successful standby proof isolates this startup problem to one asset.
     // Do not let a transient miss reset both decoders during the handoff.
     const reason=err?.message||'native startup failure';
-    markRuntimeMediaFailed(failed,playbackFailureIsAssetSpecific(reason)?reason:`LOCAL_NO_PROGRESS: ${reason}`);
+    if(!pendingNext||media.error)markRuntimeMediaFailed(failed,playbackFailureIsAssetSpecific(reason)?reason:`LOCAL_NO_PROGRESS: ${reason}`);
     clearPlaybackRecovery();
     PROGRAM[index]={...candidate,__sbbCatalogExact:true};
     tuneProgramIndexV5(index,{userInitiated:false,reason:midstream?'same-game stream fallback':'same-game startup fallback',programFallback:true});
@@ -4590,11 +4678,12 @@ function renderQueue(){
   });
   if(curatedQueue)try{markScoreClickStage('CURATED_QUEUE_DONE',userPlaybackSession?.match||clip(currentIndex),{mediaKey:playbackItemKey(clip(currentIndex))});}catch(_){}
 }
-function jumpTo(index){
+function jumpTo(index,{manualNext=false}={}){
+  const channelNext=manualNext&&!manualRecapAlternate&&!userPlaybackSession;
   if(manualRecapAlternate) restoreManualRecapBase();
   if(userPlaybackSession) cancelUserPlaybackSession();
   showBumper(index, bumperMode === 'always' ? 900 : 400);
-  tuneProgramIndexV5(index,{userInitiated:true,reason:'queue selection'});
+  tuneProgramIndexV5(index,{userInitiated:true,manualNext:channelNext,reason:'queue selection'});
 }
 
 function updateDiagnostics(){
@@ -7136,39 +7225,58 @@ function mergeLiveProgram(candidates, first){
     PROGRAM=GENERAL_PROGRAM;
     const playableIndexes=PROGRAM.map((x,i)=>x?.verifiedPlayable&&(x.youtubeId||x.mediaUrl)&&runtimeMediaUsable(x)&&!isGamePlayed(x)?i:-1).filter(i=>i>=0);
     if(!playableIndexes.length){ showAllCaughtUp(); return; }
-    // Keep the regular ranking for manual choices, approved chapters and a
-    // direct first pick. On automatic startup, avoid waiting for a third-party
-    // embed when another verified game from the same date is ready to load.
-    function openingGameIndex(program,indexes){
+    // Keep manual choices and approved chapters. On automatic startup,
+    // prefer an opening game that can use the exact prepared decoder.
+    const video=nativeEl(activeSlot);
+    function openingGameIndex(program,indexes,opening){
       const first=indexes[0], leader=program[first];
-      if(!leader?.youtubeId||leader.hostedChapter||leader.hostedEpisode)return first;
+      if(!leader||leader.hostedChapter||leader.hostedEpisode||leader.recapTier==='gold'||
+         !leader.youtubeId&&!isNativeItem(leader))return first;
       const day=x=>String(x?.gameDate||x?.__sbbDate||x?.date||'').slice(0,10);
       const date=day(leader);
       if(!date)return first;
-      return indexes.find(i=>{
+      const direct=indexes.filter(i=>{
         const item=program[i];
         return isNativeItem(item)&&!item.hostedEpisode&&!item.hostedChapter&&!item.externalOnly&&
           !isContextItem(item)&&!isTopPlaysItem(item)&&(!item.mediaScope||item.mediaScope==='GAME')&&
           day(item)===date;
-      })??first;
+      });
+      const best=direct[0];
+      if(best==null)return first;
+      // Keep the same tier and date. A brief, already loading direct clip
+      // can start while the next full-size item is being prepared.
+      const tier=program[best].recapTier;
+      if(!['green','blue'].includes(tier))return best;
+      const quick=direct.filter(i=>program[i].recapTier===tier&&program[i].duration>0&&program[i].duration<=180);
+      return quick.find(i=>opening&&program[i].canonicalEventKey===opening.key&&program[i].mediaUrl===opening.mediaUrl)
+        ?? (program[best].duration>180?quick[0]:null) ?? best;
     }
-    const target=openingGameIndex(PROGRAM,playableIndexes);
+    const target=openingGameIndex(PROGRAM,playableIndexes,video?.error?null:video?.__sbbOpening);
     const item=PROGRAM[target];
+    let start=target;
+    if(target>0&&isNativeItem(item)&&!item.hostedChapter&&!item.hostedEpisode){
+      // Match the next refresh's active-unit ordering immediately. Otherwise
+      // it cancels the first standby and starts buffering a different game.
+      let end=target+1;
+      while(end<PROGRAM.length&&sameGameProgramItem(item,PROGRAM[end]))end++;
+      PROGRAM=[...PROGRAM.slice(target,end),...PROGRAM.slice(0,target),...PROGRAM.slice(end)];
+      start=0;
+    }
     startupAutoplayAttempted=true;
-    currentIndex=target;
-    standbyIndex=target;
-    showBumper(target,850,'STARTING SPORTS BIG BOARD');
+    currentIndex=start;
+    standbyIndex=start;
+    showBumper(start,850,'STARTING SPORTS BIG BOARD');
     // Startup uses the same controller as every other deliberate tune once a
     // provider player is ready. If YouTube is still booting, only record the
     // assignment; createPlayer(onReady) will start that exact item later.
     if(isContextItem(item) || isNativeItem(item) || playerReady[activeSlot] || playerReady[otherSlot(activeSlot)]){
-      tuneProgramIndexV5(target,{userInitiated:false,reason:'startup live program'});
+      tuneProgramIndexV5(start,{userInitiated:false,reason:'startup live program'});
     }else{
       configureSlotForItem(activeSlot,item,true);
       renderMetadata();
       renderQueue();
     }
-    preflightUpcomingProgram(target);
+    preflightUpcomingProgram(start);
     return;
   }
 

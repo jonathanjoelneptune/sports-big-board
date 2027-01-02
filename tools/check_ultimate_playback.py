@@ -31,7 +31,7 @@ need('_install_playback_readiness()' in scheduler,'server import path does not s
 need('node tests/test_v440_playback_readiness.js' in verify,'VERIFY.sh does not execute v4.4.0 browser readiness test')
 for token in ('hydrateFromServer','hydrate(payload.records','serverUpdatedAt'):
     need(token in readiness,f'v4.4.1 durable readiness hydration missing {token}')
-for token in ('SCORE_MEDIA_PRIME_MAX_ACTIVE = 1','STANDBY_ACTIVE_RUNWAY_SECONDS=5','backgroundWarmAllowed','updatePlaybackWarmPressure','STANDBY_TRANSITION_MAX_WAIT_MS=24000','never intentionally puts an unproven automatic candidate on air'):
+for token in ('SCORE_MEDIA_PRIME_MAX_ACTIVE = 1','STANDBY_ACTIVE_RUNWAY_SECONDS=5','backgroundWarmAllowed','updatePlaybackWarmPressure','STANDBY_TRANSITION_MAX_WAIT_MS=12000','if(exact&&videoReady[slot]&&!warming[slot])'):
     need(token in app,f'v4.4.1 on-air bandwidth protection missing {token}')
 terminal=text('architecture/playback-terminal.js')
 for token in ('bufferTimeMs','playTimeMs','SBB_PLAYBACK_TERMINAL','playbackTerminalSummary'):

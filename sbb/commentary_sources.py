@@ -11,6 +11,13 @@ DISCOVERY_IDS = {
     "hv-e8fOPA-o": "NFLNETWORK", "EU3LdtlFoXY": "NFLNETWORK", "x_AZJr8BdFU": "NFLNETWORK",
     "pFeTcNb4ccw": "ESPN", "O9Q62Ry3lh0": "NHL", "sukH5oBkow0": "SPORTSNET",
     "1-G_ZhydOd4": "NBC", "9HJ0cYeRsRs": "MLB",
+    # Older published shows. Resolve the publisher, date and chapter list
+    # through the same gated metadata batch as the latest uploads.
+    "4b3yLT_ZXaw":"CBSHQ", "rE_7Xy6AoQM":"CBSHQ",
+    "RER5Ohhhavk":"CBSHQ", "-dZ-GVBGIys":"CBSHQ",
+    "p2ojR73CIZM":"CBSHQ", "MbTRAFadz6A":"CBSHQ",
+    "epUwcIo-JE4":"NFL", "FM9KCHA66qs":"NFL",
+    "BU3BDM6yPQ4":"NBA", "3D3W9K5H_YY":"NBA", "OeoQIJn6bl8":"NBA",
     **PROGRAM_IDS,
 }
 # Verified game dates for overnight shows whose publisher omitted the week.

@@ -155,7 +155,7 @@ _MEDIA = re.compile(r"https://mlb-cuts-diamond\.mlb\.com/FORGE/(20\d\d)/(\1-\d\d
                     r"\d{3,4}x\d{3,4}_\d{2}_\d{3,5}K\.mp4")
 _CAPTION = re.compile(r"https://(?:mlb-cuts-diamond\.mlb\.com/FORGE/WEBVTT/20\d\d/20\d\d-\d\d/\d\d|"
                       r"diamond\.mlb\.com/webvtt_mirror/20\d\d/DIAMOND_CC_JSON/20\d\d-\d\d)/"
-                      r"(20\d{6})_FASTCAST(?:_[A-Z0-9]+)?_CC\.c3po\.vtt")
+                      r"(20\d{6})[-_]FASTCAST(?:[-_][A-Z0-9]+)?_CC\.c3po\.vtt")
 _VIDEO_ID = re.compile(r"[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}")
 
 

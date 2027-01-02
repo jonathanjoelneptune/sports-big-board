@@ -47,7 +47,7 @@ function fixture(){
   };
   env.window=env;vm.createContext(env);
   for(const script of ['hosted-catalog','media-scope','playback-transports'])vm.runInContext(read('architecture/'+script+'.js'),env);
-  for(const name of ['programAlternate','tryProgramAlternate','handlePlaybackFailure','scoreEventDate','isFullRecapCandidate',
+  for(const name of ['armPendingNextAlternate','programAlternate','tryProgramAlternate','handlePlaybackFailure','scoreEventDate','isFullRecapCandidate',
     'mediaMatchesScoreGame','playbackItemKey','playbackFailureIsAssetSpecific','runtimeMediaUsable','scoreMediaReadiness','scoreMediaAirReady',
     'scoreIntentCurrent','configureSlotForItem','noteHotStandbyReady','claimSlot','promoteSlotClaim',
     'slotClaimIsCurrent','activeAssignmentMatchesCurrent']){
@@ -118,6 +118,39 @@ function fixture(){
   await env.SBB_PLAYBACK_CONTROLLER.tuneProgramIndex(1,{userInitiated:true});
   assert.equal(env.activeSlot,'B');
   assert.deepEqual(pending.loads,['other-game'],'adopt the exact pending request once');
+
+  function slowNext(){
+    const s=fixture(),e=s.env,timers=[],normal=e.setTimeout;
+    e.PROGRAM[0]={...primary,overview:true};
+    e.slotAssignment.A.claimedAt=-7100;
+    Object.assign(e,{manualRecapAlternate:null,STANDBY_WARM_TIMEOUT_MS:8000,
+      recapTier:x=>x.overview?'green':'blue',
+      setTimeout(fn,ms){if(ms===65)normal(fn,ms);else timers.push({fn,ms});}});
+    // Past session history cannot substitute for current decoder proof.
+    e.SCORE_MEDIA_SESSION_HOT_KEYS.add(e.playbackItemKey(alternative));
+    e.armPendingNextAlternate('A',e.PROGRAM[0],1);
+    assert.equal(timers[0].ms,900,'credit time already spent warming before Next');
+    return {...s,check:timers[0].fn};
+  }
+  const slow=slowNext();slow.check();
+  assert.deepEqual(slow.loads,['video-b'],'prefer another recap to a single highlight');
+  assert.deepEqual(slow.tunes,[],'do not cut away before decoder proof');
+  await slow.finish();
+  assert.deepEqual(slow.starts,['recap']);assert.deepEqual(slow.marks,[],'keep the primary eligible');
+  const timeout=slowNext();timeout.check();await timeout.finish(false);
+  assert.deepEqual(timeout.tunes,[],'a missed speculative probe does not reject the primary');
+  assert.deepEqual(timeout.marks,[]);
+  for(const change of [s=>s.env.manualPauseRequested=true,s=>s.env.playbackSelectionToken++,
+      s=>s.env.userPlaybackSession={source:'score'},s=>s.env.document.hidden=true,
+      s=>s.env.nativeEl('A').readyState=1]){
+    const early=slowNext();change(early);early.check();
+    assert.deepEqual(early.loads,[]);
+    const during=slowNext();during.check();change(during);await during.finish();
+    assert.deepEqual(during.tunes,[]);assert.deepEqual(during.marks,[]);
+  }
+  const restricted=slowNext();
+  restricted.plan.playable=[primary,{...alternative,hostedChapter:true},{...alternative,youtubeId:'embedded'}];
+  restricted.check();assert.deepEqual(restricted.loads,[]);assert.deepEqual(restricted.tunes,[]);
 
   const g=fixture(),e=g.env,stages=[];
   Object.assign(e,{navigator:{connection:{}},backgroundWarmAllowed:()=>true,activePlaybackRunwaySeconds:()=>7,

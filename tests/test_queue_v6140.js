@@ -69,5 +69,14 @@ for(const name of ['mergeLiveProgram','visibleQueueEntries','nextVisibleQueueInd
   env.configureSlotForItem=()=>assert.fail('controller owns the active load');
   env.reconcileActiveSlot({autoplay:true});
   assert.deepEqual(tunes,['movie-one','movie-two','movie-three']);
+  const ranked=['first','hot','third'].map(id=>({...game(id),canonicalEventKey:'NHL:'+id,duration:72,recapTier:'green'}));
+  env.nativeEl=()=>({__sbbOpening:{key:'NHL:hot',mediaUrl:'movie-hot'}});
+  env.LIVE_CANDIDATES_BY_LEAGUE.clear();
+  env.PROGRAM=[];env.currentIndex=0;env.startupLiveAutoplayDone=false;
+  env.mergeLiveProgram(ranked,true);
+  assert.equal(tunes.at(-1),'movie-hot');
+  assert.equal(env.clip(env.nextVisibleQueueIndex()).id,'first');
+  env.mergeLiveProgram(ranked,false);
+  assert.equal(env.clip(env.nextVisibleQueueIndex()).id,'first','refresh must preserve the initial standby');
   console.log('PASS single startup load, late queue fill, no self-promotion, manual Next and finite blue reels');
 })().catch(e=>{console.error(e);process.exitCode=1;});

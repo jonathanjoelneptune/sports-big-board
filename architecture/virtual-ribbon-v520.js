@@ -363,8 +363,9 @@
       const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
       entry={controller};
       const url=api(`/api/ribbon-snapshot?date=${encodeURIComponent(date)}`);
-      const early=window.SBB_LAUNCH_SNAPSHOT;
-      if(early&&early.date===date)delete window.SBB_LAUNCH_SNAPSHOT;
+      const key=window.SBB_LAUNCH_PREVIOUS?.date===date?'SBB_LAUNCH_PREVIOUS':'SBB_LAUNCH_SNAPSHOT';
+      const early=window[key];
+      if(early&&early.date===date)delete window[key];
       entry.promise=(async()=>{
         let payload=null;
         if(early?.date===date&&early.url===url&&Date.now()-early.at<FOREGROUND_SNAPSHOT_MS){
@@ -381,9 +382,18 @@
         }
         if(controller.signal.aborted||!usable(payload,date))return null;
         state.snapshotNetworkHits++;
+        // A resolved bootstrap read can reach the player just before the
+        // date coordinator subscribes. Let it join that same successful
+        // request for one second, even if the server snapshot is archival.
+        if(early?.date===date)entry.opening=true;
         return writeCachedSnapshot(payload);
       })().catch(()=>{if(!controller.signal.aborted)state.snapshotErrors++;return null;})
-        .finally(()=>{clearTimeout(timer);if(snapshotInflight.get(date)===entry)snapshotInflight.delete(date);});
+        .finally(()=>{
+          clearTimeout(timer);
+          const release=()=>{if(snapshotInflight.get(date)===entry)snapshotInflight.delete(date);};
+          if(entry.opening)setTimeout(release,1000);
+          else release();
+        });
       snapshotInflight.set(date,entry);
     }
     // A visible-date request can join a prefetch. The consumer decides

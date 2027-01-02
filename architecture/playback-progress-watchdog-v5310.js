@@ -8,7 +8,9 @@
   'use strict';
   if(window.SBB_PLAYBACK_PROGRESS_WATCHDOG)return;
 
-  const VERSION='1.2-v5310';
+  const VERSION='1.3-v6141';
+  const FROZEN_VIDEO_MS=8000;
+  let nativeProgress=null;
   const EPS=.18;
   const SOFT_KICK_MS=5200;
   const RECOVERY_MS=11000;
@@ -41,6 +43,7 @@
     return {kind:transport||provider||'UNKNOWN',slot,clock:null,playing:false,paused:false,buffering:false,ended:false,state:'unknown',ready:false};
   }
   function startSelection(session){
+    nativeProgress=null;
     state.selectionId=n(session?.selectionId);state.sessionId=clean(session?.sessionId);state.mediaKey=clean(session?.mediaKey);state.slot=clean(session?.slot);state.provider=upper(session?.provider);state.transport=upper(session?.transport);state.selectedPerf=now();state.baselineClock=null;state.lastClock=null;state.lastMovementAt=0;state.confirmed=false;state.firstProgressMs=null;state.lastReason='';state.recoveryPending=false;record('selection',{slot:state.slot,provider:state.provider,transport:state.transport});
   }
   function observeProgress(sample,elapsed){
@@ -84,11 +87,41 @@
       try{if(typeof handlePlaybackFailure==='function')handlePlaybackFailure(after.slot||state.slot,err,false);else window.SBB_PLAYBACK_SESSION?.fail?.(err,{slot:after.slot||state.slot,provider:state.provider,transport:state.transport});}catch(_){ }
     }finally{state.recoveryPending=false;}
   }
+  // After first progress, a decoder can freeze without a waiting event.
+  // Require both the clock and presented frame counter to remain unchanged
+  // in consecutive foreground samples. A suspended tab is not evidence.
+  function checkNativeProgress(sample,mode){
+    const previous=nativeProgress;
+    nativeProgress=null;
+    if(!state.confirmed||mode!=='playing'||document.hidden||sample.kind!=='DIRECT_VIDEO'||
+       !sample.playing||sample.buffering||sample.clock==null||typeof nativeEl!=='function'||
+       typeof activeSlot==='undefined'||sample.slot!==activeSlot||transitionInFlight)return;
+    const v=nativeEl(sample.slot),claim=slotAssignment[sample.slot];
+    if(!v||v.seeking||v.error||!(v.playbackRate>0)||claim?.role!=='active'||
+       claim.key!==state.mediaKey||claim.hosted||claim.programProbe)return;
+    const frames=v.getVideoPlaybackQuality?.()?.totalVideoFrames;
+    if(!Number.isFinite(frames)||frames<1)return;
+    const at=now();
+    if(!previous||previous.claim!==claim||previous.frames!==frames||
+       previous.clock!==sample.clock||at-previous.at>1250){
+      nativeProgress={claim,clock:sample.clock,frames,since:at,at};
+      return;
+    }
+    nativeProgress=previous;
+    previous.at=at;
+    if(previous.reported||at-previous.since<FROZEN_VIDEO_MS)return;
+    previous.reported=true;
+    state.recoveries++;state.lastReason='frozen native clock and frames';
+    record('frozen-video',{clock:sample.clock,frames,elapsedMs:Math.round(at-previous.since)});
+    handlePlaybackFailure(sample.slot,new Error('LOCAL_NO_PROGRESS: native clock and frames stopped'),false);
+  }
   function tick(){
     if(!state.installed||!state.sessionId)return;
     const session=activeSession();if(clean(session.sessionId)!==state.sessionId||clean(session.mediaKey)!==state.mediaKey)return;
-    const stateName=clean(session.state).toLowerCase();if(['ended','failed','idle'].includes(stateName)||canonicalManualPause())return;
+    const stateName=clean(session.state).toLowerCase();
+    if(['ended','failed','idle'].includes(stateName)||canonicalManualPause()){nativeProgress=null;return;}
     const elapsed=now()-state.selectedPerf,sample=transportSample(session);observeProgress(sample,elapsed);
+    checkNativeProgress(sample,stateName);
     // Once actual progress has been seen, this startup watchdog is permanently
     // satisfied for the selection. It cannot later skip the queue because of a
     // transient provider-state hiccup or stale slot metadata.

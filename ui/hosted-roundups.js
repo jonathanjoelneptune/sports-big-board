@@ -214,7 +214,8 @@
           row.append(undo);
         }
         if (target !== external && verified) {
-          text.append(make('small','ru-gold',chapter.localReview ? (onDevice ? 'Gold · This device' : 'Gold · This tab') : 'Gold'));
+          text.append(make('small','ru-gold',chapter.localReview ? (onDevice ? 'Gold · This device' : 'Gold · This tab') :
+            chapter.approvalSource === 'automatic' ? 'Gold · Auto-checked' : 'Gold'));
         }
         if (period === 'commentary') {
           const show = make('span','ru-show-name',episode.program || episode.title);
@@ -223,7 +224,10 @@
           text.replaceChildren(show,make('small','ru-range',timing),
             ...text.querySelectorAll('.ru-gold'));
           if (!verified && chapter.lead) {
-            const hint = chapter.lead === 'transcript' ? 'Likely narration · Check game footage' :
+            const hint = chapter.quality?.status === 'awaiting_media' ? 'Result matched · Checking playback' :
+              chapter.quality?.status === 'review' && chapter.quality.transcript ? 'Check footage and sound' :
+              chapter.quality?.transcript === false ? 'Check play calls and final score' :
+              chapter.lead === 'transcript' ? 'Likely narration · Check game footage' :
               chapter.lead === 'timed' ?
               (chapter.outcomeHint ? 'Play calls and result detected' : 'Play calls detected') :
               chapter.lead === 'strong' ? 'Likely hosted highlights' :
@@ -303,7 +307,11 @@
       return {items:[...unique.values()], partial:received !== feeds.length};
     }
 
-    function renderSegments() {
+    // Search and totals always cover the complete catalog. Materialize only
+    // the first screenful of games and any batches the viewer asks for.
+    const batchSize=36;
+    let shown=batchSize, filterKey='';
+    function renderSegments(restore = null) {
       if (period !== 'commentary') return;
       const words = search.value.trim().toLowerCase().split(/\s+/);
       const onlyGold = approved.getAttribute('aria-pressed') === 'true';
@@ -332,7 +340,13 @@
       }
       const ordered = [...groups.values()].sort((a,b) => b.rank-a.rank ||
         b.game.date.localeCompare(a.game.date) || a.game.league.localeCompare(b.game.league));
-      const cards = ordered.map(({game,clips}) => {
+      const key=JSON.stringify([words,onlyGold,include,league.value,latest,latest?'':date.value]);
+      if (key !== filterKey) { shown=batchSize; filterKey=key; }
+      if (restore) {
+        const index=ordered.findIndex(group=>group.clips.some(({e,c})=>clipKey(e,c)===restore));
+        shown=Math.max(shown,(1+Math.floor(index/batchSize))*batchSize);
+      }
+      const gameCard = ({game,clips}) => {
         const article = make('article','ru-game');
         const heading = make('header','ru-game-heading');
         heading.append(make('p','ru-game-meta',game.league + ' · ' + label(game.date)),
@@ -342,7 +356,7 @@
           article.append(controls(e,c,destination(e,c)));
         }
         return article;
-      });
+      };
       const summary = total
         ? groups.size + (groups.size===1 ? ' game' : ' games') + ' · ' + total +
           (total===1 ? ' segment' : ' segments') + ' · ' + ready + ' Gold'
@@ -355,8 +369,19 @@
       if (gathering && !total) return;
       if (partial) results.append(action('Retry missing shows',()=>load(true)));
       if (total) {
-        const note = make('p','ru-note','Previews stop at the end of each segment. Only Gold clips have confirmed commentary over game footage.');
-        results.append(note,...cards);
+        const note = make('p','ru-note','Previews stop at the end of each segment. Auto-checked Gold matches play calls, field footage and the final score.');
+        results.append(note,...ordered.slice(0,shown).map(gameCard));
+        if (shown < ordered.length) {
+          const more=action('Show more games',()=>{
+            const next=ordered.slice(shown,shown+batchSize).map(gameCard);
+            shown+=batchSize;
+            more.before(...next);
+            if (shown>=ordered.length) more.remove();
+            const target=next[0]?.querySelector('button,a');
+            if (target) {focus(target); target.scrollIntoView({block:'nearest'});}
+          },'ru-switch');
+          results.append(more);
+        }
       } else {
         if (!packages.hidden && !include) results.append(action('Check game highlights for commentary',()=>packages.click()));
         else if (onlyGold || search.value.trim()) results.append(action('Show all segments',()=>{
@@ -442,7 +467,7 @@
           segments = list.items;
           partial = list.partial;
           search.disabled = approved.disabled = false;
-          renderSegments();
+          renderSegments(restore);
           return;
         }
         let data = await request(latest ? '' : date.value);
@@ -505,6 +530,7 @@
       league.value = ['NFL','NBA','NHL','MLB','EPL','MLS','NCAAF'].includes(selected) ? selected : 'ALL';
       period = league.value === 'NFL' ? 'week' : 'day';
       latest = false;
+      shown=batchSize;
       if (commentary === true) choosePeriod('commentary');
       window.SBB_CURATED_BROWSE?.close?.();
       trigger.setAttribute('aria-expanded','true');
