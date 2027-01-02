@@ -7,7 +7,7 @@ using System.Windows.Forms;
 namespace PocketReplay.Desktop
 {
     // The executable declares PerMonitorV2 so all bounds here use physical pixels.
-    internal static class Placement
+    internal sealed class Placement : IDisposable
     {
         [StructLayout(LayoutKind.Sequential)]
         private struct Rect
@@ -30,6 +30,7 @@ namespace PocketReplay.Desktop
 
         private static Rectangle Target(Rectangle screen, Rectangle work, Rectangle frame, string side)
         {
+            if (side == "full") return work;
             int half = screen.Width / 2;
             int x = frame.Left + frame.Width / 2, y = frame.Top + frame.Height / 2;
             bool right = side == "right" || (side == "auto" && screen.Contains(x, y) && x > screen.Left + half);
@@ -45,35 +46,95 @@ namespace PocketReplay.Desktop
                 target.Right + outer.Right - frame.Right, target.Bottom + outer.Bottom - frame.Bottom);
         }
 
-        public static void Apply(Form form, string side)
+        private readonly Form form;
+        private readonly string shortcut;
+        private readonly Timer timer = new Timer();
+        private string side;
+        private bool pendingRestore;
+        private int corrections;
+        private Rectangle target;
+
+        internal bool Missing { get; private set; }
+        internal event Action AvailabilityChanged;
+
+        public Placement(Form host, string initialSide)
         {
-            side = (side ?? "auto").ToLowerInvariant();
+            form = host;
+            shortcut = initialSide;
+            timer.Tick += Tick;
+            form.Resize += Restored;
+        }
+
+        public void Apply(string setting)
+        {
+            var selected = setting == "auto" ? shortcut : setting;
+            if (side == selected) return;
+            side = selected;
+            timer.Stop();
+            pendingRestore = Missing = false;
+            if (side == "free") return;
+            Snap(true);
+        }
+
+        // Coalesce docking and power messages. A minimized window stays
+        // minimized, and a maximized one keeps its state until restored.
+        public void Recover()
+        {
             if (side == "free" || form.IsDisposed || !form.IsHandleCreated) return;
-            var matches = Screen.AllScreens.Where(s => s.Bounds.Width == 2560 && s.Bounds.Height == 720).ToArray();
-            if (matches.Length != 1) return;
-
-            form.WindowState = FormWindowState.Normal;
-            var screen = matches[0];
-            var target = Target(screen.Bounds, screen.WorkingArea, VisibleFrame(form, form.Bounds), side);
-            form.Bounds = target;
-
-            // Crossing displays can change DPI and the border sizes. Recheck a
-            // bounded number of times on the UI thread, then leave resizing free.
-            int attempts = 0;
-            var timer = new Timer { Interval = 100 };
-            timer.Tick += delegate
-            {
-                if (form.IsDisposed || !form.IsHandleCreated || form.WindowState != FormWindowState.Normal)
-                {
-                    timer.Dispose();
-                    return;
-                }
-                var outer = form.Bounds;
-                var frame = VisibleFrame(form, outer);
-                if (frame != target) form.Bounds = Adjust(target, outer, frame);
-                if (frame == target || ++attempts >= 4) timer.Dispose();
-            };
+            corrections = 0;
+            timer.Stop();
+            timer.Interval = 650;
             timer.Start();
+        }
+
+        private void Restored(object sender, EventArgs e)
+        {
+            if (!pendingRestore || form.WindowState != FormWindowState.Normal) return;
+            pendingRestore = false;
+            Recover();
+        }
+
+        private void Snap(bool requested = false)
+        {
+            if (form.IsDisposed || !form.IsHandleCreated) return;
+            var matches = Screen.AllScreens.Where(s => s.Bounds.Width == 2560 && s.Bounds.Height == 720).ToArray();
+            Missing = side != "auto" && matches.Length != 1;
+            if (matches.Length != 1) return;
+            if (requested && form.WindowState == FormWindowState.Maximized) form.WindowState = FormWindowState.Normal;
+            if (form.WindowState != FormWindowState.Normal) { pendingRestore = true; return; }
+            var screen = matches[0];
+            target = Target(screen.Bounds, screen.WorkingArea, VisibleFrame(form, form.Bounds), side);
+            form.Bounds = target;
+            corrections = 4;
+            timer.Interval = 100;
+            timer.Start();
+        }
+
+        private void Tick(object sender, EventArgs e)
+        {
+            timer.Stop();
+            if (form.IsDisposed || !form.IsHandleCreated) return;
+            if (corrections == 0)
+            {
+                var missing = Missing;
+                Snap();
+                if (missing != Missing) AvailabilityChanged?.Invoke();
+                return;
+            }
+
+            // Moving across displays can change DPI and invisible border sizes.
+            if (form.WindowState != FormWindowState.Normal) return;
+            var outer = form.Bounds;
+            var frame = VisibleFrame(form, outer);
+            if (frame == target) return;
+            form.Bounds = Adjust(target, outer, frame);
+            if (--corrections > 0) timer.Start();
+        }
+
+        public void Dispose()
+        {
+            form.Resize -= Restored;
+            timer.Dispose();
         }
 
         public static void Test()
@@ -84,6 +145,7 @@ namespace PocketReplay.Desktop
             var right = new Rectangle(-1280, -680, 1280, 648);
             if (Target(screen, work, right, "left") != left ||
                 Target(screen, work, left, "right") != right ||
+                Target(screen, work, right, "full") != work ||
                 Target(screen, work, right, "auto") != right ||
                 Target(screen, work, screen, "auto") != left ||
                 Target(screen, work, new Rectangle(100, 100, 900, 500), "auto") != left)

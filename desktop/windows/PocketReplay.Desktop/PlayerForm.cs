@@ -68,7 +68,7 @@ namespace PocketReplay.Desktop
             Shown += async delegate {
                 int dark = 1;
                 DwmSetWindowAttribute(Handle,20,ref dark,sizeof(int));
-                Placement.Apply(this,side);
+                PlaceWindow(side);
                 UpdateStartup.Acknowledge();
                 if (!Program.Probe)
                 {
@@ -82,7 +82,7 @@ namespace PocketReplay.Desktop
                 await Start();
             };
             app.SizeChanged += delegate { PositionWatch(); };
-            FormClosing += delegate { closing.Cancel(); CloseWatch(); };
+            FormClosing += delegate { closing.Cancel(); StopDesktop(); CloseWatch(); };
         }
 
         private static void Configure(CoreWebView2 core, bool trusted)
@@ -119,6 +119,8 @@ namespace PocketReplay.Desktop
             if (IsDisposed || Disposing) return;
             Program.Log("FAILED SETUP " + message);
             if (Program.Probe) { Program.Result = 1; Close(); return; }
+            shortcutsRequested = false;
+            SetShortcuts(false);
             CloseWatch();
             banner.Text = message + "\nClose and reopen PocketReplay to retry.";
             banner.Visible = true;
@@ -140,6 +142,8 @@ namespace PocketReplay.Desktop
                 Configure(core,true);
                 core.NavigationStarting += (_, e) => {
                     if (!Policy.IsApp(e.Uri)) { e.Cancel = true; return; }
+                    shortcutsRequested = false;
+                    SetShortcuts(false);
                     CloseWatch();
                 };
                 core.WebMessageReceived += MessageFromApp;
@@ -163,7 +167,7 @@ namespace PocketReplay.Desktop
                         }
                         if (IsDisposed) return;
                         banner.Visible = false;
-                        app.Focus();
+                        if (ActiveForm == this) app.Focus();
                         Program.Result = 0;
                         if (Program.Probe && !probing)
                         {
@@ -198,7 +202,8 @@ namespace PocketReplay.Desktop
             // Create and dispose child controls outside the WebView event handler.
             BeginInvoke((Action)(() => {
                 if (IsDisposed || Disposing || accountBar.Visible || !Policy.IsApp(app.CoreWebView2.Source)) return;
-                if (args[0] == "watch" && args.Length == 4)
+                if (Policy.DesktopOptions(args)) ApplyDesktop(args);
+                else if (args[0] == "watch" && args.Length == 4)
                 {
                     var url = Policy.WatchUrl(args[2],args[3]);
                     if (url != null) OpenWatch(next,args[2],url);
@@ -262,7 +267,12 @@ namespace PocketReplay.Desktop
             watch = null;
             returnEpisode = null;
             HideAccount();
-            if (old != null) { Controls.Remove(old); old.Dispose(); }
+            if (old != null)
+            {
+                Controls.Remove(old);
+                old.Dispose();
+                if (shortcutsRequested && !closing.IsCancellationRequested) RefreshDesktopStatus();
+            }
         }
 
         private void Report(WebView2 view, string state)
@@ -280,6 +290,7 @@ namespace PocketReplay.Desktop
             box = previousBox;
             token = next;
             var pane = watch = NewView();
+            SetShortcuts(false);
             try
             {
                 pane.Visible = false;

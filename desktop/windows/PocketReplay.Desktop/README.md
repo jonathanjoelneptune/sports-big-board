@@ -1,4 +1,4 @@
-# PocketReplay Desktop 0.7.4
+# PocketReplay Desktop 1.0.0
 
 This Windows x64 preview runs alongside Start Sports Big Board.cmd. Extract the entire ZIP to a writable folder and open **PocketReplay.exe**. Keep the runtimes folder and DLLs beside the executable. This preview is unsigned. It uses the Windows .NET Framework 4.8 and [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/#download).
 
@@ -13,6 +13,30 @@ On launch, PocketReplay checks the public Sports Big Board GitHub releases for a
 A new ZIP must match both GitHub's SHA-256 digest and the release checksum. The app checks its files, version and startup in a separate folder before switching. Your original executable stays in place. It starts the verified copy under %LOCALAPPDATA%\PocketReplay\Desktop-0.7\Updates. The window title shows the running version. The previous verified copy remains available if the active files become damaged.
 
 The ZIP checks detect damaged or mismatched files. Desktop currently trusts the GitHub repository and does not have a Windows publisher signature.
+
+## PocketReplay TV
+
+Press **V** or select **Games → TV → Play TV** for continuous playback. The TV tab also contains favorite teams and Watch later. Select the settings icon in the same drawer for playback, Windows and ticker options. Hover at the right edge of the picture to preview a box score. Press **B** to keep it open.
+
+See [the player guide](../README.md#pocketreplay-tv-and-player-controls) for resume, queue order, shortcuts, bookmarks and recovery.
+
+## Windows controls
+
+The desktop settings appear in the player’s options. Select **Left**, **Right** or **Full** to use one half or the full working area of a single 2560 × 720 Xeneon Edge. The player compensates for the invisible resize border and reapplies the selected layout after sleep or a monitor change. A minimized window stays minimized. **Free** leaves placement to Windows. **Auto** uses the launch shortcut or picks a half by default. The player stores your choice in its profile. Choose always on top separately.
+
+Gaming mode requests responsive scheduling for the PocketReplay window thread where Windows supports it. It leaves system power plans, games and browser process priorities alone. Video smoothness still depends on available GPU capacity and the stream.
+
+Enable global shortcuts to control the player while another app has focus. Hold **Ctrl + Alt** and press one of these keys.
+
+| Key | Action |
+| --- | --- |
+| Space | Play or pause |
+| Left or Right | Previous or next item |
+| J | Replay the last 10 seconds |
+| Up or Down | Change PocketReplay volume by five percentage points |
+| M | Mute or restore volume |
+
+If another app owns a combination, the settings panel lists it. Disable and re-enable shortcuts to retry. PocketReplay releases its shortcuts on exit, during sign-in and when YouTube’s Watch page takes over. The Watch page uses YouTube’s own controls.
 
 ## Watch the actual show
 
@@ -39,8 +63,6 @@ This is an experiment with YouTube’s own website. [Google can decline sign-in 
 
 WebView2 uses the existing local profile across restarts. If Google keeps you signed in, reopen the same episode with **Watch page** to check. The embedded player may have a different session. PocketReplay does not request access to your Google account, read cookies, save passwords, or transfer sign-in links to the hosted interface. The separate diagnostic playback tests do not allow account sign-in.
 
-Use the optional command-line argument left, right or free for Xeneon Edge placement. The default uses one half of a single 2560 × 720 display. The window stays resizable.
-
 ## Check playback
 
 Close the preview and open **Test-Studio.cmd** to play the first available ESPN segment in a test profile. The report at %LOCALAPPDATA%\PocketReplay\Desktop-0.7\Studio-test.txt records PLAYING only when the selected video advances at least two seconds and frame counts increase in the same window. NOT CONFIRMED means the video or listing was unavailable or playback could not be verified.
@@ -56,4 +78,4 @@ The test reads media time and duration on the official page. It does not press P
 
 ## Build
 
-From this folder with the .NET 8 SDK or newer, run `dotnet restore --locked-mode` and `dotnet build -c Release --no-restore`. Output is under bin/Release/net48. Include WebView2-LICENSE.txt, WebView2-NOTICE.txt, runtimes and all assemblies in the package. Place Test-NBA.cmd, Test-Studio.cmd and this guide alongside the EXE. Run `PocketReplay.exe --self-test` for local bounds and routing assertions. A successful probe exit indicates the Windows checks ran. Use the individual results for stream availability.
+From this folder with the .NET 8 SDK or newer, run `dotnet restore --locked-mode` and `dotnet build -c Release --no-restore`. Output is under bin/Release/net48. Include WebView2-LICENSE.txt, WebView2-NOTICE.txt, runtimes and all assemblies in the package. Place Test-NBA.cmd, Test-Studio.cmd and this guide alongside the EXE. Run `PocketReplay.exe --self-test` to check placement, shortcut conflicts, settings and routing. A successful probe exit indicates the Windows checks ran. Use the individual results for stream availability.

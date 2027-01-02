@@ -31,6 +31,7 @@ namespace PocketReplay.Desktop
                 {
                     Placement.Test();
                     Policy.Test();
+                    PlayerForm.TestDesktopShortcuts();
                     if (selfTest) return 0;
                 }
                 Directory.CreateDirectory(Home);

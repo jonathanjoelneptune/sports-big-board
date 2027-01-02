@@ -34,6 +34,7 @@ namespace PocketReplay.Desktop
             {
                 case "left": return "left";
                 case "right": return "right";
+                case "full": return "full";
                 case "free": return "free";
                 default: return "auto";
             }

@@ -21,8 +21,14 @@ namespace PocketReplay.Desktop
                  origin.Host == new Uri(AppUrl).Host);
         }
 
-        // The hosted UI can only select an official video, set a rectangle and
-        // close it. Never accept arbitrary destinations, file names or script.
+        // Desktop preferences select predefined behaviors. The hosted player
+        // cannot supply key codes, window coordinates or process settings.
+        internal static bool DesktopOptions(string[] args) =>
+            args.Length == 6 && args[0] == "configure" && args[1] == "1" &&
+            Flag(args[2]) && Flag(args[3]) && UpdateStartup.Side(args[4]) == args[4] && Flag(args[5]);
+
+        private static bool Flag(string value) => value == "0" || value == "1";
+
         internal static bool Number(string value, out int n) =>
             int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out n) && n >= 0;
 
@@ -73,6 +79,13 @@ namespace PocketReplay.Desktop
                 !MediaOrigin(AppUrl) || !MediaOrigin(url) || MediaOrigin("http://www.youtube.com") ||
                 MediaOrigin("https://www.youtube.com.example/") || MediaOrigin("https://www.youtube.com:94/"))
                 throw new InvalidOperationException("Player origin or video validation failed.");
+            if (!DesktopOptions("configure|1|1|0|full|1".Split('|')) ||
+                !DesktopOptions("configure|1|0|1|auto|0".Split('|')) ||
+                DesktopOptions("configure|1|1|0|bad|1".Split('|')) ||
+                DesktopOptions("configure|1|1|yes|left|1".Split('|')) ||
+                DesktopOptions("configure|1|0|1|free|1|extra".Split('|')) ||
+                DesktopOptions("configure|2|1|1|right|1".Split('|')))
+                throw new InvalidOperationException("Desktop options validation failed.");
             WatchRoute.Test();
             var size = new Size(1280,720);
             if (Stage("box|1|0|72|1024|400|1024|576".Split('|'),size) != new Rectangle(0,90,1280,500) ||
