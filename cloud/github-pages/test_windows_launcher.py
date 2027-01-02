@@ -65,7 +65,7 @@ def exercise(folder):
     env = dict(os.environ, TEST_FEED=str(feed), TEST_RESULT=str(result))
     fake = folder / "fake"
     for key in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
-        env[key] = str(fake)
+        env[key.upper()] = str(fake)  # Windows environment keys are case-insensitive.
     edge = fake / "Microsoft/Edge/Application/msedge.exe"
     chrome = fake / "Google/Chrome/Application/chrome.exe"
     for target in (edge, chrome):
@@ -89,7 +89,7 @@ def exercise(folder):
         actual, mode, exe, profile, url = opened[0].split("|")
         assert actual == expected and mode == side, opened
         target = edge if edge.exists() else chrome
-        assert Path(exe) == target and Path(profile) == fake / "PocketReplay" / target.stem
+        assert Path(exe) == target and Path(profile) == fake / "PocketReplay" / target.stem, opened
         assert url.endswith("/sports-big-board/ui/pocketreplay/")
         assert launcher.read_bytes() == (upgrade if expected == newer and local == original else local)
         if local == original and expected == newer:
