@@ -1,4 +1,4 @@
-# PocketReplay Desktop 0.7.2
+# PocketReplay Desktop 0.7.3
 
 This Windows x64 preview runs alongside Start Sports Big Board.cmd. Extract the entire ZIP to a writable folder and open **PocketReplay.exe**. Keep the runtimes folder and DLLs beside the executable. This preview is unsigned. It uses the Windows .NET Framework 4.8 and [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/#download).
 
@@ -27,9 +27,17 @@ Choose **Shows → NBA Nightly**, expand a date, then select the full broadcast 
 | Watch page | Opens the exact episode inside a second WebView2 control in the video area. YouTube supplies the controls, branding and ads. Click its Play button if needed. |
 | Direct video | Checks the NBA daily listing for a verified MP4 or WebM matching the full episode. If none exists the menu stays open with a message. Select another mode to continue. |
 
-Use **Return to game** to resume the game. On the Watch page, the chapter starts at the selected timestamp and can continue into the next game. The app mutes and hides the page while a drawer is open. Time can continue to advance. This mode never marks an episode as watched and does not sign you into Google. The official page can require sign-in, deny playback, or show recommendations. External windows, downloads and other top-level destinations are disabled.
+Use **Return to game** to resume the game. On the Watch page, the chapter starts at the selected timestamp and can continue into the next game. The app mutes and hides the page while a drawer is open. Time can continue to advance. This mode never marks an episode as watched. External windows and downloads are disabled.
 
-The app and its Watch page share a local WebView2 profile across restarts and 0.7.x updates. PocketReplay does not read account cookies, import sessions from Edge, or enable Google sign-in. If YouTube requests sign-in, select **Dismiss** to stay on the episode or **Browse ESPN clips** to choose other programming. Episodes that require sign-in cannot play here. Saving a playback preference cannot clear YouTube verification or a publisher's embedding restriction.
+## Try YouTube sign-in
+
+1. In **Shows → NBA Nightly**, select **Watch page** and open an episode.
+2. Click **Sign in** on YouTube. If PocketReplay asks whether to continue, select **Continue**.
+3. The account page uses the same window. Check that the Windows strip above the page shows **https://accounts.google.com** before entering Google credentials. Use **Back to video** to leave the sign-in page and reopen your episode at its selected starting point.
+
+This is an experiment with YouTube’s own website. [Google can decline sign-in from embedded browsers](https://support.google.com/accounts/answer/7675428). If Google declines, the page stays visible. If PocketReplay blocks a link outside its allowed destinations, the Windows strip identifies that separately. Signing in cannot change a publisher’s embedding restrictions.
+
+WebView2 uses the existing local profile across restarts. If Google keeps you signed in, reopen the same episode with **Watch page** to check. The embedded player may have a different session. PocketReplay does not request access to your Google account, read cookies, save passwords, or transfer sign-in links to the hosted interface. The separate diagnostic playback tests do not allow account sign-in.
 
 Use the optional command-line argument left, right or free for Xeneon Edge placement. The default uses one half of a single 2560 × 720 display. The window stays resizable.
 

@@ -10,10 +10,23 @@ using Microsoft.Web.WebView2.WinForms;
 
 namespace PocketReplay.Desktop
 {
-    internal sealed class PlayerForm : Form
+    internal sealed partial class PlayerForm : Form
     {
         private readonly WebView2 app = NewView();
         private WebView2 watch;
+        private readonly Panel accountBar = new Panel { Visible = false, BackColor = Color.FromArgb(30,33,37) };
+        private readonly Label accountOrigin = new Label {
+            Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Color.WhiteSmoke,
+            AutoEllipsis = true, Padding = new Padding(10,0,0,0)
+        };
+        private readonly Button backToVideo = AccountButton("Back to video");
+        private readonly Button continueSignIn = AccountButton("Continue");
+        private Action returnEpisode, confirmAccount;
+
+        private static Button AccountButton(string text) => new Button {
+            Text = text, Dock = DockStyle.Right, AutoSize = true, FlatStyle = FlatStyle.Flat,
+            ForeColor = Color.WhiteSmoke, Padding = new Padding(8,0,8,0), UseVisualStyleBackColor = false
+        };
         private CoreWebView2Environment environment;
         private int token;
         private string[] box;
@@ -45,6 +58,12 @@ namespace PocketReplay.Desktop
             app.Dock = DockStyle.Fill;
             Controls.Add(app);
             Controls.Add(banner);
+            accountBar.Controls.Add(accountOrigin);
+            accountBar.Controls.Add(continueSignIn);
+            accountBar.Controls.Add(backToVideo);
+            Controls.Add(accountBar);
+            backToVideo.Click += delegate { returnEpisode?.Invoke(); };
+            continueSignIn.Click += delegate { confirmAccount?.Invoke(); };
             banner.BringToFront();
             Shown += async delegate {
                 int dark = 1;
@@ -74,7 +93,13 @@ namespace PocketReplay.Desktop
             core.Settings.IsZoomControlEnabled = false;
             core.Settings.IsPinchZoomEnabled = false;
             core.Settings.AreBrowserAcceleratorKeysEnabled = false;
-            core.NewWindowRequested += (_, e) => e.Handled = true;
+            if (trusted) core.NewWindowRequested += (_, e) => e.Handled = true;
+            else
+            {
+                core.Settings.IsPasswordAutosaveEnabled = false;
+                core.Settings.IsGeneralAutofillEnabled = false;
+                core.Settings.AreDevToolsEnabled = false;
+            }
             core.LaunchingExternalUriScheme += (_, e) => e.Cancel = true;
             core.DownloadStarting += (_, e) => e.Cancel = true;
             core.PermissionRequested += (_, e) => {
@@ -163,7 +188,7 @@ namespace PocketReplay.Desktop
 
         private void MessageFromApp(object sender, CoreWebView2WebMessageReceivedEventArgs e)
         {
-            if (IsDisposed || !Policy.IsApp(e.Source) || !Policy.IsApp(app.CoreWebView2.Source)) return;
+            if (IsDisposed || accountBar.Visible || !Policy.IsApp(e.Source) || !Policy.IsApp(app.CoreWebView2.Source)) return;
             string message;
             try { message = e.TryGetWebMessageAsString(); } catch (ArgumentException) { return; }
             if (message == null || message.Length > 160) return;
@@ -172,7 +197,7 @@ namespace PocketReplay.Desktop
             if (args.Length < 2 || !Policy.Number(args[1],out next) || next < 1) return;
             // Create and dispose child controls outside the WebView event handler.
             BeginInvoke((Action)(() => {
-                if (IsDisposed || Disposing || !Policy.IsApp(app.CoreWebView2.Source)) return;
+                if (IsDisposed || Disposing || accountBar.Visible || !Policy.IsApp(app.CoreWebView2.Source)) return;
                 if (args[0] == "watch" && args.Length == 4)
                 {
                     var url = Policy.WatchUrl(args[2],args[3]);
@@ -187,9 +212,40 @@ namespace PocketReplay.Desktop
             }));
         }
 
+        // This strip is a Windows control above the unprivileged browser. Never
+        // display the account path, query string, or a title supplied by a page.
+        private void ShowAccount(string label, Action confirm = null)
+        {
+            accountOrigin.Text = label;
+            confirmAccount = confirm;
+            continueSignIn.Visible = confirm != null;
+            accountBar.Visible = true;
+            app.Enabled = false;
+            PositionWatch();
+        }
+
+        private void HideAccount()
+        {
+            confirmAccount = null;
+            accountBar.Visible = false;
+            app.Enabled = true;
+            PositionWatch();
+        }
+
         private void PositionWatch()
         {
-            if (watch == null || watch.IsDisposed || box == null) return;
+            if (watch == null || watch.IsDisposed) return;
+            if (accountBar.Visible)
+            {
+                var height = Math.Max(44 * DeviceDpi / 96, backToVideo.PreferredSize.Height + 8);
+                accountBar.SetBounds(0,0,ClientSize.Width,height);
+                watch.SetBounds(0,height,ClientSize.Width,Math.Max(1,ClientSize.Height-height));
+                watch.Visible = true;
+                watch.BringToFront();
+                accountBar.BringToFront();
+                return;
+            }
+            if (box == null) return;
             Rectangle bounds = Policy.Stage(box,app.ClientSize);
             bool visible = bounds.Width > 0 && bounds.Height > 0;
             if (visible) watch.Bounds = bounds;
@@ -204,6 +260,8 @@ namespace PocketReplay.Desktop
             token = 0;
             box = null;
             watch = null;
+            returnEpisode = null;
+            HideAccount();
             if (old != null) { Controls.Remove(old); old.Dispose(); }
         }
 
@@ -215,7 +273,11 @@ namespace PocketReplay.Desktop
 
         private async void OpenWatch(int next, string video, string url)
         {
+            // Back to video keeps the same JS owner. It will not send a second
+            // rectangle until the layout changes, so retain this owner's bounds.
+            var previousBox = token == next ? box : null;
             CloseWatch();
+            box = previousBox;
             token = next;
             var pane = watch = NewView();
             try
@@ -229,31 +291,104 @@ namespace PocketReplay.Desktop
                 if (core.Profile.IsInPrivateModeEnabled ||
                     core.Profile.ProfileName != app.CoreWebView2.Profile.ProfileName)
                     throw new InvalidOperationException("No shared player profile.");
+                var route = new WatchRoute(video, !Program.Probe);
+                bool Current() => !IsDisposed && !Disposing && watch == pane && !pane.IsDisposed;
+                void Back()
+                {
+                    if (Current()) OpenWatch(next,video,url);
+                }
+                returnEpisode = Back;
+
+                // Only replay an unchanged link from the watch control, never a
+                // URI supplied by the hosted app. No scripts run on account pages.
+                void Follow(string target)
+                {
+                    if (!Current() || WatchRoute.Origin(target) == null) return;
+                    route.Begin();
+                    ShowAccount("Opening YouTube sign-in…");
+                    core.Navigate(target);
+                }
                 core.NewWindowRequested += (_, e) => {
-                    if (Policy.AccountRequest(e.Uri)) Report(pane,"signin");
+                    e.Handled = true;
+                    if (!Current() || !e.IsUserInitiated) return;
+                    var target = e.Uri;
+                    if (!route.Popup(e.OriginalSourceFrameInfo?.Source,target,true)) return;
+                    BeginInvoke((Action)(() => Follow(target)));
                 };
                 core.NavigationStarting += (_, e) => {
-                    if (Policy.WatchNavigation(e.Uri,video)) return;
+                    if (!Current()) { e.Cancel = true; return; }
+                    var action = route.Decide(core.Source,e.Uri,e.IsUserInitiated,e.IsRedirected);
+                    if (action == WatchRoute.Decision.Episode) return;
+                    if (action == WatchRoute.Decision.Account)
+                    {
+                        if (!route.SigningIn)
+                        {
+                            route.Begin();
+                            ShowAccount("Opening YouTube sign-in…");
+                        }
+                        return;
+                    }
                     e.Cancel = true;
-                    if (Policy.AccountRequest(e.Uri)) Report(pane,"signin");
+                    if (action == WatchRoute.Decision.Confirm)
+                    {
+                        // WebView2 may classify a link handled by YouTube's own
+                        // JavaScript as programmatic. Require a native click.
+                        var target = e.Uri;
+                        ShowAccount("Continue to YouTube sign-in?", () => Follow(target));
+                    }
+                    else if (route.SigningIn)
+                        ShowAccount("PocketReplay blocked a link outside sign-in.");
                 };
                 core.NavigationCompleted += (_, e) => {
-                    if (watch != pane || e.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled) return;
-                    Report(pane,e.IsSuccess && Policy.WatchNavigation(core.Source,video) ? "ready" : "failed");
+                    if (!Current() || e.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled) return;
+                    if (route.SigningIn)
+                    {
+                        // Leave any Google refusal visible. Loading an account
+                        // page or returning to a video is not proof of login.
+                        var origin = WatchRoute.Origin(core.Source);
+                        if (origin != null) ShowAccount(origin);
+                        else if (!e.IsSuccess) ShowAccount("The sign-in page could not load.");
+                        return;
+                    }
+                    Report(pane,e.IsSuccess && route.Episode(core.Source) ? "ready" : "failed");
                 };
-                // Single-page watch navigation also changes the source without
-                // necessarily starting a new top-level document.
                 core.SourceChanged += (_, e) => {
-                    if (watch != pane || core.Source == "about:blank" || Policy.WatchNavigation(core.Source,video)) return;
+                    if (!Current() || core.Source == "about:blank") return;
+                    if (route.Episode(core.Source))
+                    {
+                        if (route.SigningIn || accountBar.Visible)
+                        {
+                            route.End();
+                            HideAccount();
+                            Report(pane,"ready");
+                        }
+                        return;
+                    }
+                    var origin = WatchRoute.Origin(core.Source);
+                    if (origin != null && route.SigningIn)
+                    {
+                        ShowAccount(origin);
+                        return;
+                    }
+                    // YouTube can also change to /signin using history.pushState.
+                    if (!Program.Probe && origin == "https://www.youtube.com")
+                    {
+                        var target = core.Source;
+                        ShowAccount("Continue to YouTube sign-in?", () => Follow(target));
+                        return;
+                    }
+                    // Same-document changes can occur without NavigationStarting.
                     BeginInvoke((Action)(() => {
-                        if (watch != pane || IsDisposed || Policy.WatchNavigation(core.Source,video)) return;
-                        Report(pane,Policy.AccountRequest(core.Source) ? "signin" : "blocked");
+                        if (!Current() || route.Episode(core.Source) ||
+                            (route.SigningIn && WatchRoute.Origin(core.Source) != null)) return;
+                        Report(pane,"blocked");
                         CloseWatch();
                     }));
                 };
                 core.ProcessFailed += (_, e) => {
-                    if (watch == pane && e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited)
-                        Report(pane,"failed");
+                    if (!Current() || e.ProcessFailedKind != CoreWebView2ProcessFailedKind.RenderProcessExited) return;
+                    if (accountBar.Visible) ShowAccount("The sign-in page stopped responding.");
+                    else Report(pane,"failed");
                 };
                 PositionWatch();
                 core.Navigate(url);

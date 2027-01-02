@@ -101,6 +101,23 @@ jobs:
           (Get-FileHash "$folder/PocketReplay.exe" -Algorithm SHA256).Hash
       - name: Check startup, safe updates and offline fallback on Windows
         run: ./tests/Test-Updates.ps1
+      - name: Check the public YouTube link in an isolated Windows profile
+        if: steps.version.outputs.number == '0.7.3'
+        run: |
+          $folder = Join-Path $env:RUNNER_TEMP 'watch-check'
+          $release = 'bin/Release/net48/PocketReplay.exe'
+          $before = (Get-FileHash $release).Hash
+          dotnet build -c Release --no-restore -p:CheckWatch=true -o $folder
+          if ($LASTEXITCODE) { throw 'Could not build isolated sign-in check' }
+          $exe = Join-Path $folder 'PocketReplay.exe'
+          if ($before -ne (Get-FileHash $release).Hash -or $before -eq (Get-FileHash $exe).Hash) {
+            throw 'Test and release builds must stay separate'
+          }
+          $window = Start-Process $exe -WorkingDirectory $folder -PassThru
+          if (!$window.WaitForExit(108000)) { $window.Kill(); throw 'Watch check timed out' }
+          $log = Join-Path $env:RUNNER_TEMP 'Watch-test.txt'
+          if (Test-Path $log) { Get-Content $log }
+          if ($window.ExitCode -ne 0 -or !(Test-Path $log)) { throw 'Check native Watch navigation' }
       - uses: actions/upload-artifact@v7
         id: package
         with:
@@ -159,7 +176,7 @@ jobs:
           Starting with v0.7.2, PocketReplay checks GitHub for newer Desktop builds on launch.
           If you have v0.7.1 or earlier, download this ZIP once and point your shortcut at the new executable.
 
-          Choose **Shows → ESPN** for direct studio segments. YouTube sign-in is unavailable inside the player.
+          To try YouTube’s own sign-in, choose **Shows → NBA Nightly**, select **Watch page**, open an episode and click **Sign in** on YouTube. Google may decline sign-in inside WebView2. Choose **Back to video** to return to your episode. No Google account is required for **Shows → ESPN**.
           NOTES
           gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "PocketReplay Desktop v$VERSION for Windows" --notes-file notes.md "$zip" "$zip.sha256"

@@ -5,7 +5,7 @@
     <OutputType>WinExe</OutputType>
     <AssemblyName>PocketReplay</AssemblyName>
     <RootNamespace>PocketReplay.Desktop</RootNamespace>
-    <Version>0.7.2</Version>
+    <Version>0.7.3</Version>
     <AssemblyTitle>PocketReplay Desktop</AssemblyTitle>
     <Product>PocketReplay Desktop</Product>
     <LangVersion>7.3</LangVersion>
@@ -27,5 +27,13 @@
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" GeneratePathProperty="true" />
     <None Include="$(PkgMicrosoft_Web_WebView2)/LICENSE.txt" Link="WebView2-LICENSE.txt" CopyToOutputDirectory="PreserveNewest"/>
     <None Include="$(PkgMicrosoft_Web_WebView2)/NOTICE.txt" Link="WebView2-NOTICE.txt" CopyToOutputDirectory="PreserveNewest"/>
+  </ItemGroup>
+  <!-- The disposable Windows check has its own entry point and output folder.
+       The release executable never includes browser automation for sign-in. -->
+  <PropertyGroup Condition="'$(CheckWatch)' == 'true'">
+    <StartupObject>PocketReplay.Desktop.PlayerForm</StartupObject>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(CheckWatch)' == 'true'">
+    <Compile Include="tests/WatchWindow.cs" />
   </ItemGroup>
 </Project>
