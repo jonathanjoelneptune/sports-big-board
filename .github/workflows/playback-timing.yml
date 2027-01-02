@@ -1,0 +1,80 @@
+name: Measure public board playback
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/playback-timing.yml']
+
+permissions: {}
+concurrency:
+  group: sports-big-board-playback-timing
+  cancel-in-progress: false
+
+jobs:
+  playback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - name: Measure decoded frames in five fresh Chrome sessions
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/board-timing"
+          source "$RUNNER_TEMP/board-timing/bin/activate"
+          python -m pip install --quiet 'playwright>=1.52,<2'
+          python -u - <<'PY'
+          from playwright.sync_api import sync_playwright, Error
+          import os, shutil, statistics, time
+          base = 'https://jonathanjoelneptune.github.io/sports-big-board/index.html?b='
+          timings = {'open': [], 'start': [], 'next': []}
+          issues = []
+          frame = """before => {
+            const v=nativeEl(activeSlot);
+            return v && !v.paused && !v.ended && v.readyState >= 2 &&
+              v.currentTime > .03 && v.getVideoPlaybackQuality().totalVideoFrames > 0 &&
+              v.currentSrc && v.currentSrc !== before && v.currentSrc
+          }"""
+          def elapsed(t):
+              return round(1000*(time.monotonic()-t))
+
+          with sync_playwright() as pw:
+              browser = pw.chromium.launch(executable_path=shutil.which('google-chrome'), args=['--mute-audio'])
+              for trial in range(1,6):
+                  page = browser.new_page(viewport={'width':1180,'height':610}, timezone_id='America/Los_Angeles')
+                  page.route('**/api/soundtrack/**',lambda r:r.abort())
+                  page.route('**/*.{mp3,ogg,wav}',lambda r:r.abort())
+                  page.on('pageerror', lambda err:issues.append('page error'))
+                  before = ''
+                  step = 'open'
+                  try:
+                      nav = time.monotonic()
+                      page.goto(base+os.environ['GITHUB_SHA'][:12],wait_until='domcontentloaded',timeout=60000)
+                      print('[board]',trial,page.title()[:60])
+                      for step in ['start','next','next']:
+                          button = page.locator('#launchPlayBtn' if step=='start' else '#nextBtn')
+                          button.wait_for(state='visible',timeout=20000)
+                          t = time.monotonic()
+                          button.click(timeout=8000)
+                          before = page.wait_for_function(frame,arg=before,polling=75,timeout=30000).json_value()
+                          ms = elapsed(t)
+                          timings[step].append(ms)
+                          if step=='start':
+                              timings['open'].append(elapsed(nav))
+                          print('[timing]',trial,step,ms,'ms')
+                          page.wait_for_timeout(7100)
+                  except Error as exc:
+                      issues.append(type(exc).__name__)
+                      print('[incomplete]',trial,step,type(exc).__name__)
+                  finally:
+                      page.close()
+              browser.close()
+          for step, samples in timings.items():
+              if samples:
+                  print('[result]',step,'count',len(samples),'median',statistics.median(samples),
+                        'max',max(samples),'under 5s',sum(t<5000 for t in samples))
+          if len(timings['start'])!=5 or len(timings['next'])!=10 or issues:
+              raise SystemExit('Incomplete playback or unexpected page errors')
+          if max(timings['start'])>=5000:
+              print('::warning::At least one cold start exceeded five seconds.')
+          if max(timings['next'])>=5000:
+              print('::warning::At least one channel switch exceeded five seconds.')
+          PY
