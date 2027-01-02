@@ -14,6 +14,32 @@ The [Desktop preview](PocketReplay.Desktop/README.md) is unsigned and requires 6
 
 If you change the shared updater, run `python desktop/windows/sync_launcher.py` to refresh the standalone command file. Update the version in `PocketReplay.Desktop.csproj`, the manifest and the Desktop README together. The app URL and window title use the assembly version. Make sure the hosted player accepts the new Desktop version. Push the Desktop changes to `main`. The [Windows workflow](../../.github/workflows/pocketreplay-desktop.yml) tests the build, then publishes the ZIP and its SHA-256 checksum under a versioned pre-release. It leaves existing releases intact. If a network outage interrupts the playback check, rerun the failed job after service returns.
 
+## PocketReplay TV and player controls
+
+The 1.0.0 update delivers the four planned feature sets together. Open **Games** or **Shows** to find **TV** and the settings icon. The ticker stays on when the ribbon and controls fade. The right edge of the picture opens the current game's box score after a short hover. Move back to the picture to dismiss it. Press **B** to pin the preview and **B** again to close it. Touch and narrow windows can use the existing **B** button.
+
+### 0.8.0 playback
+
+- PocketReplay remembers an unfinished video, the elapsed time and the queue in this profile. At launch it fetches fresh listings, skips finished items and seeks only in a matching cut. Missing or unavailable media can prevent resuming. Switch off **Resume unfinished videos** in settings for a fresh start.
+- Press **J** or **L** to jump by ten seconds. You can also select the elapsed or total time. Double-tap the left or right side of direct video. YouTube handles touches inside its own player.
+- **Up next** appears during the last five seconds if another item is queued. **Skip** removes the upcoming item from the session without marking it watched.
+- A stalled player gets a bounded retry. Game recaps can use a verified source for the same game. An explicitly selected show stays on that program. YouTube’s separate Watch page controls its own time and playback.
+
+### 0.9.0 Windows controls
+
+Open settings for **Gaming mode**, **Global shortcuts**, **Always on top** and Xeneon Edge placement. Windows-specific options require Desktop 1.0.0. See the [shortcut list and placement options](PocketReplay.Desktop/README.md#windows-controls).
+
+### 0.10.0 favorites, bookmarks and ticker
+
+- Open **TV** to choose favorite teams from the current Games date and league. Tap the bookmark beside a game or show, or press **W** during playback. Find it under **TV → Watch later**. A bookmark saves a reference. Availability still depends on the publisher.
+- Hover to pause the ticker or drag to revisit an earlier item. Select a score for stats or a headline for the article panel. Public ESPN articles can include the full text. Other stories show the available brief and source. Settings control ticker speed, type size, leagues and scores.
+
+### 1.0.0 PocketReplay TV
+
+Press **V** or open **Games → TV**. Select **Play TV** to start. TV checks today and yesterday for unwatched favorites, verified commentary and NBA Nightly, then other game highlights. Top plays and studio segments follow. When those run out, TV checks earlier games up to seven days back. Refreshes update the upcoming queue without cutting off the current video. While caught up, TV checks again every two minutes, or every four minutes in Gaming mode. **Stop TV** leaves the current video in the regular player.
+
+TV is optional and remembers its setting locally. It uses in-app playback only, skips unavailable programs and never opens a Watch page or external window automatically. Desktop TV also checks ESPN studio feeds. If you want to watch an episode that requires a Watch page, choose it directly under **Shows**.
+
 ## Classic launcher
 
 Open [Start Sports Big Board.cmd](Start%20Sports%20Big%20Board.cmd) on GitHub and choose **Download raw file**. Save it in a writable folder and double-click it in File Explorer. If you have an older launcher, replace the file in the same location once. Your existing shortcut will keep working.

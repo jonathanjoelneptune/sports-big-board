@@ -136,7 +136,7 @@
   window.addEventListener('sbb:gold-storage',()=>linkScores(rows,true));
   function chapterFor(g){
     const item=linked.get(g);
-    return item&&allowed(item)?item:null;
+    return item&&allowed(item)&&(nightlyEpisode(item.episode)||catalog.isApproved(item.episode,item.clip))?item:null;
   }
   function scoreAction(g){
     const item=chapterFor(g);
@@ -144,11 +144,12 @@
     const gold=item.gold&&catalog.isApproved(item.episode,item.clip);
     const button=make('button',gold?'Gold':'Nightly');
     button.className='nightly-play';
-    const label=(watched(item)?'Replay':'Play')+' NBA Nightly Recap · '+item.title+' · '+duration(item.seconds);
+    const label=(watched(item)?'Replay':'Play')+' '+item.source+' · '+item.title+' · '+duration(item.seconds);
     button.title=label;
     button.setAttribute('aria-label',label);
     button.onclick=()=>{
       PocketStage.start([item],0,false,'embed');
+      window.PocketTV?.manual();
       desk.focus({preventScroll:true});
     };
     return button;
@@ -241,6 +242,7 @@
       }
       status.dataset.direct='available';
       PocketStage.start([playable],0);
+      window.PocketTV?.manual();
       return;
     }
     if(!inWindow&&denied(item)){
@@ -249,6 +251,7 @@
       return;
     }
     PocketStage.start(items.slice(),items.indexOf(item),inWindow);
+    window.PocketTV?.manual();
   }
   function row(item,items){
     const action=make('button','');
@@ -276,7 +279,7 @@
     action.onclick=()=>choose(item,items,inWindow);
     action.setAttribute('aria-label',(inWindow&&!desktop?'Open show window for ':'Play ')+item.title+', '+label.textContent);
     action.prepend(info);
-    return action;
+    return window.PocketLife?.showTools(action,item)||action;
   }
   // Group the league's actual show and its own bounded game segments.
   // Selecting a game queues only that broadcast's chapters, in program order.
@@ -384,6 +387,51 @@
     load();
   });
   retry.onclick=()=>load(true);
+  // Rebuild saved queues from publisher IDs. Never play a URL from storage.
+  async function listing(ref,signal){
+    if(ref.kind==='espn')return desktop?(await PocketESPN.list(signal)).items:[];
+    if(ref.kind==='top'){
+      const dates=Array.isArray(ref.order)?[ref.date,shiftDay(ref.date,-1)]:[ref.date];
+      const groups=await Promise.allSettled(dates.flatMap(date=>[true,false].map(type=>collections(date,type,false,signal))));
+      return groups.flatMap(r=>r.value||[]);
+    }
+    const period=ref.period==='week'?'week':'day';
+    const dates=period==='week'?['']:ref.order?.length>1?[ref.date,'']:[ref.date];
+    const groups=await Promise.allSettled(dates.map(async date=>
+      hosted(await catalog.list(date,period,'ALL'),ref.kind)));
+    signal.throwIfAborted();
+    const source=groups.flatMap(r=>r.value||[]);
+    if(!source.some(x=>x.clipId===ref.clipId)&&ref.kind==='commentary'){
+      const extra=await catalog.list(ref.date,'game','ALL');
+      source.push(...hosted(extra,'commentary'));
+    }
+    return source;
+  }
+  async function programming(signal){
+    const dates=[day(),day(-1)];
+    const tasks=dates.flatMap(date=>[true,false].map(type=>collections(date,type,false,signal)));
+    for(const period of ['day','week']){
+      tasks.push(catalog.list('',period,'ALL',{background:true}).then(data=>
+        [...hosted(data,'studio'),...hosted(data,'commentary')]));
+    }
+    if(desktop)tasks.push(PocketESPN.list(signal).then(r=>r.items));
+    const result=await Promise.allSettled(tasks);
+    signal.throwIfAborted();
+    return result.flatMap(r=>r.value||[]).filter(allowed);
+  }
+  // TV may rank approved commentary ahead of an ordinary game source.
+  // Approval never broadens a chapter to an entire episode.
+  async function gold(slate,signal){
+    if(!slate.some(g=>g.final))return;
+    const date=slate[0].date;
+    const data=await catalog.list(date,'game','ALL',{background:true});
+    signal.throwIfAborted();
+    for(const item of hosted(data,'commentary')){
+      if(!item.gold||!allowed(item)||nightlyEpisode(item.episode))continue;
+      const g=matchGame(slate,item.clip);
+      if(g&&!linked.has(g))linked.set(g,item);
+    }
+  }
   window.PocketShows=Object.freeze({
     open:()=>load(),close(){controller?.abort();controller=null},
     browseESPN(){
@@ -392,7 +440,7 @@
       drawer(true,null,true);
       root.querySelector('[data-show-kind=espn]').focus({preventScroll:true});
     },
-    allowed,candidates,linkScores,chapterFor,scoreAction,nightlyChapters,matchGame,
+    allowed,candidates,linkScores,chapterFor,scoreAction,nightlyChapters,matchGame,listing,programming,gold,
     rememberFailure(item,code){
       if(code===100)removed.set(item.physical,Date.now()+900000);
       if([101,150].includes(code))failed.set(item.physical,Date.now()+900000);

@@ -10,6 +10,8 @@
   <link rel="stylesheet" href="player.css?v=0.7.7">
   <link rel="stylesheet" href="shows.css?v=0.7.7">
   <link rel="stylesheet" href="details.css?v=0.3.0">
+  <link rel="stylesheet" href="life.css?v=1.0.0">
+  <link rel="stylesheet" href="ticker-tools.css?v=1.0.0">
 </head>
 <body>
 <main id="desk" tabindex="-1" aria-label="PocketReplay">
@@ -19,6 +21,10 @@
     <video id="showVideo" playsinline preload="none" aria-label="Show"></video>
     <div id="tube" hidden></div>
   </div>
+  <button id="boxEdge" tabindex="-1" aria-label="Preview box score" aria-controls="details"></button>
+  <aside id="upNext" hidden aria-live="polite">
+    <span>Up next</span><strong></strong><button id="skipNext" title="Remove the next item from this lineup">Skip</button>
+  </aside>
   <button class="wake" id="wakeScores" aria-label="Show score ribbon" aria-controls="ribbon"></button>
   <section id="ribbon" aria-label="Score ribbon" hidden>
     <div class="filters">
@@ -102,6 +108,10 @@
         <div class="browse-tabs" role="group" aria-label="Browse">
           <button id="gamesTab" aria-pressed="true" aria-controls="schedule">Games</button>
           <button id="showsTab" aria-pressed="false" aria-controls="shows">Shows</button>
+          <button id="tvTab" aria-pressed="false" aria-controls="tvPane">TV</button>
+          <button id="optionsTab" aria-label="Settings" title="Settings" aria-pressed="false" aria-controls="optionsPane">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h8m5 0h3M4 12h3m5 0h8M4 18h10m5 0h1"/><circle cx="14.5" cy="6" r="2.4"/><circle cx="9.5" cy="12" r="2.4"/><circle cx="16.5" cy="18" r="2.4"/></svg>
+          </button>
         </div>
         <button id="close" autofocus aria-label="Close browser" title="Close (Esc)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
       </header>
@@ -125,6 +135,37 @@
         <div id="rows" role="region" aria-label="Games by league" tabindex="0"></div>
       </section>
       <section id="shows" hidden aria-label="Shows"></section>
+      <section id="tvPane" class="life-pane" hidden aria-label="PocketReplay TV">
+        <div class="tv-head"><div><h2>PocketReplay TV</h2><p id="tvStatus" role="status"></p></div>
+          <button id="tvSwitch" aria-pressed="false">Play TV</button></div>
+        <div id="tvList"></div>
+        <h3>Watch later</h3>
+        <div id="laterList"></div>
+        <h3>Favorite teams</h3>
+        <div id="teamList"></div>
+      </section>
+      <section id="optionsPane" class="life-pane" hidden aria-label="Settings">
+        <h3>Playback</h3>
+        <label>Resume unfinished videos<input id="remember" type="checkbox"></label>
+        <label>Show Up Next in the last five seconds<input id="previewNext" type="checkbox"></label>
+        <label>Preview box score on right-edge hover<input id="hoverBox" type="checkbox"></label>
+        <label>Gaming mode<input id="gaming" type="checkbox"></label>
+        <p>Reduce animation and background refreshes. Prefer 720p when the same recap offers multiple resolutions.</p>
+        <div id="windowsOptions" hidden>
+          <h3>Windows</h3>
+          <label>Xeneon Edge position<select id="placement">
+            <option value="auto">Automatic</option><option value="left">Left half</option><option value="right">Right half</option>
+            <option value="full">Full display</option><option value="free">Free</option>
+          </select></label>
+          <label>Always on top<input id="topmost" type="checkbox"></label>
+          <label>Global shortcuts<input id="keys" type="checkbox"></label>
+          <p>Hold Ctrl + Alt and press Space to play or pause, ← or → to change videos, ↑ or ↓ for volume, M to mute, or J to replay 10 seconds.</p>
+          <p id="nativeStatus" role="status"></p>
+        </div>
+        <h3>Ticker</h3><div id="tickerOptions"></div>
+        <h3>Shortcuts</h3>
+        <p>J and L jump 10 seconds. Double-tap the left or right side of a direct video, or select the elapsed or total time. B pins the box score. V opens TV. W saves the current video.</p>
+      </section>
       <a id="link" href="../../index.html" target="_blank" rel="noopener">Open Sports Big Board
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5H7M19 5v12"/></svg>
       </a>
@@ -135,16 +176,19 @@
 <script src="../../api-runtime.js"></script>
 <script src="../../architecture/game-center-contract.js?v=0.3.0" data-skip-prewarm></script>
 <script src="../../architecture/game-center-linescore.js?v=0.3.0"></script>
-<script src="player.js?v=0.7.7"></script>
+<script src="player.js?v=1.0.0"></script>
 <script src="../../architecture/hosted-catalog.js?v=0.7.5"></script>
 <script src="../chapter-review.js?v=5.5.0"></script>
-<script src="youtube.js?v=0.7.5"></script>
+<script src="youtube.js?v=1.0.0"></script>
 <script src="show-window.js?v=0.6.0"></script>
-<script src="desktop.js?v=0.7.4"></script>
-<script src="program-player.js?v=0.7.7"></script>
-<script src="espn.js?v=0.7.1"></script>
-<script src="shows.js?v=0.7.6"></script>
-<script src="details.js?v=0.3.1"></script>
-<script src="../../architecture/key-info-current-v520.js?v=0.4.0" data-ticker-file="../../data/sports-ticker.json"></script>
+<script src="desktop.js?v=1.0.0"></script>
+<script src="program-player.js?v=1.0.0"></script>
+<script src="espn.js?v=1.0.0"></script>
+<script src="shows.js?v=1.0.0"></script>
+<script src="details.js?v=1.0.0"></script>
+<script src="tv.js?v=1.0.0"></script>
+<script src="life.js?v=1.0.0"></script>
+<script src="ticker-tools.js?v=1.0.0"></script>
+<script src="../../architecture/key-info-current-v520.js?v=1.0.0" data-ticker-file="../../data/sports-ticker.json"></script>
 </body>
 </html>

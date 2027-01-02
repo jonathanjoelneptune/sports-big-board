@@ -242,7 +242,50 @@
     }
   }
 
-  function open(g,trigger=document.activeElement){
+  // Only a hover preview dismisses itself. Button, touch and keyboard
+  // selections keep the existing modal behavior, even with the mouse away.
+  const edge=$('boxEdge');
+  let preview=false,enter,exit;
+  function pin(){
+    if(!preview||!dialog.open)return false;
+    preview=false;
+    clearTimeout(exit);
+    return true;
+  }
+  function leaveEdge(){clearTimeout(enter)}
+  function dismiss(){
+    leaveEdge();
+    clearTimeout(exit);
+    if(preview&&dialog.open)dialog.close();
+  }
+  edge.onpointerenter=e=>{
+    if(e.pointerType!=='mouse'||e.buttons)return;
+    const g=currentGame();
+    if(!g)return;
+    enter=setTimeout(()=>{
+      if(edge.matches(':hover')&&currentGame()===g&&!desk.querySelector('dialog[open]'))open(g,desk,true);
+    },250);
+  };
+  edge.onpointerleave=leaveEdge;
+  edge.onclick=()=>{
+    leaveEdge();
+    if(!dialog.open&&currentGame())open(currentGame(),desk);
+    else pin();
+  };
+  // Modal backdrops target the dialog itself. Test coordinates to detect
+  // leaving the panel, including when a cross-origin iframe sits beneath it.
+  document.addEventListener('pointermove',e=>{
+    if(!preview||!dialog.open||e.pointerType!=='mouse')return;
+    const b=dialog.getBoundingClientRect();
+    if(e.clientX>=b.left&&e.clientY>=b.top){clearTimeout(exit);exit=0}
+    else if(!exit)exit=setTimeout(dismiss,170);
+  },true);
+  document.documentElement.addEventListener('pointerleave',dismiss);
+  window.addEventListener('blur',dismiss);
+  function open(g,trigger=document.activeElement,temporary=false){
+    leaveEdge();
+    clearTimeout(exit);exit=0;
+    preview=temporary;
     if(current)cancel(current);
     const s=current={g,event:eventFor(g),trigger,view:'box',retries:0};
     if(!dialog.open)dialog.showModal();
@@ -260,6 +303,7 @@
   dialog.onclose=()=>{
     if(dialog.open||!current)return;
     const {trigger,g}=current;
+    clearTimeout(exit);exit=0;preview=false;
     cancel(current);
     current=null;
     body.replaceChildren();
@@ -274,5 +318,7 @@
   document.addEventListener('visibilitychange',()=>{
     if(!document.hidden&&dialog.open&&current&&!current.request&&!gameState(current).final)load(current);
   });
-  window.PocketDetails=Object.freeze({open});
+  window.PocketDetails=Object.freeze({open,pin,sync(){
+    if(preview&&current?.g!==currentGame())dismiss();
+  }});
 })();

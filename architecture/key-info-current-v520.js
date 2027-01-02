@@ -13,8 +13,6 @@
   const VERSION='5.5.0';
   const REFRESH_MS=20*60*1000;
   const CACHE_KEY='sbb.sports-ticker.a4-json.v1';
-  const TUNING_KEY='sbb.sports-ticker.tuning.v528';
-  const LEGACY_TUNING_KEYS=['sbb.sports-ticker.tuning.v527'];
   const CACHE_MAX_AGE=24*60*60*1000;
   const MAX_ROWS=150;
   const DUPLICATE_PREFIX=48;
@@ -23,6 +21,9 @@
   const CONTENTS_URL='https://api.github.com/repos/jonathanjoelneptune/sports-big-board/contents/data/sports-ticker.json?ref=main';
   const embeddedFile=document.currentScript?.dataset?.tickerFile;
   const host=embeddedFile?document.getElementById('ticker'):null;
+  const player=host&&window.PocketTicker;
+  const TUNING_KEY=player?'pocket.ticker.tuning':'sbb.sports-ticker.tuning.v528';
+  const LEGACY_TUNING_KEYS=player?['sbb.sports-ticker.tuning.v528','sbb.sports-ticker.tuning.v527']:['sbb.sports-ticker.tuning.v527'];
   const LOCAL_JSON_URL=embeddedFile||'data/sports-ticker.json';
   const VM_JSON_URL='/api/ticker/edition';
   // v5.5.0 release-verifier compatibility: the browser no longer owns OpenAI
@@ -38,7 +39,7 @@
   // PocketReplay has a fixed, larger single-line strip. Keep the board's
   // own defaults and any explicitly saved scroll speed.
   const DEFAULT_TUNING=Object.freeze({height:host?44:40,fontSize:host?18:10.5,lines:1,speed:host?30:20,gap:18});
-  const LIMITS=Object.freeze({height:[32,72],fontSize:[8,18],lines:[1,2],speed:[4,60],gap:[0,48]});
+  const LIMITS=Object.freeze({height:[32,72],fontSize:player?[14,24]:[8,18],lines:[1,2],speed:[4,60],gap:[0,48]});
 
   const state={
     installed:false,renders:0,refreshes:0,cachePaints:0,lastRefreshAt:0,lastCount:0,lastError:'',source:'',
@@ -49,11 +50,11 @@
     maxRows:MAX_ROWS,refreshMs:REFRESH_MS,engine:'COMPOSITOR_WAAPI_LOOP',mainThreadPerFrame:false,forcedLayoutReadsPerFrame:0
   };
 
-  let tuning=loadTuning();
   let refreshTimer=0;
   let inflight=null;
   let manualInflight=null;
   let currentRows=[];
+  let displayRows=[];
   let currentSource='';
   let conveyorGroup=null;
   let cycleGroup=null;
@@ -72,6 +73,7 @@
   const categoryClass=row=>category(row).toLowerCase().replace(/[^a-z0-9_-]+/g,'-');
   const rowKey=row=>[clean(row?.id||row?.eventId||row?.gameId||row?.tickerKey||row?.sourceUrl||row?.externalUrl),norm(rowTitle(row)),category(row)].join('|');
   const clamp=(value,min,max)=>Math.max(min,Math.min(max,Number(value)));
+  let tuning=loadTuning();
 
   function normalizeTuning(raw={}){
     return {
@@ -184,11 +186,12 @@
   function cachedSnapshot(){return readCache()||{savedAt:0,source:'',meta:{},data:[]};}
   function saveRows(rows,source='',savedAt=Date.now(),meta={}){rows=dedupe(rows);if(!rows.length)return;try{localStorage.setItem(CACHE_KEY,JSON.stringify({savedAt:Number(savedAt)||Date.now(),source,meta,data:rows}));}catch(_){} }
   function updateAgeLabel(){
-    const label=document.getElementById('keyInfoState'),count=currentRows.length;
+    const label=document.getElementById('keyInfoState'),count=player?displayRows.length:currentRows.length;
     const age=Date.now()-Date.parse(state.checkedAt||state.generatedAt);
     state.stale=age>60*60*1000;
     if(!label)return;
     label.textContent=count?(state.stale?'Feed delayed':`${count} update${count===1?'':'s'}`):(state.lastError||state.stale?'Awaiting news':'Loading…');
+    if(player&&!count&&currentRows.length)label.textContent='Filtered';
     label.title=Number.isFinite(age)?`Sources checked ${new Date(state.checkedAt||state.generatedAt).toLocaleString()}`:'';
   }
   function expireOldStories(){
@@ -206,6 +209,7 @@
     const type=category(row).replace(/_/g,' '),source=clean(row?.sourceLabel||row?.source||'Sports Ticker A4'),league=clean(row?.league||'SPORT');
     if(host)btn.dataset.league=league;
     btn.innerHTML='<span class="key-info-type"></span><strong></strong><small></small>';btn.querySelector('.key-info-type').textContent=type;btn.querySelector('strong').textContent=rowTitle(row);btn.querySelector('small').textContent=`${league} • ${source}`;btn.title=`${type} • ${league} • ${source}\n${rowTitle(row)}`;
+    if(player){player.bind(btn,row);return btn;}
     const href=clean(row?.externalUrl||row?.sourceUrl);if(/^https?:\/\//i.test(href)&&(!duplicate||host))btn.addEventListener('click',()=>window.open(href,'_blank','noopener'));
     return btn;
   }
@@ -250,7 +254,7 @@
       const stride=items[i].getBoundingClientRect().width+parseFloat(getComputedStyle(items[i]).marginRight);
       if(!(stride>0))return;
       remaining-=stride;
-      prefix.appendChild(makeItem(currentRows[i],{duplicate:true}));
+      prefix.appendChild(makeItem(displayRows[i],{duplicate:true}));
     }
     let offset=animationProgress()*cycleWidth;
     if(anchor){
@@ -271,17 +275,21 @@
     if(width<target&&currentRows.length){const repeats=Math.min(48,Math.max(0,Math.ceil(target/Math.max(1,width))-1));const fragment=document.createDocumentFragment();for(let repeat=0;repeat<repeats;repeat++)for(const row of currentRows)fragment.appendChild(makeItem(row,{duplicate:true}));cycleGroup.appendChild(fragment);width=cycleGroup.getBoundingClientRect().width;}
     cycleWidth=Math.max(1,width);state.geometryBuilds++;const prefix=document.createElement('div');prefix.className='sbb-sports-ticker-prefix';prefix.setAttribute('aria-hidden','true');const primaryNodes=[...cycleGroup.children],dupCount=Math.min(DUPLICATE_PREFIX,primaryNodes.length);for(let i=0;i<dupCount;i++)prefix.appendChild(primaryNodes[i].cloneNode(true));conveyorGroup.appendChild(prefix);startCompositorAnimation(progress);
   }
-  function renderOwned(rows,source='',{newRows=[],restart=true,progress=0}={}){
+  function renderOwned(rows,source='',{newRows=[],restart=true,progress=0,resetPosition=false}={}){
     rows=dedupe(rows);const track=document.getElementById('keyInfoTrack');if(!track){currentRows=rows;setState(rows.length,source);return rows;}
-    if(!rows.length){stopAnimation();conveyorGroup=null;cycleGroup=null;cycleWidth=0;currentRows=[];track.innerHTML='<div class="key-info-empty">Waiting for current sports news.</div>';setState(0,source);return [];}
-    const anchor=host?playerAnchor(track,rows):null;
-    currentRows=rows;currentSource=source||currentSource;stopAnimation();
+    // PocketReplay may filter or interleave scores. The original edition is
+    // still the only input to freshness checks, change detection and storage.
+    currentRows=rows;currentSource=source||currentSource;
+    displayRows=player?player.compose(rows):rows;
+    if(!displayRows.length){stopAnimation();conveyorGroup=null;cycleGroup=null;cycleWidth=0;track.innerHTML='<div class="key-info-empty">Waiting for current sports news.</div>';if(player&&rows.length)track.firstChild.textContent='No updates for the selected leagues.';setState(0,source);return rows;}
+    const anchor=host&&!resetPosition?playerAnchor(track,displayRows):null;
+    stopAnimation();
     const group=document.createElement('div');
     group.className='sbb-sports-ticker-conveyor';
     group.dataset.sbbSportsTickerOwner=VERSION;
     const cycle=document.createElement('div');
     cycle.className='sbb-sports-ticker-cycle';
-    for(const row of rows)cycle.appendChild(makeItem(row));
+    for(const row of displayRows)cycle.appendChild(makeItem(row));
     group.appendChild(cycle);
     track.replaceChildren(group);
     conveyorGroup=group;cycleGroup=cycle;cycleWidth=0;
@@ -306,7 +314,7 @@
     const lines=document.getElementById('sportsTickerLines');if(lines)lines.value=String(tuning.lines);const summary=document.getElementById('sportsTickerTuningSummary');if(summary)summary.textContent=tuningSummary();const pause=document.getElementById('sportsTickerPauseBtn');if(pause)pause.textContent=userPaused?'RESUME TICKER':'PAUSE TICKER';
   }
   function applyTuningCss(persist=true){tuning=normalizeTuning(tuning);const root=document.documentElement;root.style.setProperty('--sbb-ticker-height',`${tuning.height}px`);root.style.setProperty('--sbb-ticker-font-size',`${tuning.fontSize}px`);root.style.setProperty('--sbb-ticker-gap',`${tuning.gap}px`);root.dataset.sbbTickerLines=String(tuning.lines);if(persist)saveTuning();syncDevControls();try{window.dispatchEvent(new CustomEvent('sbb:sports-ticker-tuning',{detail:{...tuning}}));}catch(_){}return {...tuning};}
-  function scheduleGeometryRebuild(){clearTimeout(geometryTimer);geometryTimer=setTimeout(()=>{if(currentRows.length)renderOwned(currentRows,currentSource,{restart:true});},110);}
+  function scheduleGeometryRebuild(){clearTimeout(geometryTimer);geometryTimer=setTimeout(()=>{if(displayRows.length)renderOwned(currentRows,currentSource,{restart:true});},110);}
   function setTuning(patch={}){const before={...tuning};tuning=normalizeTuning({...tuning,...patch});applyTuningCss(true);const geometryChanged=before.fontSize!==tuning.fontSize||before.lines!==tuning.lines||before.gap!==tuning.gap;if(geometryChanged)scheduleGeometryRebuild();else if(before.speed!==tuning.speed&&tickerAnimation){const p=animationProgress();startCompositorAnimation(p);}return {...tuning};}
   function resetTuning(){tuning={...DEFAULT_TUNING};userPaused=false;applyTuningCss(true);scheduleGeometryRebuild();return {...tuning};}
   function bindPauseControls(){const track=document.getElementById('keyInfoTrack');if(!track||track.dataset.sbbTickerPauseBound==='1')return;track.dataset.sbbTickerPauseBound='1';
@@ -443,7 +451,7 @@
       host.addEventListener('ticker-visibility',()=>{
         if(!host.hidden){
           refreshVisible();
-          if(currentRows.length&&!cycleWidth)fitPlayerLoop(track);
+          if(displayRows.length&&!cycleWidth)fitPlayerLoop(track);
         }
         syncAnimationPause();
       });
@@ -457,6 +465,7 @@
   }
 
   const apiObject=Object.freeze({
+    ...(player?{refreshPlayerView:(resetPosition=false)=>{if(state.installed)renderOwned(currentRows,currentSource,{resetPosition})}}:{}),
     version:VERSION,name:'SPORTS_TICKER',source:'A4_JSON',refresh,manualRefresh,setTuning,resetTuning,ensureDevUtility,tuning:()=>({...tuning}),pause:()=>{userPaused=true;syncAnimationPause();},resume:()=>{userPaused=false;syncAnimationPause();},
     render:rows=>{const merged=mergeEdition(rows);return renderOwned(merged.rows,'API',{newRows:merged.newRows,restart:true});},rows:()=>currentRows.slice(),snapshot:()=>({...state,currentCount:currentRows.length,currentSource,paused:shouldPause(),tuning:{...tuning},cycleWidth,animationDuration})
   });

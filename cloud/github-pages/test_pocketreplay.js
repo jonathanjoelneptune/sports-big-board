@@ -468,7 +468,7 @@ function slate(date){
     await openShows();
     await click('[data-show-kind="nightly"]');
     await $('#show-list .nightly[open]').waitFor();
-    assert.equal(await $('#show-list .nightly[open] button').count(),2);
+    assert.equal(await $('#show-list .nightly[open] .show-play').count(),2);
     await shot('nightly');
     await click('#windowMode');
     await watchPopup('Spurs vs Nuggets','https://www.youtube.com/watch?v=reserve0001&t=15s');
@@ -553,6 +553,9 @@ function slate(date){
     await click('#close');
     await returnGame();
 
+    // Test clean startup and watched history independently of per-video resume.
+    await page.keyboard.press('g');await click('#optionsTab');
+    await $('#remember').uncheck();await click('#close');
     // Simulate Dec 31 -> Jan 1 local time without waiting for midnight.
     await page.clock.setFixedTime(new Date('2027-01-01T07:59:55Z'));
     await page.reload();

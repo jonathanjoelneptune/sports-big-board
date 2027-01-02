@@ -1,5 +1,5 @@
 'use strict';
-// Only the viewer's explicit ESPN selection fetches metadata. Each segment
+// ESPN browsing, requested playback and opt-in TV fetch metadata. Each segment
 // plays at the publisher URL. No video downloads, relays or substitutions.
 (() => {
   const feeds=['football/nfl','basketball/nba','baseball/mlb','football/college-football'];

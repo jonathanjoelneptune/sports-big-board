@@ -4,7 +4,7 @@
 (() => {
   const bridge=window.chrome?.webview;
   const version=new URLSearchParams(location.search).get('desktop');
-  if(!bridge||window.top!==window||!['0.7.0','0.7.1','0.7.2','0.7.3','0.7.4'].includes(version))return;
+  if(!bridge||window.top!==window||!['0.7.0','0.7.1','0.7.2','0.7.3','0.7.4','1.0.0'].includes(version))return;
   const surface=$('show-stage');
   let current=null,serial=0,frame=0,previous='';
   function send(message){bridge.postMessage(message)}
@@ -39,8 +39,32 @@
     layout();
     return true;
   }
+  // The native shell only owns fixed hotkeys. All playback, volume and
+  // queue changes use the same handlers as the visible player.
+  let keysEnabled=false;
+  function configure({gaming,keys,placement,topmost}={}){
+    const layout=['auto','left','right','full','free'].includes(placement)?placement:'auto';
+    keysEnabled=keys===true;
+    send(['configure',1,+(gaming===true),+keysEnabled,layout,+(topmost===true)].join('|'));
+  }
   bridge.addEventListener('message',({data})=>{
-    if(typeof data!=='string'||!current)return;
+    if(typeof data!=='string')return;
+    if(version==='1.0.0'&&data.startsWith('desktopStatus|')){
+      window.dispatchEvent(new CustomEvent('pocket-desktop-status',{detail:data.slice('desktopStatus|'.length)}));
+      return;
+    }
+    if(!current&&keysEnabled){
+      switch(data){
+        case 'shortcut|play': $('play').click();break;
+        case 'shortcut|prev': $('prev').click();break;
+        case 'shortcut|next': $('next').click();break;
+        case 'shortcut|mute': $('mute').click();break;
+        case 'shortcut|up': setAudio(+volume.value+5);break;
+        case 'shortcut|down': setAudio(+volume.value-5);break;
+        case 'shortcut|replay': window.PocketLife?.skip(-10);break;
+      }
+    }
+    if(!current)return;
     const [type,token,status]=data.split('|');
     if(type==='state'&&token===String(current.token)&&['ready','failed','blocked','signin'].includes(status)){
       current.report(status);
@@ -82,5 +106,5 @@
     }
     return null;
   }
-  window.PocketDesktop=Object.freeze({open,close,direct,version});
+  window.PocketDesktop=Object.freeze({open,close,direct,version,...(version==='1.0.0'?{configure}:{})});
 })();

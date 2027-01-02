@@ -53,11 +53,17 @@ function readDay(data,date){
       // Never borrow another game's clip, a show, or an unbounded chapter.
       const trusted=final&&plan?.databaseAuthority&&plan.date===date&&plan.league===league&&
         plan.canonicalEventKey===key&&plan.catalogPlayableCount>0;
-      const p=trusted&&[plan.primary,...(Array.isArray(plan.playable)?plan.playable:[])].find(item=>
+      const sources=trusted?[plan.primary,...(Array.isArray(plan.playable)?plan.playable:[])].filter(item=>
         item?.verifiedPlayable&&!item.externalOnly&&!item.hostedEpisode&&!item.hostedChapter&&!item.youtubeId&&
         item.mediaScope==='GAME'&&item.canonicalEventKey===key&&String(item.scoreEventId||item.eventId||item.matchId)===id&&
-        directURL(item.mediaUrl));
+        !item.revoked&&!item.disabled&&item.runtimeCatalogState!=='FAILED'&&
+        (!item.verifiedUntil||Date.parse(item.verifiedUntil)>Date.now())&&directURL(item.mediaUrl)):[];
+      const first=sources[0];
+      // Only switch resolutions for a verified copy of the very same media.
+      const p=window.PocketLife?.gaming&&first?.mediaId&&sources.find(x=>
+        x.mediaId===first.mediaId&&Number(x.height||x.videoHeight)===720)||first;
       if(p){
+        g.alternate=sources.find(x=>directURL(x.mediaUrl)!==directURL(p.mediaUrl));
         g.url=directURL(p.mediaUrl);
         const media=new URL(g.url);
         g.clipId=key+'|'+media.origin+media.pathname;
@@ -96,6 +102,7 @@ function team(name,logo,winner){
 // Cards and the Games drawer use the same filtered slate. Only an explicit
 // Play changes the active date/league queue, never a refresh or a filter.
 const cards=$('cards'), ribbon=$('ribbon'), ticker=$('ticker'), volume=$('volume');
+const skippedGames=new Set();
 let queueLeague='',leagueFilter='', dayMessage='',lastUpdate=0;
 // Date + matchup + media path distinguishes an updated clip for the same game.
 // Discard query parameters so rotating CDN signatures never become history.
@@ -136,15 +143,18 @@ window.addEventListener('storage',event=>{
 });
 function restartDay(clips,league){
   if(!clips.length)return;
+  skippedGames.clear();
   setWatched(clips[0].date,clips.concat(clips.map(nightlyFor).filter(Boolean)),false);
   selectedByUser=true;
   queueLeague=league;
   games=clips;
   select(0);
+  window.PocketTV?.manual();
   if(queue.open)drawer(false,desk);
 }
 $('restartDay').onclick=()=>restartDay(visibleGames().filter(playableGame),leagueFilter);
 $('restartFinished').onclick=()=>restartDay(games,queueLeague);
+function rankGames(slate){return window.PocketLife?.rank(slate)||slate}
 function visibleGames(){
   return leagueFilter?rows.filter(g=>g.league===leagueFilter):rows;
 }
@@ -168,17 +178,20 @@ function openStats(g,trigger){
   reveal();
 }
 function watch(g,e){
-  const playable=visibleGames().filter(playableGame);
+  const playable=rankGames(visibleGames().filter(playableGame));
   const next=playable.indexOf(g);
   if(next<0)return;
   selectedByUser=true;
   queueLeague=leagueFilter;
+  skippedGames.clear();
   games=playable;
   select(next);
+  window.PocketTV?.manual();
   if(queue.open)drawer(false,e.detail?desk:list);
 }
 function currentGame(){return stage()?stage().game:games[pos]}
 function markCurrent(follow=false){
+  window.PocketDetails?.sync();
   const current=currentGame();
   for(const row of document.querySelectorAll('.match,.score-card')){
     const selected=!!current&&rowsDate===current.date&&row.dataset.key===current.key;
@@ -227,7 +240,7 @@ function scoreEntry(g,compact){
     main.setAttribute('aria-haspopup','dialog');
     main.onclick=()=>openStats(g,main);
   }
-  main.setAttribute('aria-label',[nightly?'Play NBA Nightly Recap':g.url?(watched(g)?'Replay watched game':'Play'):'Game stats',g.league,g.away,g.x,g.home,g.y,status.textContent].join(' '));
+  main.setAttribute('aria-label',[nightly?'Play '+nightlyFor(g).source:g.url?(watched(g)?'Replay watched game':'Play'):'Game stats',g.league,g.away,g.x,g.home,g.y,status.textContent].join(' '));
   details.className='game-stats';
   details.title='Stats · '+matchup;
   details.setAttribute('aria-label',details.title);
@@ -236,6 +249,7 @@ function scoreEntry(g,compact){
   details.onclick=()=>openStats(g,details);
   entry.append(main,details);
   if(nightly)entry.insertBefore(nightly,details);
+  if(!compact)window.PocketLife?.gameTools(entry,g);
   return entry;
 }
 function drawEntries(container,slate,compact){
@@ -305,9 +319,9 @@ $('stats').onclick=()=>{
 };
 function scheduleRefresh(){
   clearTimeout(refreshTimer);
-  if(!document.hidden&&!requested&&rowsDate===day()&&(queue.open||!ribbon.hidden||!games.length))
+  if(!window.PocketTV?.enabled&&!document.hidden&&!requested&&rowsDate===day()&&(queue.open||!ribbon.hidden||!ticker.hidden||!games.length))
     refreshTimer=setTimeout(()=>loadDay(rowsDate),Math.max(1000,
-      (document.hasFocus()||queue.open?60000:120000)-(Date.now()-lastUpdate)));
+      (queue.open?60000:window.PocketLife?.gaming?180000:document.hasFocus()?60000:120000)-(Date.now()-lastUpdate)));
 }
 // Resolve the preferred source before starting an NBA game, even if its date
 // is not being browsed. Never replace a running recap with a late response.
@@ -374,6 +388,7 @@ async function loadDay(date,initial=false,snapshot=null){
       const next=snapshot||await fetchSlate(date,controller.signal);
       if(seq!==requestId)return;
       rows=next;dayMessage='';
+      window.PocketTicker?.scores(next,date);
       syncLeagues();
     }catch(_){
       if(seq!==requestId)return;
@@ -382,12 +397,12 @@ async function loadDay(date,initial=false,snapshot=null){
     drawRows();
     stage()?.refreshScores();
     if(!games.length&&!selectedByUser&&!stage()){
-      let playable=visibleGames().filter(playableGame);
+      let playable=rankGames(visibleGames().filter(playableGame));
       // Keep today's live scores visible when yesterday owns the latest recap.
       if(!playable.length&&initial&&date===day()&&!leagueFilter&&!controller.signal.aborted){
         const previous=await fetchSlate(day(-1),controller.signal).catch(()=>[]);
         if(seq!==requestId||selectedByUser||leagueFilter)return;
-        playable=previous.filter(playableGame);
+        playable=rankGames(previous.filter(playableGame));
       }
       if(playable.length&&!stage()){
         queueLeague=leagueFilter;
@@ -404,9 +419,9 @@ async function loadDay(date,initial=false,snapshot=null){
     clearTimeout(timeout);
     if(seq===requestId){
       requested=null;lastUpdate=Date.now();
-      if(!games.length&&!stage()){
+      if(!games.length&&!stage()&&!selectedByUser){
         $('notice').textContent='Open Games to find a recap.';
-        if(initial&&!desk.querySelector('dialog[open]'))drawer(true);
+        if(initial&&!selectedByUser&&!desk.querySelector('dialog[open]'))drawer(true);
       }
       scheduleRefresh();
     }
@@ -484,6 +499,7 @@ for(const [panel,button,defaultOn] of [[ribbon,$('scores'),innerHeight>=480&&inn
 }
 let opener=list;
 function browse(shows){
+  window.PocketLife?.hidePanes();
   $('schedule').hidden=shows;
   $('shows').hidden=!shows;
   $('gamesTab').setAttribute('aria-pressed',String(!shows));
@@ -545,14 +561,15 @@ $('mute').onclick=()=>setAudio(v.muted?loudness:0);
 volume.oninput=()=>setAudio(+volume.value);
 function ui(){
   const show=stage()?.inGameQueue?null:stage(),playing=!paused();
+  const tv=window.PocketTV?.enabled;
   $('play').innerHTML=icon(playing?'<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>':playMark);
   const label=show||games.length?(playing?'Pause':'Play'):'Browse games';
   $('play').title=label+' (Space)';
   $('play').setAttribute('aria-label',label);
-  $('prev').disabled=show?!show.hasPrevious:!games.length;
-  $('next').disabled=show?!show.hasNext:!games.length;
+  $('prev').disabled=tv?!window.PocketTV.previous:show?!show.hasPrevious:!games.length;
+  $('next').disabled=tv?false:show?!show.hasNext:!games.length;
   for(const [id,prefix,key] of [['prev','Previous','←'],['next','Next','→']]){
-    const text=prefix+(show?' show':' game');
+    const text=prefix+(tv?' on TV':show?' show':' game');
     $(id).setAttribute('aria-label',text);
     $(id).title=text+' ('+key+')';
   }
@@ -586,7 +603,50 @@ function watchBuffer(video,stalled){
     stalled();
   },20000);
 }
+// Repeated waiting events and a ready decoder do not prove forward progress.
+function monitorProgress(video,stalled){
+  let last=performance.now(),at=video.currentTime,since=last;
+  function reset(){since=last=performance.now();at=video.currentTime}
+  const events=['seeking','seeked','play','pause','loadstart','ended'];
+  for(const name of events)video.addEventListener(name,reset);
+  document.addEventListener('visibilitychange',reset);
+  const timer=setInterval(()=>{
+    const now=performance.now();
+    if(video.paused||video.ended||document.hidden||now-last>5000||Math.abs(video.currentTime-at)>.08){reset();return}
+    last=now;
+    if(now-since>=15000){reset();stalled()}
+  },1500);
+  return ()=>{
+    clearInterval(timer);
+    for(const name of events)video.removeEventListener(name,reset);
+    document.removeEventListener('visibilitychange',reset);
+  };
+}
+let retries=0,pendingTime=0,alternate=false;
+monitorProgress(v,()=>{if(!stage()&&v.hasAttribute('src'))fail()});
 function fail(){
+  if(stage()||window.PocketTV?.waiting)return;
+  const g=games[pos],own=++serial;
+  clearTimeout(watchdog);
+  if(g?.url&&(retries===0||g.alternate&&!alternate)){
+    pendingTime=v.currentTime||pendingTime;
+    retries++;
+    if(retries>1){
+      alternate=true;
+      pendingTime=0;
+    }
+    loading=true;
+    v.pause();
+    $('notice').textContent=alternate?'Trying another recap for this game…':'Reconnecting…';
+    watchdog=setTimeout(()=>{
+      if(own!==serial||stage()||games[pos]!==g)return;
+      v.removeAttribute('src');v.load();
+      play(true);
+    },600);
+    return;
+  }
+  if(window.PocketTV?.failed())return;
+  retries=0;alternate=false;
   clearTimeout(watchdog);loading=false;v.pause();ui();
   $('notice').textContent='Recap unavailable. Press Play to retry or choose another game.';
 }
@@ -601,12 +661,12 @@ function play(direct=false){
   }
   if(!g.url){fail();return}
   const own=++serial;
-  if(!v.hasAttribute('src')||v.error)v.src=g.url;
+  if(!v.hasAttribute('src')||v.error)v.src=alternate?directURL(g.alternate.mediaUrl):g.url;
   loading=true;$('notice').textContent='Loading recap…';
   clearTimeout(watchdog);
   watchdog=watchBuffer(v,()=>{if(own===serial&&loading&&!stage())fail()});
   v.play().catch(err=>{
-    if(own!==serial||err.name==='AbortError')return;
+    if(own!==serial||err.name==='AbortError'&&v.paused)return;
     if(err.name==='NotAllowedError'){pause();$('notice').textContent='Press Play to start.'}
     else fail();
   });
@@ -615,16 +675,25 @@ function pause(){
   cancelBoundary();
   serial++;clearTimeout(watchdog);loading=false;v.pause();$('notice').textContent='';ui();
 }
-function toggle(){if(stage())stage().toggle();else if(v.paused)play();else pause()}
-function select(n,start=true){
+function toggle(){
+  if(window.PocketTV?.waiting)PocketTV.move();
+  else if(stage())stage().toggle();
+  else if(v.paused)play();
+  else pause();
+}
+function select(n,start=true,at=0,direct=false){
   if(!games.length)return;
   stage()?.leave();
+  window.PocketLife?.change();
+  retries=0;pendingTime=at;alternate=false;
   pos=(n+games.length)%games.length;
   const g=games[pos];pause();v.removeAttribute('src');v.load();
   $('cover').style.opacity=1;
   if(g.img)$('cover').src=g.img;else $('cover').removeAttribute('src');
   paintGame(g);
-  clock();if(start)play();
+  clock();
+  if(start&&at&&!direct&&nightlyFor(g)){pendingTime=0;PocketStage.startGame(g,nightlyFor(g),at)}
+  else if(start)play(direct);
 }
 function paintGame(g){
   $('title').replaceChildren(document.createTextNode(g.away+' '),make('span','at'),document.createTextNode(' '+g.home));
@@ -659,7 +728,13 @@ v.onwaiting=()=>{
   }
 };
 v.onpause=()=>{clock();ui()};
-v.onplay=ui;v.ontimeupdate=tickClock;v.onloadedmetadata=clock;v.oncanplay=clock;
+v.onplay=ui;v.ontimeupdate=tickClock;v.onloadedmetadata=()=>{
+  if(!stage()&&pendingTime>0&&Number.isFinite(v.duration)){
+    if(pendingTime<v.duration-.25)v.currentTime=pendingTime;
+    pendingTime=0;
+  }
+  clock();
+};v.oncanplay=clock;
 // Browsing scores does not change what Next means. Commit a new play queue
 // only after the next date has a verified recap in the selected league.
 let boundary=null;
@@ -669,6 +744,7 @@ function cancelBoundary(){
   $('finish').hidden=true;
 }
 function step(direction){
+  if(window.PocketTV?.enabled){window.PocketTV.move(direction);return}
   if(stage()?.inGameQueue)stage().leave();
   else if(stage()){stage().step(direction);return}
   if(!games.length||boundary)return;
@@ -703,7 +779,7 @@ async function changePlaybackDay(direction,browseOnly=false){
       const fresh=await fetchSlate(current.date,signal);
       if(request!==boundary)return;
       const existing=new Set(games.map(g=>g.key));
-      const extra=fresh.filter(g=>allowed(g)&&!seenGame(g)&&!existing.has(g.key));
+      const extra=fresh.filter(g=>allowed(g)&&!seenGame(g)&&!existing.has(g.key)&&!skippedGames.has(g.date+g.key));
       if(!queue.open&&rowsDate===current.date&&!requested)loadDay(current.date,false,fresh);
       if(extra.length){
         const next=games.length;
@@ -733,7 +809,7 @@ async function changePlaybackDay(direction,browseOnly=false){
         let slate;
         try{slate=await prepareSlate(readDay(snapshots[date],date))}catch(_){slate=await fetchSlate(date,signal)}
         if(request!==boundary)return;
-        const playable=slate.filter(allowed);
+        const playable=rankGames(slate.filter(allowed));
         const first=direction>0?playable.findIndex(g=>!seenGame(g)):playable.length-1;
         if(first<0)continue;
         if(browseOnly){
@@ -765,7 +841,8 @@ async function changePlaybackDay(direction,browseOnly=false){
 $('older').onclick=()=>changePlaybackDay(-1,true);
 v.onended=()=>{
   const current=games[pos];
-  if(stage()||!current||!v.ended||v.currentSrc!==current.url)return;
+  if(stage()||!current||!v.ended||v.currentSrc!==(alternate?directURL(current.alternate.mediaUrl):current.url))return;
+  window.PocketLife?.finished();
   setWatched(current.date,[current],true);
   step(1);
 };
@@ -798,7 +875,7 @@ desk.addEventListener('pointerdown',e=>{
 });
 document.onpointerup=document.onpointercancel=()=>{if(dragging){dragging=false;reveal(controls)}};
 desk.onpointermove=e=>{
-  if(e.pointerType==='touch'||e.target.closest('dialog'))return;
+  if(e.pointerType==='touch'||e.target.closest('dialog,#boxEdge'))return;
   mouseActive=true;
   const top=!ribbon.hidden&&!dragging&&(ribbon.contains(e.target)||e.clientY<=20);
   reveal(top?ribbon:controls);
@@ -811,6 +888,7 @@ desk.onclick=e=>{
   // The control may have replaced its icon while handling the click.
   // Use the original path so that click never toggles playback a second time.
   if(e.composedPath().some(node=>node.matches?.('button,dialog,input,a,select,#ticker,#ribbon,nav')))return;
+  if(window.PocketLife?.videoTap(e,touchWake))return;
   if(touchWake&&e.pointerType==='touch'){touchWake=false;reveal()}
   else toggle();
 };
@@ -818,12 +896,12 @@ document.onkeydown=e=>{
   if(e.altKey||e.ctrlKey||e.metaKey||e.defaultPrevented)return;
   if(e.code==='Tab'){tabbing=true;reveal();return}
   if($('details').open){
-    if(e.code==='KeyB'&&!e.repeat){e.preventDefault();$('details').close()}
+    if(e.code==='KeyB'&&!e.repeat){e.preventDefault();if(!PocketDetails.pin())$('details').close()}
     return;
   }
-  if(e.target.closest('select,input[type=date]'))return;
+  if(e.target.closest('select,input[type=date]')||desk.querySelector('dialog[open]:not(#queue)'))return;
   if(queue.open){
-    if(e.code==='KeyG'&&!e.repeat){e.preventDefault();drawer(false)}
+    if((e.code==='KeyG'||e.code==='KeyV')&&!e.repeat){e.preventDefault();drawer(false)}
     return;
   }
   if(desk.classList.contains('watch-pane')&&['Space','ArrowUp','ArrowDown','KeyM','KeyB'].includes(e.code))return;
@@ -834,6 +912,8 @@ document.onkeydown=e=>{
   const action={Space:toggle,ArrowRight:()=>$('next').click(),ArrowLeft:()=>$('prev').click(),
     ArrowUp:()=>setAudio(+volume.value+5),ArrowDown:()=>setAudio(+volume.value-5),
     KeyS:()=>$('scores').click(),KeyT:()=>$('news').click(),KeyB:()=>$('stats').click(),
+    KeyJ:()=>PocketLife.skip(-10),KeyL:()=>PocketLife.skip(10),
+    KeyV:()=>PocketLife.openTV(),KeyW:()=>PocketLife.saveCurrent(),
     KeyM:()=>$('mute').click(),KeyG:()=>drawer(true),KeyF:fullscreen}[e.code];
   if(action){e.preventDefault();action();reveal()}
 };
@@ -867,4 +947,8 @@ window.addEventListener('blur',sampleAway);
 window.addEventListener('focus',sampleReturn);
 document.addEventListener('visibilitychange',()=>{awaySample=null});
 ui();clock();
-document.addEventListener('DOMContentLoaded',()=>{void loadDay(day(),true);syncCalendar()},{once:true});
+document.addEventListener('DOMContentLoaded',()=>{
+  if(window.PocketLife)void PocketLife.boot();
+  else void loadDay(day(),true);
+  syncCalendar();
+},{once:true});

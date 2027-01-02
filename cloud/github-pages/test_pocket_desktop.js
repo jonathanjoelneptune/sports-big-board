@@ -135,7 +135,7 @@ function installYouTube(){
     const playing=()=>page.waitForFunction(()=>v.currentSrc==='https://video.test/game.webm'&&!v.paused&&v.currentTime>.1);
     const noEscape=async()=>{
       assert.deepEqual(popups,[]);
-      assert(['0.7.0','0.7.1','0.7.2','0.7.3','0.7.4'].some(v=>page.url()===entry+'?desktop='+v));
+      assert(['0.7.0','0.7.1','0.7.2','0.7.3','0.7.4','1.0.0'].some(v=>page.url()===entry+'?desktop='+v));
       assert.equal(await $('a[target="_blank"]:visible').count(),0);
     };
     const choose=async(method,item,chapter=false)=>{
@@ -492,6 +492,9 @@ function installYouTube(){
       !hostMessages.some(message=>message.startsWith('watch|'))),'publisher refusal cannot switch modes or substitute a game');
     await back();
 
+    // Test a fresh launch independently of the earlier unfinished video.
+    await page.keyboard.press('g');await $('#optionsTab').click();
+    await $('#remember').uncheck();await $('#close').click();
     // Test startup and the regular game queue with one linked direct recap,
     // one chapter-only game and a final without a valid chapter.
     await page.clock.setFixedTime(new Date('2027-01-01T20:00:00Z'));

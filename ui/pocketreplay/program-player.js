@@ -26,7 +26,8 @@
   let diagnostic='',windowAt=0;
   let privacy=false;
   let method,chapters=[],chapter,game,scoreView,slate;
-  let queueGame=null,parked=null,resumeAt=0;
+  let queueGame=null,parked=null,resumeAt=0,recovered=false;
+  const offset=at=>Number.isFinite(at)&&at>0?at:0;
   // Full episodes have an absolute clock. Single-game playback reports
   // elapsed time from its chapter start. Never infer a game in an unmarked gap.
   function syncScore(force=false){
@@ -42,7 +43,10 @@
   }
   function followEpisode(item){
     const episode=(item.original||item).episode;
-    chapters=PocketShows.nightlyChapters(episode);
+    // A game queue can also supply a verified Gold chapter from a
+    // different program. Scope the drawer and controls to that one game.
+    chapters=queueGame&&item.clip&&item.clip.canonicalEventKey===queueGame.key?[item.clip]:
+      PocketShows.nightlyChapters(episode);
     if(item.clip)chapters=chapters.filter(c=>c===item.clip);
     if(!chapters.length)return;
     // Games owns the browsed date and league. Its active queue can be
@@ -65,6 +69,16 @@
   const canPlay=()=>state==='playing'||state==='buffering';
   function next(){
     return items.findIndex((entry,i)=>i>index&&!watched(entry)&&PocketShows.allowed(entry));
+  }
+  function skipNext(){
+    const following=next();
+    if(following<0)return false;
+    items.splice(following,1);
+    $('count').textContent=(index+1)+' of '+items.length;
+    other.hidden=next()<0;
+    ui();
+    window.PocketLife?.change?.();
+    return true;
   }
   function transition(value,message=''){
     state=value;
@@ -125,6 +139,7 @@
     request?.abort();
     release();
     state='idle';
+    confirmed=false;
     items=[];index=-1;
     queueGame=parked=null;
     resumeAt=0;
@@ -141,6 +156,7 @@
     $('title').textContent=$('tag').textContent=$('count').textContent='';
     if(games[pos])paintGame(games[pos]);
     ui();clock();
+    window.PocketLife?.change?.();
   }
   back.onclick=()=>{
     if(queueGame){
@@ -158,7 +174,7 @@
     else if(games[pos])play();
     else drawer(true);
   };
-  function describe(item){
+  function describe(item,at=0){
     $('title').textContent=item.title;
     const date=make('time',pretty(item.date));
     date.dateTime=item.date;
@@ -170,12 +186,11 @@
     back.textContent=queueGame?(queueGame.url?'Regular recap':'Games'):games[pos]?'Return to game':'Browse games';
     back.hidden=false;
     total=Number(item.seconds)||0;
-    time=0;
+    time=total&&at>=total?0:at;
     clock();
   }
   function startGame(g,item,at=0){
-    resumeAt=at;
-    start([item],0,false,'embed',g);
+    start([item],0,false,'embed',g,at);
   }
   function regularRecap(){
     if(!queueGame?.url||games[pos]!==queueGame)return false;
@@ -183,7 +198,7 @@
     play(true);
     return true;
   }
-  function start(lineup,position,inWindow=false,playback=$('desktopMethod')?.value,owner=null){
+  function start(lineup,position,inWindow=false,playback=$('desktopMethod')?.value,owner=null,at=0){
     if(!lineup[position])return;
     if(queueGame&&!owner)parked={g:queueGame,clipId:items[index].clipId,time};
     queueGame=owner;
@@ -191,23 +206,25 @@
     if(index<0){finishedDay=!$('finish').hidden;pause()}
     resumeAfterDialog=false;
     if(queue.open&&!owner)drawer(false,desk);
-    items=lineup;
+    items=lineup.slice();
     surface.hidden=false;
     desk.classList.add('showing');
     if(inWindow&&items[position].id){
       index=position;
-      showWindow(items[index]);
-    }else begin(position);
+      showWindow(items[index],false,offset(at));
+    }else begin(position,false,at);
     markCurrent();
   }
   function stepShow(direction){
     const position=direction<0?index-1:next();
     if(position>=0)begin(position);
   }
-  function begin(position,refresh=false){
+  function begin(position,refresh=false,at=0){
+    recovered=false;
+    resumeAt=offset(at);
     if(desktop&&!refresh&&items[position].id&&method==='watch'){
       index=position;
-      showWindow(items[index]);
+      showWindow(items[index],false,resumeAt);
       return;
     }
     request?.abort();
@@ -217,8 +234,9 @@
     confirmed=false;
     index=position;
     const item=items[index];
-    describe(item);
+    describe(item,resumeAt);
     transition('checking','Checking playback…');
+    window.PocketLife?.change?.();
     if(!refresh&&PocketShows.allowed(item)&&Date.now()<item.refreshAt)launch(item);
     else resolve(request,item,refresh);
   }
@@ -237,13 +255,17 @@
       return;
     }
     const replacements=options?.alternatives.slice(0,2)||[];
-    if(replacements.length)launch(replacements.shift(),replacements);
+    if(replacements.length){
+      // Different edits have different clocks, even for the same game.
+      resumeAt=0;
+      launch(replacements.shift(),replacements);
+    }
     else unavailable(owner,item,error,!!same||!item.episode);
   }
   // The official watch page is top-level, never framed or scripted. The
   // original game and queue stay here. A handoff cannot prove completion.
-  function showWindow(item,reopen=false){
-    const resume=source===item&&confirmed?Math.floor(time):0;
+  function showWindow(item,reopen=false,from=source===item&&confirmed?time:0){
+    const resume=Math.floor(from);
     const at=reopen?windowAt:(item.clip?.startSeconds||0)+resume;
     windowAt=at;
     const opened=!desktop&&PocketShowWindow.open(item.id,at);
@@ -252,6 +274,7 @@
     privacy=false;
     items[index]=item;
     describe(item);
+    window.PocketLife?.change?.();
     if(desktop){
       $('useWatch').textContent='Reload';
       $('useWatch').title='Reload this YouTube episode at the selected starting point';
@@ -293,7 +316,9 @@
   }
   function unavailable(owner,item,error,listed){
     if(owner.signal.aborted)return;
-    if(!confirmed&&regularRecap())return;
+    if(canPlay()||state==='checking'){
+      if(regularRecap()||window.PocketLife?.showFailed?.(item,queueGame,error||'unavailable'))return;
+    }
     const denied=[101,150].includes(error)||item.episode?.playback?.status==='blocked';
     const issue=item.espnId?'This ESPN segment is unavailable. Retry or select another segment.':
       denied?'The publisher only allows this video on YouTube.':
@@ -302,6 +327,7 @@
       error===5?'YouTube reported a video player error (5).':
       error==='ready'?'YouTube didn’t finish loading the player.':
       error==='timeout'?'The video didn’t start in time.':
+      error==='stalled'?'The video stopped playing. Press Retry to resume.':
       error==='api'?'Couldn’t connect to the YouTube player.':
       error==='bounds'?'This segment couldn’t play within its time limits.':
       !listed?'Couldn’t verify this show.':'This show can’t play here right now.';
@@ -330,6 +356,7 @@
     if(!source)return;
     const finished=source;
     if(confirmed)setWatched(finished.date,[finished],true);
+    if(window.PocketLife?.showEnded?.(finished,queueGame))return;
     if(queueGame){leave();step(1);return}
     release();
     const following=next();
@@ -344,15 +371,34 @@
     const own=++attempt;
     const live=()=>own===attempt;
     source=item;
-    describe(item);
+    describe(item,resumeAt);
+    const startAt=time;
+    resumeAt=0;
     followEpisode(item);
     confirmed=false;
     surface.dataset.playback='starting';
     transition('buffering',item.physical===items[index].physical?'Loading show…':'Trying another source…');
     function fail(code){
       if(!live())return;
+      // One recovery per selection, even if a replacement also fails.
+      // Re-resolve expiring direct URLs. Keep the chapter-relative clock
+      // only for the exact same cut. Never retry an embed denial.
+      if(!recovered&&canPlay()&&[5,'api','ready','media','timeout','stalled'].includes(code)){
+        recovered=true;
+        resumeAt=offset(time);
+        release();
+        transition('checking','Reconnecting…');
+        if(item.id&&PocketShows.allowed(item))launch(item,replacements);
+        else resolve(request,item,true);
+        return;
+      }
       PocketShows.rememberFailure(item,code);
-      if(!confirmed&&regularRecap())return;
+      if(!canPlay()){
+        release();
+        unavailable(request,item,code,true);
+        return;
+      }
+      if(regularRecap())return;
       // An on-device eligibility check can turn into an explicit refusal.
       // Auto keeps that exact episode in this window. A manual embed test
       // must still report the refusal rather than silently changing modes.
@@ -436,10 +482,11 @@
           audioUI();
         }
       });
-      if(queueGame&&resumeAt>0){player.seek(resumeAt);resumeAt=0}
+      if(startAt)player.seek(startAt);
       if(!visible()){resumeAfterDialog=true;player.pause()}
     }else{
       const events=new AbortController();
+      const stopMonitoring=monitorProgress(video,()=>fail('stalled'));
       const on=(event,handler)=>video.addEventListener(event,handler,{signal:events.signal});
       player={
         play(){
@@ -453,7 +500,7 @@
         },
         pause:()=>video.pause(),seek:t=>{video.currentTime=t},
         setAudio(level,silent){video.volume=level;video.muted=silent},
-        destroy:()=>events.abort()
+        destroy(){stopMonitoring();events.abort()}
       };
       video.playbackRate=1;
       video.hidden=false;
@@ -469,8 +516,12 @@
         timer=watchBuffer(video,()=>fail('timeout'));
       });
       on('error',()=>{if(video.error)fail('media')});
-      if(item.original)on('loadedmetadata',()=>{
-        if(!Number.isFinite(video.duration)||Math.abs(video.duration-item.original.seconds)>5)fail('bounds');
+      on('loadedmetadata',()=>{
+        if(item.original&&(!Number.isFinite(video.duration)||Math.abs(video.duration-item.original.seconds)>5)){
+          fail('bounds');
+          return;
+        }
+        if(startAt>0&&startAt<video.duration)video.currentTime=startAt;
       });
       on('ended',()=>{if(video.ended)change('ended')});
       for(const event of ['timeupdate','loadedmetadata','seeked'])on(event,()=>update(video.currentTime,video.duration));
@@ -488,9 +539,9 @@
     else if(state==='unavailable'&&retry.hidden){
       if(!openWindow.hidden)openWindow.focus({preventScroll:true});
     }
-    else if(state==='ended'||state==='unavailable')begin(index,true);
+    else if(state==='ended'||state==='unavailable')begin(index,true,state==='ended'?0:time);
   }
-  // Keep Nightly playing in the separate visible pane. Pause a covered
+  // Keep game chapters playing in the separate visible pane. Pause a covered
   // player, and never start playback just because a paused dialog closed.
   function syncDialog(){
     if(index<0)return;
@@ -509,7 +560,7 @@
       surface.dataset.playback='starting';
       transition('buffering','Retrying this show…');
       player.retry();
-    }else begin(index,true);
+    }else begin(index,true,time);
   }
   retry.onclick=retryCurrent;
   browseShows.onclick=()=>drawer(true,null,true);
@@ -525,7 +576,13 @@
   };
   other.onclick=()=>stepShow(1);
   window.PocketStage=Object.freeze({
-    start,startGame,leave,toggle,step:stepShow,
+    start,startGame,leave,toggle,step:stepShow,skipNext,
+    get state(){return state},
+    get item(){return source||items[index]||null},
+    get lineup(){return items.slice()},
+    get position(){return index},
+    get nextItem(){return items[next()]||null},
+    get confirmed(){return confirmed},
     get inGameQueue(){return !!queueGame},
     get game(){return queueGame||game},
     refreshScores(){
@@ -539,6 +596,10 @@
     get hasNext(){return next()>=0},
     get hasPrevious(){return index>0},
     get video(){return source?.url?video:null},
-    seek:t=>player?.seek(t),setAudio:(level,silent)=>player?.setAudio(level,silent)
+    seek(t){
+      if(!player||!Number.isFinite(t))return;
+      player.seek(Math.max(0,Math.min(t,total||Infinity)));
+    },
+    setAudio:(level,silent)=>player?.setAudio(level,silent)
   });
 })();

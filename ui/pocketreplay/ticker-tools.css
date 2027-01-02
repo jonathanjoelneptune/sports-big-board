@@ -1,0 +1,39 @@
+#keyInfoTrack { touch-action: pan-y pinch-zoom; user-select: none }
+#ticker #keyInfoTrack .key-info-item strong { font-size: var(--sbb-ticker-font-size,18px)!important }
+#keyInfoTrack .ticker-alert { animation: ticker-accent 7s ease-out }
+@keyframes ticker-accent {
+  0%,55% { background-color: #ff774a29 }
+  to { background-color: transparent }
+}
+@media (prefers-reduced-motion: reduce) {
+  #keyInfoTrack { touch-action: auto }
+  #keyInfoTrack .ticker-alert { animation: none; background-color: #ff774a1f }
+}
+.ticker-preferences { display: grid; gap: 6px }
+.ticker-preferences label { display: flex; gap: 12px; align-items: center; justify-content: space-between; min-height: 44px }
+.ticker-preferences label span { width: 4.5rem }
+.ticker-preferences input { accent-color: var(--accent) }
+.ticker-preferences input[type=range] { min-width: 0; flex: 1; margin-left: 6px; height: 44px }
+.ticker-preferences output { min-width: 4.4rem; text-align: right; color: var(--soft) }
+.ticker-preferences [role=group] { display: flex; flex-wrap: wrap; gap: 6px }
+.ticker-preferences button, #ticker-story > button {
+  border: 1px solid var(--line); padding-inline: 12px; font-size: .875rem; font-weight: 600;
+}
+.ticker-preferences button[aria-pressed=true] { color: var(--accent); border-color: currentColor; background: #ff774a12 }
+#ticker-story {
+  position: fixed; inset: 0 0 0 auto; margin: 0; padding: 0 clamp(14px,2vw,28px) 24px;
+  width: clamp(28rem,44vw,37rem); max-width: 100%; height: 100dvh; max-height: 100%;
+  background: var(--panel); border: none; color: var(--text);
+  overflow-wrap: anywhere; overscroll-behavior: contain; scrollbar-color: #676b6e var(--panel);
+}
+#ticker-story::backdrop { background: #0004 }
+#ticker-story header {
+  display: flex; gap: 12px; align-items: center; margin: 0 -6px 12px 0;
+  position: sticky; top: 0; padding: 8px 0; background: var(--panel);
+  color: var(--soft); font-size: .875rem;
+}
+#ticker-story header b { color: var(--text); border-left: 4px solid var(--accent); padding-left: 8px }
+#ticker-story header button { margin-left: auto }
+#ticker-story h2 { color: var(--text); font-size: clamp(1.25rem,1rem + 1vw,1.875rem); line-height: 1.2; letter-spacing: -.025em }
+#ticker-story p { margin: 1em 0; line-height: 1.55 }
+#ticker-story > p { font-size: .9375rem; color: var(--soft) }

@@ -42,7 +42,7 @@
     let wantsPlay=true,waiting=true,reload=true,pendingSeek=null;
     let initTimer,clock,state,correctUntil=0,lastTime=start,sampled=null;
     let entered=false,advanced=false,startup=true,slow=false,progressAt=0,clockAt=0,loaded=0;
-    let pendingStart=0,playRequested=false,loads=0;
+    let pendingStart=0,playRequested=false,loads=0,sampleAt=0;
     let volume=Math.round(clamp(options.volume??1,1)*100),muted=!!options.muted,audioUntil=0;
     const host=options.privacy?'https://www.youtube-nocookie.com':'https://www.youtube.com';
 
@@ -52,7 +52,7 @@
       clearTimeout(initTimer);
       clearInterval(clock);
       observer?.disconnect();
-      document.removeEventListener('visibilitychange',tryStart);
+      document.removeEventListener('visibilitychange',visibility);
       try{player?.destroy()}catch(_){}
       frame?.remove();
     }
@@ -91,10 +91,15 @@
       clockAt=progressAt=Date.now();
       player.seekTo(offset(seconds),true);
     }
+    function visibility(){
+      sampleAt=clockAt=progressAt=Date.now();
+      sampled=null;
+      tryStart();
+    }
     function tryStart(){
       if(closed||!ready||!wantsPlay||!waiting||document.hidden||!visible)return;
       waiting=false;
-      clockAt=progressAt=Date.now();
+      sampleAt=clockAt=progressAt=Date.now();
       pendingStart=0;
       slow=false;
       try{
@@ -102,6 +107,7 @@
           // Muted launch and a bounded load also work when the original click
           // preceded API readiness. A retry here stays in the click handler.
           startup=true;
+          advanced=false;
           reload=false;
           loads++;
           playRequested=false;
@@ -148,10 +154,16 @@
     function checkProgress(code,t){
       if(!wantsPlay||waiting||document.hidden||!visible)return;
       const now=Date.now();
+      // A sleep/wake, a hidden window or a heavily delayed timer isn't
+      // evidence of a stalled stream. Require continuous observations.
+      if(now<sampleAt||now-sampleAt>3500){
+        sampled=null;
+        clockAt=progressAt=now;
+      }
+      sampleAt=now;
       const fraction=Number(player.getVideoLoadedFraction?.());
       // Some ready players stay unstarted or cued after loadVideoById.
-      // Ask once to play that same load. Never reload on a timer, interrupt
-      // buffering, or override pause, autoplay denial or a hidden player.
+      // Ask once to play that same load before reporting a stall.
       if(code!==-1&&code!==5||fraction>0)pendingStart=0;
       if(pendingStart&&now>=pendingStart){
         pendingStart=0;
@@ -173,6 +185,9 @@
         options.onSlow?.({code,loaded:Number.isFinite(fraction)?loaded:null,advanced,
           clock:t,secondsWithoutProgress:Math.floor((now-clockAt)/1000),loads,playRequested});
       }
+      // Retain recovery controls for a slow start. Only a prolonged lack
+      // of both clock and download progress warrants reloading the source.
+      if(!closed&&slow&&now-progressAt>=15000)fail('stalled');
     }
     function sample(code){
       if(!ready||closed)return;
@@ -265,11 +280,11 @@
       frame.src=host+'/embed/'+id+'?'+params;
       container.replaceChildren(frame);
       observer=new IntersectionObserver(entries=>{
-        visible=entries[entries.length-1].intersectionRatio>.5;
-        tryStart();
+        const next=entries[entries.length-1].intersectionRatio>.5;
+        if(visible!==next){visible=next;visibility()}
       },{threshold:[.5,.51,1]});
       observer.observe(frame);
-      document.addEventListener('visibilitychange',tryStart);
+      document.addEventListener('visibilitychange',visibility);
       initTimer=setTimeout(()=>fail('ready'),20000);
       player=new yt.Player(frame,{host,events});
     }
