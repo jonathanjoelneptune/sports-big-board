@@ -26,6 +26,7 @@
   let diagnostic='',windowAt=0;
   let privacy=false;
   let method,chapters=[],chapter,game,scoreView,slate;
+  let queueGame=null,parked=null,resumeAt=0;
   // Full episodes have an absolute clock. Single-game playback reports
   // elapsed time from its chapter start. Never infer a game in an unmarked gap.
   function syncScore(force=false){
@@ -34,7 +35,7 @@
     const clip=chapters.find(c=>at>=c.startSeconds&&at<c.endSeconds);
     if(!force&&chapter===clip)return;
     chapter=clip;
-    game=clip&&slate?PocketShows.matchGame(slate,clip):null;
+    game=clip?(queueGame||(slate?PocketShows.matchGame(slate,clip):null)):null;
     $('stats').hidden=!game;
     $('title').textContent=game?game.away+' '+game.x+' at '+game.home+' '+game.y:source.title;
     markCurrent(!!game);
@@ -44,6 +45,9 @@
     chapters=PocketShows.nightlyChapters(episode);
     if(item.clip)chapters=chapters.filter(c=>c===item.clip);
     if(!chapters.length)return;
+    // Games owns the browsed date and league. Its active queue can be
+    // yesterday's even while the ribbon is showing today's live scores.
+    if(queueGame){syncScore(true);return}
     if(!scoreView)scoreView={date:rowsDate,league:leagueFilter};
     if(leagueFilter&&leagueFilter!=='NBA'){
       leagueFilter='NBA';
@@ -56,7 +60,8 @@
     else slate=rows;
     syncScore(true);
   }
-  const visible=()=>!desk.querySelector('dialog[open]');
+  const split=matchMedia('(min-width: 520px) and (min-height: 200px), (min-width: 200px) and (min-height: 400px)');
+  const visible=()=>!desk.querySelector('dialog[open]')||!!(chapters.length&&source?.id&&split.matches);
   const canPlay=()=>state==='playing'||state==='buffering';
   function next(){
     return items.findIndex((entry,i)=>i>index&&!watched(entry)&&PocketShows.allowed(entry));
@@ -121,6 +126,8 @@
     release();
     state='idle';
     items=[];index=-1;
+    queueGame=parked=null;
+    resumeAt=0;
     if(restore&&scoreView&&rowsDate===scoreView.showDate&&leagueFilter===scoreView.showLeague){
       leagueFilter=scoreView.league;
       if(rowsDate!==scoreView.date)void loadDay(scoreView.date);
@@ -136,9 +143,18 @@
     ui();clock();
   }
   back.onclick=()=>{
+    if(queueGame){
+      if(queueGame.url)regularRecap();
+      else drawer(true);
+      return;
+    }
+    const resume=parked;
     leave(true);
     desk.focus({preventScroll:true});
     if(games[pos]&&finishedDay)caughtUp();
+    else if(resume&&resume.g===games[pos]&&nightlyFor(resume.g)?.clipId===resume.clipId){
+      startGame(resume.g,nightlyFor(resume.g),resume.time);
+    }
     else if(games[pos])play();
     else drawer(true);
   };
@@ -149,20 +165,32 @@
     const genre={studio:'Studio',top:'Top plays',commentary:'Commentary',espn:'ESPN'}[item.kind];
     const label=item.source==='NBA Nightly Recap'?item.source:[item.league!=='ALL'&&item.league,item.source].filter(Boolean).join(' · ');
     $('tag').replaceChildren(make('b',item.gold?'Gold':genre),make('span',label),date);
-    $('count').textContent=(index+1)+' of '+items.length;
-    $('stats').hidden=true;
-    back.textContent=games[pos]?'Return to game':'Browse games';
+    $('count').textContent=queueGame?(pos+1)+' of '+games.length:(index+1)+' of '+items.length;
+    $('stats').hidden=!queueGame;
+    back.textContent=queueGame?(queueGame.url?'Regular recap':'Games'):games[pos]?'Return to game':'Browse games';
     back.hidden=false;
     total=Number(item.seconds)||0;
     time=0;
     clock();
   }
-  function start(lineup,position,inWindow=false,playback=$('desktopMethod')?.value){
+  function startGame(g,item,at=0){
+    resumeAt=at;
+    start([item],0,false,'embed',g);
+  }
+  function regularRecap(){
+    if(!queueGame?.url||games[pos]!==queueGame)return false;
+    leave();
+    play(true);
+    return true;
+  }
+  function start(lineup,position,inWindow=false,playback=$('desktopMethod')?.value,owner=null){
     if(!lineup[position])return;
+    if(queueGame&&!owner)parked={g:queueGame,clipId:items[index].clipId,time};
+    queueGame=owner;
     method=playback;
     if(index<0){finishedDay=!$('finish').hidden;pause()}
     resumeAfterDialog=false;
-    if(queue.open)drawer(false,desk);
+    if(queue.open&&!owner)drawer(false,desk);
     items=lineup;
     surface.hidden=false;
     desk.classList.add('showing');
@@ -172,7 +200,7 @@
     }else begin(position);
     markCurrent();
   }
-  function step(direction){
+  function stepShow(direction){
     const position=direction<0?index-1:next();
     if(position>=0)begin(position);
   }
@@ -186,6 +214,7 @@
     request=new AbortController();
     privacy=false;
     release();
+    confirmed=false;
     index=position;
     const item=items[index];
     describe(item);
@@ -264,6 +293,7 @@
   }
   function unavailable(owner,item,error,listed){
     if(owner.signal.aborted)return;
+    if(!confirmed&&regularRecap())return;
     const denied=[101,150].includes(error)||item.episode?.playback?.status==='blocked';
     const issue=item.espnId?'This ESPN segment is unavailable. Retry or select another segment.':
       denied?'The publisher only allows this video on YouTube.':
@@ -298,8 +328,9 @@
   function complete(){
     if(!source)return;
     const finished=source;
-    release();
     if(confirmed)setWatched(finished.date,[finished],true);
+    if(queueGame){leave();step(1);return}
+    release();
     const following=next();
     if(following>=0){begin(following);return}
     retry.hidden=other.hidden=true;
@@ -320,6 +351,7 @@
     function fail(code){
       if(!live())return;
       PocketShows.rememberFailure(item,code);
+      if(!confirmed&&regularRecap())return;
       // An on-device eligibility check can turn into an explicit refusal.
       // Auto keeps that exact episode in this window. A manual embed test
       // must still report the refusal rather than silently changing modes.
@@ -385,6 +417,7 @@
         },
         onSlow({code,loaded,advanced,clock,secondsWithoutProgress,loads,playRequested}){
           if(!live())return;
+          if(!advanced&&regularRecap())return;
           const label=privacy?'Alternate player':'YouTube';
           const name=({'-1':'unstarted',1:'playing',2:'paused',3:'buffering',5:'cued'})[code]||'unknown';
           const loadedText=loaded===null?'unknown':(loaded*100).toFixed(2)+'%';
@@ -401,6 +434,7 @@
           audioUI();
         }
       });
+      if(queueGame&&resumeAt>0){player.seek(resumeAt);resumeAt=0}
       if(!visible()){resumeAfterDialog=true;player.pause()}
     }else{
       const events=new AbortController();
@@ -454,8 +488,9 @@
     }
     else if(state==='ended'||state==='unavailable')begin(index,true);
   }
-  // The hosted player must never be obscured by an app dialog while playing.
-  new MutationObserver(()=>{
+  // Keep Nightly playing in the separate visible pane. Pause a covered
+  // player, and never start playback just because a paused dialog closed.
+  function syncDialog(){
     if(index<0)return;
     if(!visible()){
       if(canPlay()){resumeAfterDialog=true;stop()}
@@ -463,7 +498,9 @@
       resumeAfterDialog=false;
       player?.play();
     }
-  }).observe(desk,{attributes:true,attributeFilter:['open'],subtree:true});
+  }
+  split.addEventListener('change',syncDialog);
+  new MutationObserver(syncDialog).observe(desk,{attributes:true,attributeFilter:['open'],subtree:true});
   function retryCurrent(){
     if(player?.retry&&source&&PocketShows.allowed(source)){
       actions.hidden=true;
@@ -484,10 +521,11 @@
     launch(item);
     if(position)player.seek(position);
   };
-  other.onclick=()=>step(1);
+  other.onclick=()=>stepShow(1);
   window.PocketStage=Object.freeze({
-    start,leave,toggle,step,
-    get game(){return game},
+    start,startGame,leave,toggle,step:stepShow,
+    get inGameQueue(){return !!queueGame},
+    get game(){return queueGame||game},
     refreshScores(){
       if(chapters.length&&source?.date===rowsDate){slate=rows;syncScore(true)}
     },

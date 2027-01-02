@@ -107,15 +107,19 @@
     const g=found[0],m=g.match;
     return g.final&&catalog.isFinal(m)&&catalog.matches({...m,__sbbDate:g.date,__sbbLeague:g.league},clip)?g:null;
   }
-  const linked=new WeakMap();
-  let requestedSlate;
-  async function linkScores(slate,refresh=false){
-    if(!refresh&&requestedSlate===slate||!slate.some(g=>g.final&&g.league==='NBA'))return;
-    requestedSlate=slate;
+  const linked=new WeakMap(),lookups=new WeakMap();
+  function linkScores(slate,refresh=false){
+    if(!slate.some(g=>g.final&&g.league==='NBA'))return;
+    if(!refresh&&lookups.has(slate))return lookups.get(slate);
+    const lookup=readLinks(slate,refresh);
+    lookups.set(slate,lookup);
+    return lookup;
+  }
+  async function readLinks(slate,refresh){
     const date=slate[0].date;
     let data;
     try{data=await catalog.list(date,'day','NBA',{background:true,refresh})}catch(_){return}
-    if(rows!==slate||!data.ready)return;
+    if(!data.ready)return;
     const episodes=data.episodes.filter(e=>nightlyEpisode(e)&&e.date===date);
     const valid=new Set(episodes.flatMap(nightlyChapters));
     let changed=false;
@@ -127,12 +131,16 @@
       linked.set(g,item);
       changed=true;
     }
-    if(changed)drawRows();
+    if(changed&&rows===slate)drawRows();
   }
   window.addEventListener('sbb:gold-storage',()=>linkScores(rows,true));
-  function scoreAction(g){
+  function chapterFor(g){
     const item=linked.get(g);
-    if(!item||!allowed(item))return null;
+    return item&&allowed(item)?item:null;
+  }
+  function scoreAction(g){
+    const item=chapterFor(g);
+    if(!item)return null;
     const gold=item.gold&&catalog.isApproved(item.episode,item.clip);
     const button=make('button',gold?'Gold':'Nightly');
     button.className='nightly-play';
@@ -384,7 +392,7 @@
       drawer(true,null,true);
       root.querySelector('[data-show-kind=espn]').focus({preventScroll:true});
     },
-    allowed,candidates,linkScores,scoreAction,nightlyChapters,matchGame,
+    allowed,candidates,linkScores,chapterFor,scoreAction,nightlyChapters,matchGame,
     rememberFailure(item,code){
       if(code===100)removed.set(item.physical,Date.now()+900000);
       if([101,150].includes(code))failed.set(item.physical,Date.now()+900000);

@@ -42,7 +42,9 @@ The launcher uses Windows PowerShell to measure the visible frame at the display
 
 Use the bar chart beside any game to open its box score, player and team stats, and plays. Coverage varies by provider. **Shows** opens studio programs, commentary and top plays in PocketReplay. Select **Return to game** to resume the paused recap. The player skips watched items automatically. Select a watched item to replay it.
 
-On a final NBA score, select **Nightly** to play just that game's chapter with PocketReplay controls. **Gold** marks chapters with verified playback and narration. The main score still plays the ordinary recap when available. Otherwise it opens the linked chapter or, if neither is available, the stats. A Nightly button means the player can try to start the chapter. YouTube can still decline playback on your device.
+PocketReplay automatically chooses the matching NBA Nightly Recap chapter for a final NBA game when available. This works at startup, from a score and as the queue advances. **Regular recap** switches to the same game's standard video. PocketReplay also tries that video if the chapter cannot start. Select **Nightly** or **Gold** to watch just the chapter outside the queue. **Gold** marks verified playback and narration.
+
+Open **Games** or press **B** to view the box score while Nightly keeps playing. PocketReplay places the panel beside the video or below it on a narrow screen. Press **B** again to close the box score.
 
 ## Watching the original show
 

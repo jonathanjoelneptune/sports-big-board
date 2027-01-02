@@ -85,7 +85,39 @@
 .embedded #returnGame { grid-row: 1; grid-column: 2; justify-self: end; z-index: 1 }
 .embedded .transport { grid-row: 2; grid-column: 1 / -1 }
 .embedded #notice { font-size: .875rem; margin: 0; padding: 5px 0; max-width: 100% }
-.embedded:has(dialog[open]) #tube { visibility: hidden }
+/* Keep the same iframe mounted. Both dialogs use the same space so opening
+   Game Center from Games never covers or resizes the player a second time. */
+#desk.embedded:not(.watch-pane):has(dialog[open]) {
+  --drawer-width: min(clamp(20rem, 48vw, 47rem), 100vw - 200px);
+  --preview-height: clamp(200px, 56.25vw, 40dvh);
+}
+#desk.embedded:not(.watch-pane) dialog::backdrop { background: transparent }
+.embedded:not(.watch-pane):has(dialog[open]) :is(.chrome,.filters,#earlier,#later) { display: none }
+@media (min-width: 520px) {
+  #desk.embedded:not(.watch-pane):has(dialog[open]) { width: calc(100% - var(--drawer-width)) }
+  #desk.embedded:not(.watch-pane) > dialog[open] { width: var(--drawer-width) }
+}
+@media (max-width: 519px) and (min-height: 400px) {
+  #desk.embedded:not(.watch-pane):has(dialog[open]) { height: var(--preview-height) }
+  #desk.embedded:not(.watch-pane) > dialog[open] {
+    inset: var(--preview-height) 0 0; width: 100%; height: calc(100dvh - var(--preview-height));
+  }
+}
+@media (max-width: 519px), (max-height: 350px) {
+  .embedded:not(.watch-pane):has(dialog[open]) :is(#ribbon,#ticker) { display: none }
+}
+@media (max-width: 519px) and (max-height: 620px), (max-height: 380px) {
+  #desk.embedded:not(.watch-pane) :is(.drawer,.game-panel) { height: auto }
+  #desk.embedded:not(.watch-pane) :is(#rows,#game-body,#shows,#show-browser) { overflow: visible; flex: none }
+}
+@media (min-width: 520px) and (max-width: 900px) {
+  #desk.embedded #game-sections { gap: 0; justify-content: space-between; padding-inline: 6px }
+  #desk.embedded #game-sections button { padding-inline: 4px; font-size: .875rem }
+  #desk.embedded .match .score-action { grid-template-columns: minmax(0,1fr) max-content }
+  #desk.embedded .match .summary { grid-column: 1 / -1; grid-row: 3; display: flex; justify-content: space-between }
+  #desk.embedded .summary-line:has(#restartDay:not([hidden])) { flex-wrap: wrap }
+  #desk.embedded .summary-line:has(#restartDay:not([hidden])) #status { order: 1; width: 100% }
+}
 @media(max-width: 52rem) {
   .embedded #tag { display: none }
   .embedded #title { grid-column: 1 / -1 }

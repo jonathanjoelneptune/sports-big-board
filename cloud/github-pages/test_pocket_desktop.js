@@ -407,8 +407,9 @@ function installYouTube(){
     await page.waitForFunction(()=>PocketStage.time===20);
     assert.deepEqual(await page.evaluate(()=>[mockPlayer.volume,mockPlayer.time]),[42,215]);
     await page.keyboard.press('b');
-    await page.waitForFunction(()=>mockPlayer.state===2);
     await $('#game-body table').waitFor();
+    assert(await $('#tube iframe').isVisible()&&await page.evaluate(()=>mockPlayer.state===1),
+      'box score keeps Nightly playing');
     assert(reports.includes('/api/events/NBA/'+secondGame+'/game-center'));
     await page.keyboard.press('b');
     await page.waitForFunction(()=>mockPlayer.state===1);
@@ -446,6 +447,59 @@ function installYouTube(){
     assert(await page.evaluate(()=>!document.querySelector('#tube iframe')&&v.paused&&
       !hostMessages.some(message=>message.startsWith('watch|'))),'publisher refusal cannot switch modes or substitute a game');
     await back();
+
+    // Test startup and the regular game queue with one linked direct recap,
+    // one chapter-only game and a final without a valid chapter.
+    await page.clock.setFixedTime(new Date('2027-01-01T20:00:00Z'));
+    Object.assign(playback,{checkedAt:'2027-01-01T19:50:00Z',expiresAt:'2027-01-02T19:50:00Z'});
+    const plan=eventId=>({date,league:'NBA',canonicalEventKey:'NBA:'+eventId,databaseAuthority:true,
+      catalogPlayableCount:1,primary:{verifiedPlayable:true,mediaScope:'GAME',canonicalEventKey:'NBA:'+eventId,
+        scoreEventId:eventId,mediaUrl:recap,durationSeconds:45}});
+    await page.route('**/api/ribbon-snapshot?date='+date,route=>route.fulfill({headers,
+      json:{ok:true,date,scoreRowsByLeague:{NBA:finals},eventPlans:{['NBA:'+firstGame]:plan(firstGame),'NBA:4':plan('4')}}}));
+    const inGame=key=>page.waitForFunction(eventId=>window.mockPlayer?.state===1&&!mockPlayer.closed&&
+      PocketStage.inGameQueue&&PocketStage.game.id===eventId&&games[pos].id===eventId&&v.paused,key);
+    await page.evaluate(d=>localStorage.removeItem('pocket.watched.v1.'+d),date);
+    await page.reload();
+    await inGame(firstGame);
+    assert.deepEqual(await page.evaluate(()=>mockPlayer.request),{videoId:id,startSeconds:0,endSeconds:195});
+    assert.equal(await $('#next').getAttribute('aria-label'),'Next game');
+    assert.equal(await $('#returnGame').innerText(),'Regular recap');
+    const frameId=await $('#tube iframe').getAttribute('id');
+    await $('#list').click();
+    await $('#rows [data-key="NBA:'+secondGame+'"] .game-stats').click();
+    await $('#game-body table').waitFor();
+    assert(await page.evaluate(()=>mockPlayer.state===1&&queue.open&&$('details').open));
+    await page.keyboard.press('b');
+    await $('#close').click();
+    assert.equal(await $('#tube iframe').getAttribute('id'),frameId);
+    await page.evaluate(()=>{mockPlayer.time=.6});
+    await page.waitForFunction(()=>$('show-stage').dataset.playback==='playing');
+    await page.evaluate(()=>{mockPlayer.time=195});
+    await inGame(secondGame);
+    assert.deepEqual(await page.evaluate(()=>mockPlayer.request),{videoId:id,startSeconds:195,endSeconds:396});
+    await page.reload();
+    await inGame(secondGame);
+    await $('#prev').click();
+    await inGame(firstGame);
+    await $('#next').click();
+    await inGame(secondGame);
+    await $('#next').click();
+    await playing();
+    assert.equal(await current(),'NBA:4');
+    await $('#cards [data-key="NBA:'+firstGame+'"] .score-action').click();
+    await inGame(firstGame);
+    await $('#returnGame').click();
+    await playing();
+    assert.equal(await current(),'NBA:'+firstGame);
+    await $('#list').click();
+    await $('#restartDay').click();
+    await inGame(firstGame);
+    assert.equal(await page.evaluate(()=>seenGame(games[pos])),false);
+    await page.evaluate(()=>mockPlayer.events.onError({data:150}));
+    await playing();
+    assert.equal(await current(),'NBA:'+firstGame);
+    assert(await page.evaluate(()=>!hostMessages.some(m=>m.startsWith('watch|'))),'no automatic Watch page');
     assert.deepEqual(errors,[]);
     await noEscape();
     console.log('PASS PocketReplay Desktop browser regression: direct fixture, exact match, embedded controls, native watch messages, chapter offsets, bounds, drawer, ESPN playback and retry, saved mode, sign-in notice, return and no new window');

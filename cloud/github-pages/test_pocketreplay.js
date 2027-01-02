@@ -384,9 +384,37 @@ function slate(date){
     await page.setViewportSize({width:1280,height:635});
     await click('#list');
     await page.waitForFunction(()=>players.at(-1).state===2);
-    assert(await $('#tube iframe').isHidden());
+    const originalFrame=await $('#tube iframe').getAttribute('id');
+    const checkDrawer=async name=>{
+      for(const [width,height] of [[1280,635],[1024,544],[853,453],[640,360],[520,400],[390,844],[320,480]]){
+        await page.setViewportSize({width,height});
+        assert(await $('#tube iframe').isVisible());
+        const fits=await page.evaluate(id=>{
+          const frame=document.querySelector('#tube iframe').getBoundingClientRect();
+          const dialog=document.getElementById(id),panel=dialog.getBoundingClientRect();
+          return frame.width>=200&&frame.height>=200&&frame.left>=0&&frame.top>=0&&
+            frame.bottom<=innerHeight+1&&frame.right<=innerWidth+1&&
+            (frame.right<=panel.left+1||frame.bottom<=panel.top+1)&&
+            dialog.scrollWidth<=dialog.clientWidth+1&&getComputedStyle(dialog,'::backdrop').backgroundColor==='rgba(0, 0, 0, 0)';
+        },name);
+        assert(fits,name+' leaves a visible, unobstructed player at '+width+' × '+height);
+        if(width===853||width===320)await shot(name+'-embedded-'+width);
+      }
+      await page.setViewportSize({width:1280,height:635});
+    };
+    await checkDrawer('queue');
+    await click('.match[data-key="NBA:1"] .game-stats');
+    await $('#game-body table').waitFor();
+    await checkDrawer('details');
+    await page.keyboard.press('b');
+    assert(await $('#queue').isVisible()&&await page.evaluate(()=>players.at(-1).state===2));
     await click('#close');
     await page.waitForFunction(()=>players.at(-1).state===1);
+    assert.equal(await $('#tube iframe').getAttribute('id'),originalFrame,'nested dialogs must preserve the same player');
+    await click('#play');
+    await click('#list');
+    await click('#close');
+    assert(await page.evaluate(()=>players.at(-1).state===2),'a user-paused video stays paused');
     await returnGame();
     assert(await page.evaluate(t=>v.currentTime>=t-.05&&v.currentTime<t+1,held),'return resumes the original game in place');
 
