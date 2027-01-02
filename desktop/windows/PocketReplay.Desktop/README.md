@@ -1,6 +1,6 @@
 # PocketReplay Desktop 0.7.0
 
-This Windows preview runs alongside Start Sports Big Board.cmd. Extract the entire ZIP to a writable folder and open **PocketReplay.exe**. Keep the runtimes folder and DLLs beside the executable. This preview is unsigned. It uses the Windows .NET Framework 4.8 and [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/#download).
+This Windows x64 preview runs alongside Start Sports Big Board.cmd. Extract the entire ZIP to a writable folder and open **PocketReplay.exe**. Keep the runtimes folder and DLLs beside the executable. This preview is unsigned. It uses the Windows .NET Framework 4.8 and [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/#download).
 
 The main player loads the hosted PocketReplay interface. The executable and settings are separate from the classic launcher. Reopening loads hosted UI updates. This preview has no automatic replacement of the native executable. Its playback history is stored separately under %LOCALAPPDATA%\PocketReplay\Desktop-0.7.
 
