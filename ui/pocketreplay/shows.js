@@ -17,12 +17,25 @@
     </div>`;
   const list=$('show-list'),status=root.querySelector('[role=status]');
   const retry=$('reloadShows'),mode=$('windowMode'),filters=root.querySelectorAll('[data-show-kind]');
+  const desktop=window.PocketDesktop,method=make('select','');
+  if(desktop){
+    mode.hidden=true;
+    method.id='desktopMethod';
+    method.setAttribute('aria-label','Show playback');
+    for(const [value,label] of [['auto','Auto'],['embed','In-app player'],['watch','Watch page'],['direct','Direct video']]){
+      method.add(new Option(label,value));
+    }
+    mode.after(method);
+    method.onchange=()=>load();
+  }
   const topCache=new Map(),decisions=new Map(),failed=new Map(),removed=new Map();
   let kind='studio',controller;
   // Only a deliberate row click opens a first-party watch window. Never
   // spawn a window from an auto-advance, an API callback or a timer.
-  const usesWindow=item=>!!item.id&&(mode.getAttribute('aria-pressed')==='true'||
-    item.episode?.playback?.status==='blocked'||failed.get(item.id)>Date.now());
+  const denied=item=>item.episode?.playback?.status==='blocked'||failed.get(item.id)>Date.now();
+  const usesWindow=item=>!!item.id&&(desktop?method.value==='watch'||method.value==='auto'&&denied(item):
+    mode.getAttribute('aria-pressed')==='true'||denied(item));
+  const windowLabel=desktop?'Watch page':'YouTube window';
   mode.onclick=()=>{
     mode.setAttribute('aria-pressed',String(mode.getAttribute('aria-pressed')!=='true'));
     load();
@@ -110,6 +123,9 @@
         (item.clip?other.clip.canonicalEventKey===item.clip.canonicalEventKey:
           other.episode.period===period&&(other.id===item.id||
             item.episode.program&&other.episode.program===item.episode.program)));
+    }else if(item.original){
+      const fresh=await desktop.direct(item.original,signal);
+      return {same:fresh,alternatives:[]};
     }else{
       const sources=await Promise.allSettled([true,false].map(t=>collections(item.date,t,refresh,signal)));
       signal.throwIfAborted();
@@ -126,6 +142,33 @@
     const alternatives=items.filter(other=>other.physical!==item.physical&&allowed(other)&&!watched(other));
     return {same,alternatives};
   }
+  let lookup=0;
+  async function choose(item,items,inWindow){
+    const token=++lookup;
+    if(desktop&&method.value==='direct'){
+      if(item.clip){status.textContent='Choose the full episode for direct video.';return}
+      const owner=controller;
+      status.dataset.direct='checking';
+      status.textContent='Checking for the full episode…';
+      let playable,failed=false;
+      try{playable=await desktop.direct(item,owner.signal)}catch(_){failed=true}
+      if(token!==lookup||owner!==controller||owner.signal.aborted)return;
+      if(!playable){
+        status.dataset.direct=failed?'error':'missing';
+        status.textContent=failed?'Could not check direct video. Try again.':
+          'No direct video for this episode. Choose Auto or Watch page.';
+        return;
+      }
+      status.dataset.direct='available';
+      PocketStage.start([playable],0);
+      return;
+    }
+    if(desktop&&method.value==='embed'&&denied(item)){
+      status.textContent='The publisher requires the Watch page for this episode.';
+      return;
+    }
+    PocketStage.start(items.slice(),items.indexOf(item),inWindow);
+  }
   function row(item,items){
     const action=make('button','');
     action.className='show-play';
@@ -133,14 +176,20 @@
     const inWindow=usesWindow(item);
     const about=kind==='nightly'?[item.clip?'Starts at '+duration(item.clip.startSeconds):'Full episode']:
       [item.league!=='ALL'&&item.league,item.source!==item.title&&item.source,pretty(item.date)];
+    if(desktop&&item.id){
+      action.dataset.video=item.id;
+      if(!item.clip)action.dataset.full='';
+    }
     const metadata=[...about,
-      item.seconds>0&&duration(item.seconds),watched(item)&&'Watched',inWindow?'YouTube window':!allowed(item)&&'Check availability'].filter(Boolean);
+      item.seconds>0&&duration(item.seconds),watched(item)&&'Watched',
+      inWindow?windowLabel:desktop&&method.value==='direct'?'Check direct video':
+      !allowed(item)&&'Check availability'].filter(Boolean);
     label.textContent=metadata.join(' · ');
     if(item.gold)label.prepend(make('b','Gold · '));
     info.append(label,make('strong',item.title));
-    action.innerHTML=icon(inWindow?'<path d="M14 3h7v7m0-7L10 14M9 5H4v15h15v-5" fill="none" stroke="currentColor"/>':playMark);
-    action.onclick=()=>PocketStage.start(items.slice(),items.indexOf(item),inWindow);
-    action.setAttribute('aria-label',(inWindow?'Open show window for ':'Play ')+item.title+', '+label.textContent);
+    action.innerHTML=icon(inWindow&&!desktop?'<path d="M14 3h7v7m0-7L10 14M9 5H4v15h15v-5" fill="none" stroke="currentColor"/>':playMark);
+    action.onclick=()=>choose(item,items,inWindow);
+    action.setAttribute('aria-label',(inWindow&&!desktop?'Open show window for ':'Play ')+item.title+', '+label.textContent);
     action.prepend(info);
     return action;
   }
@@ -166,11 +215,12 @@
       const group=make('details',''),heading=make('summary','');
       heading.append(make('strong',pretty(show.date)),make('small',[
         games.length+(games.length===1?' game':' games'),
-        usesWindow(show)?'YouTube window':allowed(show)?'In app':'Check availability'
+        usesWindow(show)?windowLabel:desktop&&method.value==='direct'?'Full episode only':allowed(show)?'In app':'Check availability'
       ].join(' · ')));
       group.className='nightly';
       group.open=!list.childElementCount;
-      group.append(heading,row(show,episodes),...games.map(game=>row(game,games)));
+      group.append(heading,row(show,episodes));
+      if(!desktop||method.value!=='direct')group.append(...games.map(game=>row(game,games)));
       list.append(group);
     }
   }
@@ -178,6 +228,11 @@
     controller?.abort();
     controller=new AbortController();
     const request=controller,section=kind;
+    if(desktop){
+      delete status.dataset.direct;
+      method.options[3].hidden=section!=='nightly';
+      if(section!=='nightly'&&method.value==='direct')method.value='auto';
+    }
     for(const button of filters)button.setAttribute('aria-pressed',String(kind===button.dataset.showKind));
     list.replaceChildren();
     $('show-browser').scrollTop=0;

@@ -1,0 +1,243 @@
+'use strict';
+// SBB_CHROME=/path/to/chromium node cloud/github-pages/test_pocket_desktop.js .pages-dist
+// Offline browser regression. Only the direct fixture decodes real video.
+// The YouTube API and WinForms host are doubles, not proof of live NBA delivery.
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path');
+const {execFileSync}=require('node:child_process');
+const {chromium}=require('playwright');
+const root=path.resolve(process.argv[2]||'.pages-dist');
+const base='https://board.test/sports-big-board/',entry=base+'ui/pocketreplay/';
+const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'};
+const media=seconds=>execFileSync('ffmpeg',['-loglevel','error','-f','lavfi','-i',
+  'color=c=0x244e65:s=320x180:r=12','-t',String(seconds),'-an','-c:v','libvpx','-deadline','realtime','-f','webm','pipe:1']);
+const show=media(4),game=media(45);
+const daily='https://video.test/nightly.webm',recap='https://video.test/game.webm';
+
+function episode(day,youtubeId,durationSeconds,status){
+  const date='2026-12-'+day;
+  const playback={status,reason:status==='blocked'?'embedding_disabled':'publisher_allows_embed',
+    checkedAt:new Date(Date.now()-60000).toISOString(),expiresAt:new Date(Date.now()+3600000).toISOString()};
+  return {youtubeId,date,period:'day',league:'NBA',program:'NBA Nightly Recap',durationSeconds,playback,
+    title:"NBA's Nightly Recap | December "+day+', 2026',chapters:[]};
+}
+const allowed=episode(12,'bs-jrOS0wls',4,'eligible'); // shortened to match the direct fixture
+const blocked=episode(31,'tVmwC-ORBSs',1505,'blocked');
+blocked.chapters.push({date:blocked.date,league:'NBA',eventId:'1',canonicalEventKey:'NBA:1',
+  away:'Denver Nuggets',home:'Minnesota Timberwolves',startSeconds:153,endSeconds:289,playback:blocked.playback});
+const direct={date:allowed.date,league:'NBA',competitionId:'NBA',mediaScope:'DAY_LEAGUE',collectionKind:'DAILY_RECAP',
+  collectionPeriodKey:allowed.date,sourceLabel:'NBA',youtubeId:allowed.youtubeId,title:allowed.title,
+  verifiedPlayable:true,verifiedUntil:allowed.playback.expiresAt,durationSeconds:allowed.durationSeconds,mediaUrl:daily};
+
+function installBridge(){
+  if(window!==top)return;
+  const listeners=[];
+  window.hostMessages=[];
+  window.hostReply=data=>listeners.forEach(fn=>fn({data}));
+  window.chrome??={};
+  window.chrome.webview={
+    postMessage(message){hostMessages.push(message)},
+    addEventListener(type,fn){if(type==='message')listeners.push(fn)}
+  };
+}
+function installYouTube(){
+  window.YT={Player:class {
+    constructor(frame,{events}){
+      this.events=events;this.state=-1;this.time=0;window.mockPlayer=this;
+      queueMicrotask(()=>events.onReady({target:this}));
+    }
+    change(data){this.state=data;this.events.onStateChange({target:this,data})}
+    loadVideoById(request){this.id=request.videoId;this.time=request.startSeconds;this.playVideo()}
+    playVideo(){this.change(1)}
+    pauseVideo(){this.change(2)}
+    getPlayerState(){return this.state}
+    getCurrentTime(){return this.time}
+    getDuration(){return 4}
+    getVideoLoadedFraction(){return 1}
+    seekTo(t){this.time=t}
+    setVolume(v){this.volume=v}
+    getVolume(){return this.volume}
+    mute(){this.muted=true}
+    unMute(){this.muted=false}
+    isMuted(){return this.muted}
+    destroy(){this.closed=true}
+  }};
+  window.onYouTubeIframeAPIReady();
+}
+
+(async()=>{
+  const browser=await chromium.launch({executablePath:process.env.SBB_CHROME||undefined});
+  try{
+    const page=await browser.newPage({viewport:{width:1280,height:680},timezoneId:'America/Los_Angeles'});
+    const errors=[],lookups=[],popups=[],mediaRequests=[],embeds=[];
+    let directAvailable=false;
+    page.setDefaultTimeout(7000);
+    page.on('pageerror',error=>{errors.push(error.message);console.error(error.message)});
+    page.context().on('page',other=>popups.push(other.url()));
+    await page.context().route('**/*',async route=>{
+      const url=new URL(route.request().url()),p=url.pathname,date=url.searchParams.get('date');
+      const json=data=>route.fulfill({json:data,headers});
+      if(url.href.startsWith(base)){
+        const file=path.resolve(root,p.slice('/sports-big-board/'.length)+(p.endsWith('/')?'index.html':''));
+        if(file.startsWith(root+path.sep)&&fs.existsSync(file))return route.fulfill({path:file});
+        return route.abort();
+      }
+      if(url.href==='https://www.youtube.com/iframe_api')
+        return route.fulfill({contentType:'application/javascript',body:'('+installYouTube.toString()+')()'});
+      if(url.hostname==='www.youtube.com'&&p.startsWith('/embed/')){
+        embeds.push(p);
+        return route.fulfill({contentType:'text/html',body:'<body>Player</body>'});
+      }
+      if(url.hostname==='video.test'){
+        mediaRequests.push(url.href);
+        if(url.href!==daily&&url.href!==recap)return route.abort();
+        return route.fulfill({headers,contentType:'video/webm',body:url.href===daily?show:game});
+      }
+      if(p==='/api/ribbon-snapshot')return json({ok:true,date,scoreRowsByLeague:{NBA:[
+        {eventId:'1',state:{status:'post',completed:true,description:'Final'},awayTeam:'Nuggets',homeTeam:'Timberwolves'}]},
+        eventPlans:{'NBA:1':{date,league:'NBA',canonicalEventKey:'NBA:1',databaseAuthority:true,catalogPlayableCount:1,
+          catalogTier:'GREEN',primary:{verifiedPlayable:true,mediaScope:'GAME',canonicalEventKey:'NBA:1',
+            scoreEventId:'1',mediaUrl:recap,durationSeconds:45}}}});
+      if(p==='/api/hosted-roundups')return json({ok:true,ready:true,episodes:[allowed,blocked]});
+      if(p==='/api/history/roundups'){
+        lookups.push([date,url.searchParams.get('league')]);
+        const invalid='https://video.test/wrong.webm';
+        const playable=[{...direct,mediaUrl:invalid,mediaScope:'GAME'},{...direct,mediaUrl:invalid,verifiedPlayable:false},
+          {...direct,mediaUrl:invalid,collectionPeriodKey:blocked.date},{...direct,mediaUrl:invalid,youtubeId:blocked.youtubeId},
+          {...direct,mediaUrl:invalid,collectionKind:'TOP_PLAYS'},{...direct,mediaUrl:invalid,verifiedUntil:'2000-01-01'},
+          {...direct,mediaUrl:'https://www.youtube.com/file.mp4'},{...direct,mediaUrl:null}];
+        if(directAvailable)playable.push(direct);
+        return json({ok:true,date,playable});
+      }
+      if(p==='/api/ticker/edition'){
+        const stamp=new Date().toISOString();
+        return json({schemaVersion:11,checkedAt:stamp,generatedAt:stamp,
+          leagues:[{league:'NBA',items:[{headline:'Overtime in Denver',occurredAt:stamp}]}]});
+      }
+      return route.abort();
+    });
+    const $=selector=>page.locator(selector);
+    const playing=()=>page.waitForFunction(()=>v.currentSrc==='https://video.test/game.webm'&&!v.paused&&v.currentTime>.1);
+    const noEscape=async()=>{
+      assert.deepEqual(popups,[]);
+      assert.equal(page.url(),entry+'?desktop=0.7.0');
+      assert.equal(await $('a[target="_blank"]:visible').count(),0);
+    };
+    const choose=async(method,item,chapter=false)=>{
+      await page.mouse.move(260,240);
+      await $('#programs').click();
+      await $('[data-show-kind=nightly]').click();
+      await $('#desktopMethod').selectOption(method);
+      const row=$('button[data-video="'+item.youtubeId+'"]'+(chapter?':not([data-full])':'[data-full]'));
+      const group=$('#show-list details').filter({has:row});
+      await group.waitFor();
+      if(!await group.evaluate(el=>el.open))await group.locator('summary').click();
+      await noEscape();
+      await row.click();
+    };
+    const back=async()=>{
+      await noEscape();
+      await $('#returnGame').click();
+      await playing();
+    };
+    // A query string cannot turn an ordinary browser into a privileged desktop host.
+    await page.goto(entry+'?desktop=0.7.0');
+    assert(!await page.evaluate(()=>!!window.PocketDesktop));
+    await page.addInitScript(installBridge);
+    await page.goto(entry);
+    assert(!await page.evaluate(()=>!!window.PocketDesktop));
+    await page.goto(entry+'?desktop=0.7.0');
+    await playing();
+    assert(await page.evaluate(()=>!!window.PocketDesktop));
+
+    await choose('direct',allowed);
+    await $('#show-notice p[data-direct=missing]').waitFor();
+    assert.equal(await $('#show-list [data-video]:not([data-full])').count(),0,'direct mode must not offer chapters');
+    assert.deepEqual(lookups,[[allowed.date,'NBA']]);
+    assert(await $('#queue').isVisible());
+    assert.deepEqual(await page.evaluate(()=>hostMessages.filter(m=>m.startsWith('watch|'))),[]);
+    assert.deepEqual(embeds,[]);
+    assert(mediaRequests.every(url=>url===recap),'no substitute recap or mismatched daily file');
+    directAvailable=true;
+    await page.reload();
+    await playing();
+    await choose('direct',allowed);
+    await page.waitForFunction(url=>{
+      const video=document.querySelector('#showVideo');
+      return video.currentSrc===url&&!video.paused&&video.currentTime>.1&&video.getVideoPlaybackQuality().totalVideoFrames>0;
+    },daily);
+    assert(await page.evaluate(()=>v.paused&&!queue.open));
+    assert(mediaRequests.every(url=>url===recap||url===daily));
+    await back();
+
+    await choose('embed',allowed);
+    await page.waitForFunction(()=>window.mockPlayer?.state===1);
+    const src=new URL(await $('#tube iframe').getAttribute('src'));
+    assert.equal(src.origin,'https://www.youtube.com');
+    assert.equal(src.pathname,'/embed/'+allowed.youtubeId);
+    assert.equal(src.searchParams.get('controls'),'0');
+    assert.equal(src.searchParams.get('origin'),new URL(base).origin);
+    assert(await page.evaluate(()=>v.paused&&!queue.open));
+    await $('#play').click();
+    await $('#volume').fill('32');
+    await $('#scrub').fill('2');
+    assert.deepEqual(await page.evaluate(()=>[mockPlayer.state,mockPlayer.volume,mockPlayer.time]),[2,32,2]);
+    await $('#play').click();
+    await page.evaluate(()=>{mockPlayer.time=2.5});
+    await page.waitForFunction(()=>PocketStage.time===2.5);
+
+    // The native watch control is a sibling of the app WebView. Verify that its
+    // requested rectangle follows the stage and disappears behind the drawer.
+    const box=async(id,hidden=false)=>page.waitForFunction(({id,hidden})=>{
+      const last=hostMessages.filter(m=>m.startsWith('box|'+id+'|')).at(-1);
+      if(!last)return false;
+      const values=last.split('|').slice(2).map(Number);
+      if(hidden)return values[2]===0&&values[3]===0;
+      const {x,y,width,height}=document.querySelector('#show-stage').getBoundingClientRect();
+      const expected=[x,y,width,height,innerWidth,innerHeight];
+      return values.length===6&&width>200&&height>200&&values.every((v,i)=>Math.abs(v-expected[i])<=1);
+    },{id,hidden});
+    async function watch(method,item,seconds,previous){
+      const before=await page.evaluate(()=>hostMessages.length);
+      if(method==='handoff')await $('#useWatch').click();
+      else await choose(method,item,seconds>0);
+      await page.waitForFunction(n=>hostMessages.slice(n).some(m=>m.startsWith('watch|')),before);
+      const messages=await page.evaluate(n=>hostMessages.slice(n).filter(m=>m.startsWith('watch|')),before);
+      assert.equal(messages.length,1);
+      const id=messages[0].split('|')[1];
+      assert.match(id,/^\d+$/);
+      assert.equal(messages[0],['watch',id,item.youtubeId,seconds].join('|'));
+      await page.evaluate(id=>hostReply('state|'+id+'|ready'),id);
+      await box(id);
+      assert(await page.evaluate(()=>v.paused&&!queue.open&&!document.querySelector('#tube iframe')));
+      if(previous){
+        assert.notEqual(previous,id);
+        await page.evaluate(token=>hostReply('state|'+token+'|failed'),previous);
+        assert(await $('#showActions').isHidden(),'stale failures cannot interrupt a newer episode');
+      }
+      await noEscape();
+      await page.setViewportSize({width:1024,height:544});
+      await box(id);
+      await $('#programs').click();
+      await box(id,true);
+      await $('#close').click();
+      await box(id);
+      await page.setViewportSize({width:1280,height:680});
+      await box(id);
+      await back();
+      await page.waitForFunction(id=>hostMessages.includes('close|'+id),id);
+      return id;
+    }
+    const handoff=await watch('handoff',allowed,2);
+    assert(await page.evaluate(()=>mockPlayer.closed));
+    const first=await watch('watch',allowed,0,handoff);
+    await watch('auto',blocked,153,first);
+    await choose('embed',blocked);
+    assert.match(await $('#show-notice p').innerText(),/publisher requires the Watch page/i);
+    assert(await $('#queue').isVisible(),'publisher restrictions block manual embed');
+    assert.deepEqual(embeds,['/embed/'+allowed.youtubeId]);
+    assert.deepEqual(errors,[]);
+    await noEscape();
+    console.log('PASS PocketReplay Desktop browser regression: direct fixture, exact match, embedded controls, native watch messages, chapter offsets, bounds, drawer, return and no new window');
+  }finally{await browser.close()}
+})().catch(error=>{console.error(error);process.exitCode=1});

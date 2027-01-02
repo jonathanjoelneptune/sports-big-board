@@ -129,3 +129,26 @@
 #showActions #openShowWindow { color: var(--ink); background: var(--accent) }
 #showActions #retryShow:not([hidden]) ~ #openShowWindow { background: var(--panel); color: var(--text) }
 #showActions #openShowWindow:not([hidden]) ~ a { font-weight: 500 }
+
+/* Windows preview. A sibling WebView2 fills only the stage grid cell.
+   Keep the drawer, ticker and app transport out of its native rectangle. */
+.desktop-player #desktopMethod {
+  font: inherit; font-size: .875rem; font-weight: 600; flex-shrink: 0;
+  color: var(--accent); background: var(--ink); padding: 0 7px;
+  min-height: 36px; max-width: 45%; margin-block: 5px; border: 1px solid var(--line); border-radius: 6px;
+}
+#useWatch { display: none; color: var(--accent); font-size: .8125rem; font-weight: 600 }
+.embedded:not(.watch-pane) #useWatch { display: inline-flex; grid-row: 1; grid-column: 2; justify-self: end; margin-right: 134px; z-index: 1 }
+.desktop-player .embedded:not(.watch-pane) #title { margin-right: 252px }
+.desktop-player .watch-pane .transport > :is(#play,.timeline,#mute,#volume) { display: none }
+.desktop-player .watch-pane .transport { justify-content: center }
+.desktop-player .watch-pane #tag span { font-weight: 600 }
+.watch-pane #show-stage { background: #101214 }
+.desktop-player .watch-pane #show-stage::after {
+  content: 'YouTube'; position: absolute; inset: 0; display: grid; place-content: center; color: var(--soft);
+}
+.desktop-player #showActions a { display: none }
+@media (max-width: 35rem) {
+  .desktop-player .embedded:not(.watch-pane) #title { display: none }
+  .embedded:not(.watch-pane) #useWatch { grid-column: 1; margin: 0; justify-self: start }
+}

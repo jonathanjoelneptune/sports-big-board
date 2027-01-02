@@ -8,6 +8,14 @@
   let items=[],index=-1,request,source,player,timer,attempt=0;
   let state='idle',time=0,total=0,resumeAfterDialog=false,confirmed=false,finishedDay=false;
   const openWindow=$('openShowWindow'),copy=$('copyPlayback');
+  const desktop=window.PocketDesktop;
+  if(desktop){
+    const watch=make('button','Watch page');
+    watch.id='useWatch';
+    watch.title='Play the same episode on the YouTube page inside PocketReplay';
+    watch.onclick=()=>openWindow.click();
+    $('returnGame').before(watch);
+  }
   let diagnostic='',windowAt=0;
   let privacy=false;
   const visible=()=>!desk.querySelector('dialog[open]');
@@ -24,7 +32,7 @@
   function details(item,reason){
     if(!item.id)return;
     const range=item.clip?' '+item.clip.startSeconds+'-'+item.clip.endSeconds+'s':'';
-    diagnostic=['PocketReplay 0.6.1',item.id+range,privacy?'alternate':'standard',reason].join(' | ');
+    diagnostic=[desktop?'PocketReplay Desktop 0.7.0':'PocketReplay 0.6.1',item.id+range,privacy?'alternate':'standard',reason].join(' | ');
     copy.textContent='Copy details';
     copy.hidden=false;
   }
@@ -40,6 +48,7 @@
   };
   function release(){
     ++attempt;
+    desktop?.close();
     clearTimeout(timer);
     player?.destroy();
     player=null;
@@ -112,6 +121,11 @@
     if(position>=0)begin(position);
   }
   function begin(position,refresh=false){
+    if(desktop&&items[position].id&&$('desktopMethod').value==='watch'){
+      index=position;
+      showWindow(items[index]);
+      return;
+    }
     request?.abort();
     request=new AbortController();
     privacy=false;
@@ -147,12 +161,29 @@
     const resume=source===item&&confirmed?Math.floor(time):0;
     const at=reopen?windowAt:(item.clip?.startSeconds||0)+resume;
     windowAt=at;
-    const opened=PocketShowWindow.open(item.id,at);
+    const opened=!desktop&&PocketShowWindow.open(item.id,at);
     request?.abort();
     release();
     privacy=false;
     items[index]=item;
     describe(item);
+    if(desktop){
+      const own=attempt;
+      const report=status=>{
+        if(own!==attempt)return;
+        const error=status!=='ready';
+        actions.hidden=!error;
+        openWindow.hidden=!error;
+        openWindow.textContent='Reload watch page';
+        retry.hidden=!error||!PocketShows.allowed(item);
+        retry.textContent='Use in-app player';
+        transition('window',error?'YouTube could not open this episode here.':'');
+      };
+      transition('window','Loading YouTube in PocketReplay…');
+      if(!desktop.open(item.id,at,report))report('failed');
+      clock();
+      return;
+    }
     watchLink(item,at);
     openWindow.textContent=opened?'Reopen show window':'Open show window';
     retry.hidden=!PocketShows.allowed(item);
@@ -166,7 +197,8 @@
   function watchLink(item,at=item.clip?.startSeconds||0){
     if(!item.id)return;
     openWindow.hidden=false;
-    openWindow.textContent='Open show window';
+    openWindow.textContent=desktop?'Use watch page':'Open show window';
+    if(desktop)return;
     external.href=PocketShowWindow.url(item.id,at);
     external.hidden=false;
   }
@@ -328,6 +360,9 @@
         timer=watchBuffer(video,()=>fail('timeout'));
       });
       on('error',()=>{if(video.error)fail('media')});
+      if(item.original)on('loadedmetadata',()=>{
+        if(!Number.isFinite(video.duration)||Math.abs(video.duration-item.original.seconds)>5)fail('bounds');
+      });
       on('ended',()=>{if(video.ended)change('ended')});
       for(const event of ['timeupdate','loadedmetadata','seeked'])on(event,()=>update(video.currentTime,video.duration));
       video.src=item.url;

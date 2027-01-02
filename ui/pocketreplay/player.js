@@ -735,6 +735,7 @@ document.onkeydown=e=>{
     if(e.code==='KeyG'&&!e.repeat){e.preventDefault();drawer(false)}
     return;
   }
+  if(desk.classList.contains('watch-pane')&&['Space','ArrowUp','ArrowDown','KeyM','KeyB'].includes(e.code))return;
   if(e.target.closest('input')&&e.key.startsWith('Arrow'))return;
   if(e.target.closest('#cards,#keyInfoTrack')&&e.key.startsWith('Arrow'))return;
   if(e.code==='Space'&&e.target.closest('button')&&!desk.classList.contains('clean'))return;
