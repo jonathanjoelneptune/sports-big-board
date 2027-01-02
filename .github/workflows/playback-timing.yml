@@ -24,6 +24,7 @@ jobs:
           python -u - <<'PY'
           from playwright.sync_api import sync_playwright, Error
           import os, shutil, statistics, time
+          from urllib.parse import urlsplit
           base = 'https://jonathanjoelneptune.github.io/sports-big-board/index.html?b='
           timings = {'open': [], 'start': [], 'next': []}
           issues = []
@@ -43,12 +44,25 @@ jobs:
                   page.route('**/api/soundtrack/**',lambda r:r.abort())
                   page.route('**/*.{mp3,ogg,wav}',lambda r:r.abort())
                   page.on('pageerror', lambda err:issues.append('page error'))
+                  # Keep just first-frame request timing. Never record
+                  # publisher URLs, response bodies or user information.
+                  trace = []
+                  def response(r):
+                      kind = urlsplit(r.url).path
+                      if kind not in ('/api/ribbon-snapshot','/api/media'):
+                          return
+                      headers = r.headers
+                      if kind.endswith('media') and not headers.get('content-range','').startswith('bytes 0-'):
+                          return
+                      trace.append((kind,elapsed(nav),r.status,headers.get('x-sbb-media-cache',''),
+                                    headers.get('server-timing','')[:75]))
+                  page.on('response',response)
                   before = ''
                   step = 'open'
                   try:
                       nav = time.monotonic()
                       page.goto(base+os.environ['GITHUB_SHA'][:12],wait_until='domcontentloaded',timeout=60000)
-                      print('[board]',trial,page.title()[:60])
+                      print('[board]',trial,page.title()[:60],'DOM ready',elapsed(nav))
                       for step in ['start','next','next']:
                           button = page.locator('#launchPlayBtn' if step=='start' else '#nextBtn')
                           button.wait_for(state='visible',timeout=20000)
@@ -59,6 +73,7 @@ jobs:
                           timings[step].append(ms)
                           if step=='start':
                               timings['open'].append(elapsed(nav))
+                              print('[startup]',trial,'responses',trace[:5])
                           print('[timing]',trial,step,ms,'ms')
                           page.wait_for_timeout(7100)
                   except Error as exc:
