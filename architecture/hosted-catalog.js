@@ -44,7 +44,9 @@
   function normalize(raw){
     if(!raw||!vidPattern.test(raw.youtubeId)||(raw.league!=='ALL'&&!leagues.has(raw.league))||
        !['day','week'].includes(raw.period)||!dayPattern.test(raw.date))return null;
-    knownShows.add(raw.youtubeId);
+    // A game package may also be a normal Green or Purple choice. Only
+    // quarantine full programs that could run on into another matchup.
+    if(raw.standalone!==true)knownShows.add(raw.youtubeId);
     if(knownShows.size>256)knownShows.delete(knownShows.values().next().value);
     const url='https://www.youtube.com/watch?v='+raw.youtubeId, chapters=[];
     for(let c of Array.isArray(raw.chapters)?raw.chapters:[]){

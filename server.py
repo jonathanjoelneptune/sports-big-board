@@ -10332,7 +10332,11 @@ def _hosted_events(first, last, league):
                 return int(raw) if str(raw).isdigit() else default
             season = number(row.get('season'), 'year', _nfl_season_year_for_date(day))
             week = number(row.get('week'), 'number', _nfl_regular_week_for_date(day)) or None
+        def final_score(side):
+            team = row.get(side+'Team') or row.get(side)
+            return team.get('score') if isinstance(team, dict) else None
         result.append(dict(league=league, canonicalEventKey=game['canonicalEventKey'], eventId=game['eventId'],
+                           awayScore=final_score('away'), homeScore=final_score('home'),
                            date=day, away=_history_team_name(row, 'away'), home=_history_team_name(row, 'home'),
                            season=season, week=week, completed=bool(completed)))
     return result
@@ -10363,7 +10367,7 @@ def _start_hosted_roundups():
     from sbb.silver_programs import silver_candidates
     _HOSTED_ROUNDUPS = HostedRoundups(
         STATE_DIR, ROOT / 'data' / 'hosted-roundups.json', load_events=_hosted_events,
-        load_silver=lambda day: silver_candidates(HISTORY_REPOSITORY, day),
+        load_silver=lambda day: silver_candidates(HISTORY_REPOSITORY, day), discover_programs=True,
         fetch=_hosted_fetch, can_poll=_hosted_can_poll, can_project=_hosted_can_project,
         reviews_path=STATE_DIR / 'hosted-reviews.json')
     threading.Thread(target=_HOSTED_ROUNDUPS.run, daemon=True, name='sbb-hosted-roundups').start()

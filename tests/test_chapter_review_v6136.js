@@ -32,9 +32,11 @@ const file = name => path.join(__dirname,'..',name);
           queueMicrotask(() => opts.events.onReady({target:this}));
         }
         loadVideoById(args) {
+          window.loads = (window.loads || 0) + 1;
           window.args = args;
           this.started = performance.now();
           if (window.mode==='blocked') return this.opts.events.onError({data:150});
+          if (window.mode==='transient') return this.opts.events.onError({data:5});
           this.opts.events.onStateChange({data:1});
         }
         getVideoData(){return {video_id:episode.youtubeId};}
@@ -54,6 +56,11 @@ const file = name => path.join(__dirname,'..',name);
     await box.locator('[data-retry]').waitFor();
     assert.deepEqual(await page.evaluate(()=>window.args),{videoId:'video123456',startSeconds:4,endSeconds:7});
     assert.match(await box.locator('[data-status]').innerText(),/unavailable/);
+    assert.equal(await page.evaluate(()=>window.loads),1);
+    await page.evaluate(()=>window.mode='transient');
+    await box.locator('[data-retry]').click();
+    await box.locator('[data-retry]').waitFor();
+    assert.equal(await page.evaluate(()=>window.loads),3);
     assert(await save.isDisabled());
     for (const action of ['seek','muted','valid']) {
       await page.evaluate(mode => window.mode=mode,action);

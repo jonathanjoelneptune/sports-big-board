@@ -14,7 +14,7 @@ const ctx={URLSearchParams,Date:class extends Date {static now(){return now;}},
     assert.ok(url.startsWith('/api/hosted-roundups?'));
     return {ok:true,ready:true,episodes:[{...ep,chapters:[
       {...chapter,verifiedPlayable:approved},{...chapter,endSeconds:0},{...chapter,canonicalEventKey:'NFL:abc'}
-    ]},{...ep,youtubeId:'invalid'}]};
+    ]},{...ep,youtubeId:'invalid'},{...ep,youtubeId:'gameRecap01',standalone:true,chapters:[]}]};
   }};
 vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../architecture/hosted-catalog.js'),'utf8'),ctx);
 const catalog=ctx.window.SBB_HOSTED_CATALOG;
@@ -23,6 +23,7 @@ const catalog=ctx.window.SBB_HOSTED_CATALOG;
   await Promise.all([catalog.warm(day),catalog.list(day,'game')]);
   assert.equal(requests,1);assert.equal(renders,1);
   const [e]=(await catalog.list(day,'game')).episodes;
+  assert.equal(catalog.isProgram('gameRecap01'),false);
   assert.ok(Object.isFrozen(e.chapters));assert.equal(e.chapters.length,1);
   const [c]=e.chapters;
   assert.equal(c.url,'https://www.youtube.com/watch?v=1234567890_&t=0s');

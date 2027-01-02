@@ -145,7 +145,7 @@
       }
       retry.hidden = false;
     }
-    function start() {
+    function start(reconnecting=false) {
       stop();
       finished = false;
       check.checked = false;
@@ -160,21 +160,30 @@
         const deadline = performance.now() + 12000;
         timer = setInterval(() => {
           if (id !== generation || !dialog.open) return;
-          if (window.YT?.Player) start();
+          if (window.YT?.Player) start(reconnecting);
           else if (performance.now() >= deadline) blocked();
         },200);
         return;
       }
       const host = document.createElement('div');
       box.append(host);
-      status.textContent = 'Watch this segment with sound. Press play if needed.';
+      status.textContent = reconnecting ? 'Reconnecting to YouTube…' : 'Watch this segment with sound. Press play if needed.';
       const first = c.startSeconds, end = c.endSeconds;
+      let needsGesture = false;
       let previous = first, lastAt = performance.now(), lastProgress = lastAt, started = 0;
+      // One fresh iframe for a transient player failure before playback. A
+      // gesture restriction, pause or embed denial must never trigger a loop.
+      const recover = () => {
+        if (id !== generation || !dialog.open) return;
+        if (reconnecting || started || needsGesture || document.hidden) return blocked();
+        start(true);
+      };
       const observe = (ended=false) => {
         if (id !== generation) return;
         if (!eligible(e,c)) return expired();
         if (!dialog.open || document.hidden) return invalid();
         const now = performance.now();
+        if (!started && !needsGesture && now - lastProgress > 14000) return recover();
         if (!started && now - lastProgress > 6000 && !status.textContent.startsWith('Press play'))
           status.textContent = 'Waiting for YouTube. If a play button appears, press it to begin.';
         if (now - lastProgress > 30000) return blocked();
@@ -208,13 +217,18 @@
               try { ev.target.loadVideoById({videoId:e.youtubeId,startSeconds:first,endSeconds:end}); }
               catch (_) { blocked(); }
             },
-            onStateChange:ev => { if (ev.data === 0 || ev.data === 1) observe(ev.data === 0); },
+            onStateChange:ev => {
+              if (ev.data === 2) needsGesture = true;
+              if (ev.data === 0 || ev.data === 1) observe(ev.data === 0);
+            },
             onAutoplayBlocked:() => {
+              needsGesture = true;
               if (id === generation) status.textContent = 'Press play in the video to begin your review.';
             },
             onError:ev => {
               if (id !== generation) return;
               if ([101,150].includes(ev.data)) finish(false,'Playback unavailable on the board. YouTube declined this embed. Close to use the publisher link.');
+              else if (ev.data === 5) recover();
               else blocked();
             }
           }
@@ -233,7 +247,7 @@
           manualPauseRequested && !currentSlotPlaying()) document.getElementById('playBtn')?.click();
     },{once:true});
     get('[data-close]').onclick = () => dialog.close();
-    retry.onclick = start;
+    retry.onclick = () => start();
     check.onchange = () => { save.disabled = persist.disabled = !(finished && check.checked && eligible(e,c)); };
     async function confirm(onDevice) {
       if (!finished || !check.checked || !dialog.open) return;

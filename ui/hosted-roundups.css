@@ -211,6 +211,7 @@ html[data-sbb-theme=light] :is(#sbbRoundupsDialog,#sbbChapterReview) {
 #sbbRoundupsDialog .ru-find {display:flex; gap:12px; align-items:center; padding:16px 24px 0}
 #sbbRoundupsDialog .ru-find input {flex:1; width:100%; font-weight:500}
 #sbbRoundupsDialog .ru-find input::placeholder {color:var(--ru-muted)}
+#sbbRoundupsDialog #ruPackages[aria-pressed=true] {background:var(--ru-ink)!important; color:var(--ru-bg)!important}
 #sbbRoundupsDialog #ruApproved[aria-pressed=true] {background:var(--ru-gold)!important; color:var(--ru-on-selected)!important}
 #sbbRoundupsDialog .ru-show {border-radius:4px}
 #sbbRoundupsDialog .ru-note {font-size:.875rem; margin:0; line-height:1.45}

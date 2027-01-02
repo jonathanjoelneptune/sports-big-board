@@ -50,9 +50,11 @@ def is_commentary(item):
     source, channel = item.get("source"), item.get("channelId")
     if channel:
         from .gold_chapters import ESPN, LEAGUES, SILVER_CHANNELS, _CHANNELS
+        from .gold_chapters import trusted_program
         expected = ("NFL on ESPN" if channel == _CHANNELS["NFL"] else
                     "NBC Sports" if channel == "UCqZQlzSHbVJrwrn5XvzrzcA" else league)
-        trusted = (league in LEAGUES and channel == ESPN and source == "ESPN"
+        trusted = (trusted_program(item)
+                   or league in LEAGUES and channel == ESPN and source == "ESPN"
                    and item.get("program") == "SportsCenter with Scott Van Pelt"
                    or channel in SILVER_CHANNELS.get(league, ()) and source == expected)
     else:

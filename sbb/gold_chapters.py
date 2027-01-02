@@ -9,6 +9,7 @@ from datetime import date
 import re
 
 
+
 _CHANNELS = {
     "NBA": "UCWJ2lWNubArHWmf3FIHbfcQ",  # @NBA
     "NFL": "UCiio0ydw439X13KyZgMIcHw",  # @ESPNNFL
@@ -24,8 +25,28 @@ SILVER_CHANNELS = {
     "MLS": frozenset(["UCSZbXT5TLLW_i-5W8FZpFsg"]),
     "EPL": frozenset(["UCG5qGWdu8nIRZqJ_GgDwQ-w","UCqZQlzSHbVJrwrn5XvzrzcA"]),
 }
+GAMEDAY = "NFL GameDay Final"
+GOLAZO = "Golazo America MLS Matchday"
+# feed -> pinned publisher, schedule, display name, program
+FEEDS = {
+    "NFLNETWORK": ("UC_1H9v258pXiyLDaW0R5exw", "NFL", "NFL Network", GAMEDAY),
+    "GOLAZO": ("UCh4tni-ICN9z0eMIPcf2r2g", "MLS", "CBS Sports Golazo America", GOLAZO),
+    "SPORTSNET": ("UCVhibwHk4WKw4leUt6JfRLg", "NHL", "Sportsnet", "Sportsnet NHL Highlights"),
+    "NHL": ("UCqFMzb-4AUf6WAIbl132QKA", "NHL", "NHL", "NHL Highlights"),
+    "MLB": ("UCoLrcjPV5PbUrUyXq5mjc_A", "MLB", "MLB", "MLB Game Highlights"),
+    "NBC": ("UCqZQlzSHbVJrwrn5XvzrzcA", "EPL", "NBC Sports", "NBC Premier League Highlights"),
+    "MLS": ("UCSZbXT5TLLW_i-5W8FZpFsg", "MLS", "MLS", "MLS Match Highlights"),
+}
+SINGLE_PROGRAMS = frozenset(v[3] for v in FEEDS.values() if v[3] not in (GAMEDAY, GOLAZO))
+
+
+def trusted_program(row):
+    return any((row.get("channelId"), row.get("league"), row.get("source"), row.get("program")) == rule
+               for rule in FEEDS.values())
+
+
 _MARKER = re.compile(r"(?:(\d{1,2}):)?(\d{1,2}):([0-5]\d)\s+(?:[-–—]\s+)?(.+)", re.ASCII)
-_MATCHUP = re.compile(r"(.+?) (at|vs\.?) (.+)")
+_MATCHUP = re.compile(r"(.+?) (at|vs?\.?|@) (.+)")
 
 
 def parse_chapters(description):
@@ -61,6 +82,11 @@ def _day(value):
 
 
 def _window(episode, nfl_windows):
+    if episode.get("program") == GOLAZO and trusted_program(episode) and episode.get("requireScore") is True:
+        start, end = _day(episode.get("firstDate")), _day(episode.get("lastDate"))
+        if start and end and 0 <= (end-start).days <= 4 and end == _day(episode.get("gameDate")):
+            return start, end
+        return None
     if "gameDate" in episode:
         day = _day(episode["gameDate"])
         return (day, day) if day and "season" not in episode and "week" not in episode else None
@@ -103,7 +129,8 @@ def chapter_candidates(episode, events, *, nfl_windows=None):
         return []
     league, video = episode.get("league"), episode.get("id")
     channel = episode.get("channelId")
-    valid_source = ((league in _CHANNELS and channel == _CHANNELS[league])
+    valid_source = (trusted_program(episode)
+                    or (league in _CHANNELS and channel == _CHANNELS[league])
                     or (channel == ESPN and episode.get("program") == "SportsCenter with Scott Van Pelt")
                     or (episode.get("silver") is True and channel in SILVER_CHANNELS.get(league, ())))
     if (league not in LEAGUES or not valid_source
@@ -111,7 +138,15 @@ def chapter_candidates(episode, events, *, nfl_windows=None):
         return []
     bounds = _window(episode, nfl_windows)
     markers = parse_chapters(episode.get("description"))
-    if not bounds or len(markers) < 2:
+    standalone = episode.get("standalone") is True
+    if standalone:
+        if (not trusted_program(episode) or episode.get("program") not in SINGLE_PROGRAMS
+                or not isinstance(episode.get("matchup"), str)
+                or type(episode.get("durationSeconds")) is not int
+                or not 30 <= episode["durationSeconds"] <= 1500):
+            return []
+        markers = [(0, episode["matchup"])]
+    if not bounds or (not standalone and len(markers) < 2):
         return []
     if "durationSeconds" in episode:
         duration = episode["durationSeconds"]
@@ -129,26 +164,50 @@ def chapter_candidates(episode, events, *, nfl_windows=None):
     for index, (start, label) in enumerate(markers):
         label = re.sub(r"^" + league + r"\s*[:|]\s*", "", label, flags=re.I)
         if episode.get("program") == "SportsCenter with Scott Van Pelt":
-            label = re.sub(r"^Highlights from\s+", "", label, flags=re.I)
+            label = re.sub(r"^(?:Highlights from|Tim talks)\s+", "", label, flags=re.I)
+        if episode.get("program") in ("SportsCenter with Scott Van Pelt", GAMEDAY):
+            label = re.sub(r"\s+reaction$", "", label, flags=re.I)
+        score = None
+        if episode.get("program") == GOLAZO:
+            # Abbreviated results are only eligible when both club identities
+            # AND the exact final score agree. Never infer a club from a city.
+            result = re.fullmatch(r"(.+?) (\d{1,2})[-–](\d{1,2}) (win|loss|draw) vs\.? (.+)", label.casefold())
+            if result:
+                left, a, b, outcome, right = result.groups()
+                expected = "win" if int(a)>int(b) else "loss" if int(a)<int(b) else "draw"
+                if outcome != expected:
+                    continue
+                aliases = {"inter miami":"inter miami cf", "dc":"d.c. united"}
+                label = aliases.get(left, left) + " vs " + aliases.get(right, right)
+                score = (a, b)
+            elif episode.get("requireScore"):
+                continue
         pair = _MATCHUP.fullmatch(" ".join(label.casefold().split()))
         if not pair:
             continue
         left, joiner, right = pair.groups()
         hits = [row for row, away, home in pool
                 if (left in away and right in home)
-                or (joiner != "at" and left in home and right in away)]
+                or (joiner not in ("at", "@") and left in home and right in away)]
         if len(hits) != 1:
             continue
         row = hits[0]
+        if score:
+            final = str(row.get("awayScore")), str(row.get("homeScore"))
+            if score != (final if left in _names(row.get("away")) else final[::-1]):
+                continue
         key = row.get("canonicalEventKey")
         if not isinstance(key, str) or not re.fullmatch(league + r":[^:\s]+", key):
             continue
         if "eventId" in row and key != f"{league}:{row['eventId']}":
             continue
-        end = markers[index + 1][0] if index + 1 < len(markers) else None
+        end = (episode["durationSeconds"] if standalone else
+               markers[index + 1][0] if index + 1 < len(markers) else None)
         matches.append(dict(canonicalEventKey=key, date=row["date"], league=league,
                             startSeconds=start, endSeconds=end,
                             url=f"https://www.youtube.com/watch?v={video}&t={start}s"))
+        if score:
+            matches[-1]["scoreMatched"] = True
     # A repeated match may be a teaser, a second discussion or a labeling error.
     counts = Counter(item["canonicalEventKey"] for item in matches)
     return [item for item in matches if item["endSeconds"] is not None

@@ -16,17 +16,24 @@ import threading
 import time
 from zoneinfo import ZoneInfo
 
-from .gold_chapters import ESPN, LEAGUES, SILVER_CHANNELS, _CHANNELS, _day, chapter_candidates, parse_chapters
+from .commentary_sources import (DISCOVERY_IDS, PINNED_DAYS,
+                                 classify, extra_series, signals, single_game, timed_lead)
+from .gold_chapters import (FEEDS, GAMEDAY, GOLAZO, SINGLE_PROGRAMS, ESPN, LEAGUES, SILVER_CHANNELS,
+                            _CHANNELS, _day, chapter_candidates, parse_chapters)
 
 _DAY = 86400
 _POLL = 3600
+_DAILY_CALLS = 96
+_ARCHIVE_CALLS = 12  # included in the same Pacific-day budget
+_ARCHIVE_PAGES = 20  # includes the first 50 uploads
+_PAGE_TOKEN = re.compile(r"[a-zA-Z0-9_+./=-]{1,512}")
 _VIDEO = re.compile(r"[\w-]{11}", re.ASCII)
 _NIGHTLY = "NBA Nightly Recap"
 _PRIME = "NFL PrimeTime"
 _FAST = "Boomer’s 3 Fastest Minutes"
 _SVP = "SportsCenter with Scott Van Pelt"
 _SOURCE = {**{lg:lg for lg in LEAGUES}, "NFL": "NFL on ESPN"}
-_UPLOADS = dict(_CHANNELS, ESPN=ESPN)
+_UPLOADS = dict(_CHANNELS, ESPN=ESPN, **{feed: rule[0] for feed, rule in FEEDS.items()})
 _SVP_TITLE = re.compile(r"(?:^|[|·:–—-]\s*)(?:SC|SportsCenter) (?:with |w/ *)(?:SVP|Scott Van Pelt)(?:$|\s*[|·:–—-])", re.I)
 _SVP_DAY = re.compile(r"\b(?:(?!week\b)[A-Za-z]+ \d{1,2}, 20\d\d|20\d\d-\d\d-\d\d)\b", re.I)
 _ARCHIVE = re.compile(r"\b(?:rewind|throwback|classic|flashback|last year|last season|archives?|replay|retrospective)\b", re.I)
@@ -54,6 +61,10 @@ def _series(league, title):
     if not isinstance(title, str):
         return None
     title = " ".join(title.replace("’", "'").split())
+    if league in FEEDS:
+        if _EXCLUDE.search(title) or _ARCHIVE.search(title):
+            return None
+        return extra_series(league, title)
     if (league in ("ESPN", "NFL") and _SVP_TITLE.search(title)
             and not _EXCLUDE.search(title) and not _ARCHIVE.search(title)):
         return _SVP, None
@@ -128,6 +139,11 @@ def _svp(row, snippet, release, seed=None):
     if len(dates) > 1:
         return False
     nfl_feed = row["channelId"] == _CHANNELS["NFL"]
+    pinned = PINNED_DAYS.get(row["id"])
+    if pinned and row["channelId"] == ESPN and not tags and not dates and not weeks:
+        if pinned[1].lower() not in (snippet.get("description") or "").lower():
+            return False
+        dates, tags = {_day(pinned[0])}, {"NFL"}
     if nfl_feed:
         if tags - {"NFL"}:
             return False
@@ -209,6 +225,8 @@ def _metadata(item, league, now, ref=None, seed=None):
             or "US" in region.get("blocked", []) or (details.get("contentRating") or {}).get("ytRating")):
         return None
     info = _series(league, snippet.get("title"))
+    if silver and info and info[0] in SINGLE_PROGRAMS:
+        return None  # A conflicting collection reference cannot prove a single game.
     if silver and not info:
         info = (league + (" weekly recap" if ref["period"] == "week" else " daily recap"), None)
     published = _timestamp(snippet.get("publishedAt"))
@@ -220,7 +238,12 @@ def _metadata(item, league, now, ref=None, seed=None):
     if not seconds:
         return None
     release = datetime.fromtimestamp(published, _EASTERN).date()
+    description = snippet.get("description") or ""
+    if not isinstance(description, str):
+        return None
+    markers = parse_chapters(description)
     row = dict(id=item["id"], channelId=snippet["channelId"], title=snippet["title"],
+               feed=league, signals=signals(snippet),
                league=league, program=info[0], durationSeconds=seconds,
                embeddable=status.get("embeddable") is True and not region,
                deviceEligible=status.get("embeddable") is True,
@@ -240,6 +263,27 @@ def _metadata(item, league, now, ref=None, seed=None):
         row.update({k:ref[k] for k in ("gameDate","period","firstDate","lastDate","season","week") if k in ref})
         row.update(silver=True,source=("NFL on ESPN" if snippet["channelId"] == _CHANNELS["NFL"] else
                                        "NBC Sports" if snippet["channelId"] == "UCqZQlzSHbVJrwrn5XvzrzcA" else league))
+    elif league in FEEDS:
+        _, row["league"], row["source"], _ = FEEDS[league]
+        if row["signals"]["negative"] or _ARCHIVE.search(description.split("0:00")[0][:480]):
+            return None
+        if info[0] == GAMEDAY:
+            if len(markers) < 2 or release.month not in (9, 10, 11, 12, 1):
+                return None
+            opener = _nfl_opener(release)
+            start = opener + timedelta(weeks=info[1]-1)
+            if not 0 <= (release-start).days <= 8:
+                return None
+            last = min(release, start+timedelta(days=6))
+            row.update(week=info[1], season=opener.year, period="week", gameDate=last.isoformat(),
+                       firstDate=start.isoformat(), lastDate=last.isoformat())
+        elif info[0] == GOLAZO:
+            if len(markers)<2:
+                return None
+            row.update(period="week", requireScore=True, gameDate=release.isoformat(),
+                       firstDate=(release-timedelta(days=4)).isoformat(), lastDate=release.isoformat())
+        elif not single_game(row, info, release, description, markers):
+            return None
     elif league == "NBA":
         if not 0 <= (release - info[1]).days <= 3:
             return None
@@ -248,7 +292,6 @@ def _metadata(item, league, now, ref=None, seed=None):
         if release.month not in (9, 10, 11, 12, 1):
             return None
         row.update(gameDate=release.isoformat(), season=release.year - (release.month == 1), week=info[1])
-    markers = parse_chapters(snippet.get("description"))
     if info[0] == _SVP and len(markers)<2:
         return None  # Interviews and unrelated shows cannot become SVP packages.
     row["description"] = "\n".join(f"{t//3600}:{t//60%60:02}:{t%60:02} {label}"
@@ -258,7 +301,8 @@ def _metadata(item, league, now, ref=None, seed=None):
 
 def _approval(entry, owner_until, now, chapter=False):
     reviewed_at = _timestamp(entry.get("checkedAt"))
-    current = reviewed_at is not None and reviewed_at <= now < reviewed_at + 7 * _DAY
+    current = (not entry.get("revoked") and reviewed_at is not None
+               and reviewed_at <= now < reviewed_at + 7 * _DAY)
     commentary = (chapter and current and all(entry.get(k) is True
                   for k in ("narration", "gameFootage", "outcome")))
     allowed = bool(current and (not chapter or commentary) and entry.get("playedThrough") is True
@@ -283,11 +327,13 @@ def _read(path, default):
 class HostedRoundups:
     """Poll in one daemon. A viewer request never triggers discovery or catalog work."""
 
-    def __init__(self, state_dir, seed_path, *, load_events, fetch, can_poll, reviews_path, can_project=None, load_silver=None):
+    def __init__(self, state_dir, seed_path, *, load_events, fetch, can_poll, reviews_path, can_project=None,
+                 load_silver=None, discover_programs=False):
         self._path = Path(state_dir) / "cache" / "hosted_roundups.json"
         self._seed_path, self._reviews_path = Path(seed_path), Path(reviews_path)
         self._fetch, self._events, self._can_poll = fetch, load_events, can_poll
         self._load_silver = load_silver
+        self._discover_programs = discover_programs
         self._cache = None
         self._lock = threading.Lock()
         self._snapshot = (False, (), {})
@@ -317,28 +363,75 @@ class HostedRoundups:
         if not self._can_poll():
             raise InterruptedError
         cache = self._cache
-        if cache["calls"] >= 96:
+        if cache["calls"] >= _DAILY_CALLS:
             raise InterruptedError
         cache["calls"] += 1
         response = self._fetch(endpoint, params)
         if not isinstance(response, dict) or "error" in response or not isinstance(response.get("items"), list):
             raise ValueError("Invalid YouTube response")
-        return response["items"]
+        return response
+
+    def _playlist(self, feed, playlist, token=None):
+        page = self._request("playlistItems", part="snippet,contentDetails",
+                             playlistId=playlist, maxResults=50, **({"pageToken": token} if token else {}))
+        ids = {}
+        singles = 0
+        for item in page["items"][:50]:
+            snippet = item.get("snippet") or {}
+            vid = (item.get("contentDetails") or {}).get("videoId")
+            if not isinstance(vid, str) or not _VIDEO.fullmatch(vid) or vid in ids:
+                continue
+            info = _series(feed, snippet.get("title"))
+            if not info:
+                continue
+            if info[0] in SINGLE_PROGRAMS:
+                if singles >= 3:
+                    continue
+                singles += 1
+            ids[vid] = feed
+        following = page.get("nextPageToken")
+        if not isinstance(following, str) or not _PAGE_TOKEN.fullmatch(following) or following == token:
+            following = None
+        return ids, following
+
+    def _latest_feeds(self, uploads):
+        """Check core feeds every 1–2 polls. Leave room for older episodes."""
+        if len(uploads) <= 3:
+            return list(uploads)
+        core = [feed for feed in uploads if feed in _CHANNELS or feed == "ESPN"]
+        other = [feed for feed in uploads if feed not in core]
+        turn = self._cache.get("playlistPass", 0)
+        self._cache["playlistPass"] = turn + 1
+        if not turn:
+            return (core + other)[:3]
+        if len(core) == 3:
+            core.pop(turn % 3)
+        if turn % 3 or not core:
+            i = self._cache.get("secondaryPass", 0)
+            core.append(other[i % len(other)])
+            self._cache["secondaryPass"] = i + 1
+        return core
 
     def _poll(self, now):
         cache = self._cache
         uploads = cache.get("uploads")
         sources = self._sources
-        if not uploads or set(uploads) != set(sources) or now - cache.get("channelsAt", 0) >= 7 * _DAY:
-            channels = self._request("channels", part="contentDetails", id=",".join(sources.values()))
-            found = {x["id"]: x["contentDetails"]["relatedPlaylists"]["uploads"] for x in channels}
-            uploads = {league: found[channel] for league, channel in sources.items() if channel in found}
-            if not uploads or not all(uploads.values()):
+        if not uploads or cache.get("channelMap") != sources or now - cache.get("channelsAt", 0) >= 7 * _DAY:
+            channels = self._request("channels", part="contentDetails", id=",".join(sources.values()),
+                                     maxResults=50)["items"]
+            found = {x["id"]: x.get("contentDetails", {}).get("relatedPlaylists", {}).get("uploads")
+                     for x in channels if x.get("id")}
+            uploads = {feed: found[channel] for feed, channel in sources.items() if found.get(channel)}
+            if not uploads:
                 raise ValueError("Missing official uploads")
-            cache.update(uploads=uploads, channelsAt=now)
+            cache.update(uploads=uploads, channelMap=dict(sources), channelsAt=now)
+            cache["archive"] = {feed: state for feed, state in cache.get("archive", {}).items()
+                                if uploads.get(feed) == state["playlist"]}
         videos = cache["videos"]
         wanted = {vid: "ESPN" if ep["channelId"] == ESPN else ep["league"]
                   for vid, ep in self._seeds.items()}
+        if self._discover_programs:
+            wanted.update(DISCOVERY_IDS)
         references = {}
         if self._load_silver:
             try:
@@ -350,24 +443,39 @@ class HostedRoundups:
                 if _VIDEO.fullmatch(vid):
                     wanted.setdefault(vid,ref["league"])
             cache["silverCandidates"] = len(references)
-        for league, playlist in uploads.items():
-            items = self._request("playlistItems", part="snippet,contentDetails",
-                                  playlistId=playlist, maxResults=50)
-            for item in items[:50]:
-                snippet = item.get("snippet") or {}
-                vid = (item.get("contentDetails") or {}).get("videoId")
-                if isinstance(vid, str) and _VIDEO.fullmatch(vid) and _series(league, snippet.get("title")):
-                    wanted.setdefault(vid, league)
+        cursors = cache.setdefault("archive", {})
+        for feed in self._latest_feeds(uploads):
+            playlist = uploads[feed]
+            ids, token = self._playlist(feed, playlist)
+            for vid in ids:
+                wanted.setdefault(vid, feed)
+            # A new scan starts on the next poll. Refreshing page one must not
+            # reset the progress made through a busy channel's older uploads.
+            state = cursors.get(feed, {})
+            if not token:
+                cursors.pop(feed, None)
+            elif state.get("playlist") != playlist or now >= state.get("expires", 0):
+                cursors[feed] = dict(playlist=playlist, token=token, depth=1,
+                                     next=now + _POLL, expires=now + 7 * _DAY)
+        recent = set(wanted)
         # Revalidate older episodes even after they leave the latest uploads page.
         for vid, saved in videos.items():
-            if saved.get("row") and (len(wanted) < 40 or vid in self._seeds):
-                wanted.setdefault(vid, "ESPN" if saved["row"]["channelId"] == ESPN else saved["row"]["league"])
+            if saved.get("row"):
+                row = saved["row"]
+                feed = row.get("feed") or ("ESPN" if row["channelId"] == ESPN else row["league"])
+                wanted.setdefault(vid, feed)
         due = [vid for vid in wanted if vid not in videos or now - videos[vid]["at"] >= 12 * 3600]
         due.sort(key=lambda vid: videos.get(vid, {}).get("at", 0))
-        batch = due[:50]
+        self._check(due[:50], wanted, references, recent, now)
+        if len(due) <= 50:
+            self._backfill(uploads, wanted, now)
+
+    def _check(self, batch, wanted, references, recent, now):
         if not batch:
             return
-        details = self._request("videos", part="snippet,contentDetails,status", id=",".join(batch))
+        cache = self._cache
+        videos = cache["videos"]
+        details = self._request("videos", part="snippet,contentDetails,status", id=",".join(batch))["items"]
         by_id = {item["id"]: item for item in details}
         checked = {}
         for vid in batch:
@@ -382,10 +490,57 @@ class HostedRoundups:
                 else:
                     row.update({key: seed[key] for key in ("gameDate", "firstDate", "lastDate") if key in seed})
             # Missing and private IDs deliberately supersede their local seed.
-            checked[vid] = {"at": now, "row": row}
+            checked[vid] = dict(at=now, row=row,
+                                archived=vid not in recent and videos.get(vid, {}).get("archived", True))
         videos.update(checked)
         # Local IDs only. Never revert to a stale seed after its first API observation.
         cache["observedSeeds"] = sorted((set(cache.get("observedSeeds", [])) | set(batch)) & self._seeds.keys())
+
+    def _backfill(self, uploads, wanted, now):
+        """Spend spare calls on one older page. The recent poll already succeeded."""
+        cache = self._cache
+        # Reserve one playlist pass and one metadata batch for every remaining
+        # hourly poll. Pacific midnight varies across daylight saving changes.
+        tomorrow = datetime.fromtimestamp(now, _PACIFIC).date() + timedelta(days=1)
+        midnight = datetime.combine(tomorrow, datetime.min.time(), _PACIFIC).timestamp()
+        polls_left = max(0, int((midnight - now - 1) // _POLL))
+        reserve = polls_left * (min(3, len(uploads)) + 1)
+        if len(uploads) > 3:
+            reserve -= polls_left // 3  # one fewer secondary page every three polls
+        if cache["channelsAt"] + 7 * _DAY < midnight:
+            reserve += 1
+        if (cache.get("archiveCalls", 0) + 2 > _ARCHIVE_CALLS or
+                cache["calls"] + 2 + reserve > _DAILY_CALLS):
+            return
+        eligible = [(feed, state) for feed, state in cache["archive"].items()
+                    if uploads.get(feed) == state["playlist"] and state.get("token")
+                    and state["next"] <= now < state["expires"]]
+        if not eligible:
+            return
+        feed, state = min(eligible, key=lambda pair: pair[1]["next"])
+        before = cache["calls"]
+        try:
+            ids, following = self._playlist(feed, uploads[feed], state["token"])
+            # Only new IDs need a second metadata batch. The ordinary poll owns
+            # rechecks for known shows and reviewed seeds, including revocations.
+            batch = [vid for vid in ids if vid not in wanted
+                     and now - cache["videos"].get(vid, {}).get("at", 0) >= 12 * 3600]
+            self._check(batch, ids, {}, set(), now)
+            state.update(depth=state["depth"] + 1, failures=0, next=now + _POLL,
+                         expires=now + 7 * _DAY, token=following)
+            if not following or state["depth"] >= _ARCHIVE_PAGES:
+                state.update(token=None, expires=now + _DAY)
+            cache["archivePages"] = cache.get("archivePages", 0) + 1
+        except InterruptedError:
+            pass  # Pressure or shutdown. Leave this page uncommitted.
+        except Exception as exc:
+            failures = state.get("failures", 0) + 1
+            retry = max(now + _POLL * 2 ** failures, getattr(exc, "retry_at", 0) or 0)
+            state.update(failures=failures, next=retry, expires=max(state["expires"], retry))
+            if failures >= 3:  # Expired token. Restart from a fresh first page after backoff.
+                state.update(token=None, expires=retry)
+        finally:
+            cache["archiveCalls"] = cache.get("archiveCalls", 0) + cache["calls"] - before
 
     def _project(self, now, events):
         videos = self._cache["videos"]
@@ -442,18 +597,21 @@ class HostedRoundups:
             chapters = []
             if row["program"] != _FAST:
                 by_key = {r.get("canonicalEventKey"): r for r in rows}
+                item["_markers"] = parse_chapters(item.get("description"))
                 for found in chapter_candidates(item, rows, nfl_windows=windows):
                     game = by_key[found["canonicalEventKey"]]
                     if game.get("completed") is True and game.get("eventId") and game["date"] == found["date"]:
-                        chapters.append(dict(found, eventId=game["eventId"], away=game["away"], home=game["home"]))
+                        chapters.append(dict(found, eventId=game["eventId"], away=game["away"], home=game["home"],
+                                             **classify(item, found)))
             if row.get("requireSlate") and (len(chapters)<2 or len({c["date"] for c in chapters}) != 1):
                 continue
-            if row["program"] == _SVP and not chapters:
+            if (row["program"] in (_SVP, GAMEDAY, GOLAZO) or row.get("standalone")) and not chapters:
                 continue
             timestamp = _timestamp(row.get("publishedAt"))
             published = (datetime.fromtimestamp(timestamp, _EASTERN).date().isoformat() if timestamp
                          else row.get("publishedAt") or row["gameDate"])
             episode = dict(youtubeId=vid, channelId=row["channelId"], durationSeconds=row.get("durationSeconds"),
+                           standalone=bool(row.get("standalone")),
                            title=row["title"], program=row["program"], league=row["league"],
                            source=row.get("source") or ("ESPN" if row["channelId"] == ESPN else _SOURCE[league]),
                            silver=bool(row.get("silver")), destination="YouTube", date=row["gameDate"],
@@ -507,7 +665,7 @@ class HostedRoundups:
         if self._cache is None:
             seeds = _read(self._seed_path, [])
             self._seeds = {row["id"]: row for row in seeds[:12] if _seed(row)}
-            self._sources = _UPLOADS if self._load_silver or any(
+            self._sources = _UPLOADS if self._discover_programs or self._load_silver or any(
                 ep["channelId"] == ESPN for ep in self._seeds.values()) else _CHANNELS
             try:
                 saved = _read(self._path, {})
@@ -517,11 +675,11 @@ class HostedRoundups:
                 saved = {}
             self._cache = dict({"version": 1, "videos": {}}, **saved)
         cache = self._cache
-        # On upgrade, add the third playlist at the next safe opportunity.
+        # On upgrade, discover new playlists at the next safe opportunity.
         # Preserve outstanding throttles, negative availability and daily usage.
-        if (cache.get("uploads") and "ESPN" in self._sources and "ESPN" not in cache["uploads"]
-                and not cache.get("failures") and not cache.get("addedESPN")):
-            cache.update(next=0, addedESPN=True)
+        if (cache.get("uploads") and cache.get("channelMap") != self._sources
+                and not cache.get("failures") and not cache.get("checkedExpandedSources")):
+            cache.update(next=0, checkedExpandedSources=True)
         if (not cache.get("failures") and not cache.get("checkedNflSvp")
                 and any(ep.get("requireProvider") and vid not in cache["videos"] for vid,ep in self._seeds.items())):
             cache.update(next=0, checkedNflSvp=True)
@@ -531,11 +689,11 @@ class HostedRoundups:
             self._next_projection = now + _POLL
         today = datetime.fromtimestamp(now, _PACIFIC).date().isoformat()
         if cache.get("day") != today:
-            cache.update(day=today, calls=0)
+            cache.update(day=today, calls=0, archiveCalls=0, archivePages=0)
         allowed = self._can_poll()
         dirty = False
         changed = False
-        if allowed and cache["calls"] < 96 and now >= cache.get("next", 0):
+        if allowed and cache["calls"] < _DAILY_CALLS and now >= cache.get("next", 0):
             dirty = True
             try:
                 self._poll(now)
@@ -554,8 +712,23 @@ class HostedRoundups:
         # Bound both provider data lifetime and event queries as the season progresses.
         retained = sorted(videos, key=lambda vid: (vid in self._seeds,
                            (videos[vid].get("row") or {}).get("gameDate", "")), reverse=True)
-        for index, vid in enumerate(retained):
-            if index >= 40 or now - videos[vid]["at"] >= 14 * _DAY:
+        # Keep recent and historical rows in separate pools. A backlog cannot
+        # evict the current slate, and a busy week cannot evict every old show.
+        pools = {False: [], True: []}
+        for vid in retained:
+            archived = bool(videos[vid].get("archived")) and vid not in self._seeds
+            if now - videos[vid]["at"] >= 14 * _DAY:
+                del videos[vid]
+                dirty = True
+            else:
+                pools[archived].append(vid)
+        for archived, pool in pools.items():
+            # Keep up to eight recent singles competitive with full shows.
+            # Extra singles can fill unoccupied slots.
+            singles = [vid for vid in pool if (videos[vid].get("row") or {}).get("program") in SINGLE_PROGRAMS]
+            overflow = set(singles[8:])
+            pool.sort(key=lambda vid: (vid not in self._seeds and not videos[vid]["row"], vid in overflow))
+            for vid in pool[32 if archived else 40:]:
                 del videos[vid]
                 dirty = True
         if dirty:
@@ -564,9 +737,14 @@ class HostedRoundups:
             except OSError:
                 pass  # Keep serving memory snapshots if the volume is unavailable.
         self._status = dict(callsToday=cache["calls"],silverCandidates=cache.get("silverCandidates",0),
+                            channelsConfigured=len(self._sources), channelsResolved=len(cache.get("uploads") or {}),
+                            archiveCallsToday=cache.get("archiveCalls", 0),
+                            archivePagesToday=cache.get("archivePages", 0),
+                            archiveEpisodes=sum(bool(v.get("archived") and v.get("row")) for v in videos.values()),
+                            archiveFailures=sum(s.get("failures", 0) for s in cache.get("archive", {}).values()),
                             silverError=cache.get("silverError",False), lastSuccessAt=cache.get("lastSuccessAt", 0),
                             failures=cache.get("failures", 0),
-                            paused=not allowed or cache["calls"] >= 96 or bool(cache.get("failures")))
+                            paused=not allowed or cache["calls"] >= _DAILY_CALLS or bool(cache.get("failures")))
         recheck = self._scores_changed.is_set() or now >= self._next_projection
         if changed or (recheck and self._can_project()):
             # Clear before taking the snapshot so a concurrent change survives
@@ -627,8 +805,10 @@ class HostedRoundups:
                     candidate = dict(chapter, source=episode["source"], destination="YouTube",
                                      channelId=episode["channelId"], program=episode["program"],
                                      hostedChapter=True, youtubeId=episode["youtubeId"],
-                                     **_approval(evidence, owner_until, now, chapter=True))
+                                     **_approval({} if whole.get("revoked") else evidence, owner_until, now, chapter=True))
                     if now < review_until and not evidence.get("revoked") and not whole.get("revoked"):
+                        if "timedEvidence" in evidence:
+                            candidate.update(timed_lead(evidence, chapter, episode))
                         candidate["reviewUntil"] = datetime.fromtimestamp(review_until, timezone.utc).isoformat()
                     if candidate["verifiedPlayable"] and candidate["narrationVerified"]:
                         candidate["recapTier"] = "gold"
@@ -637,8 +817,9 @@ class HostedRoundups:
                 continue
             if not in_week and not any(c["date"] == day for c in visible):
                 continue
-            output.append(dict(episode, chapters=visible, **_approval(whole, owner_until, now)))
-            if not day and len(output) >= 12:
-                break
+            if episode.get("standalone") and not visible:
+                continue
+            output.append(dict(episode, chapters=visible, **_approval(
+                {} if episode.get("standalone") else whole, owner_until, now)))
         return dict(ok=True, ready=ready, date=day, period=period, episodes=output,
                     status=self._status.copy())

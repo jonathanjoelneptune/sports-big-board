@@ -77,6 +77,7 @@
       </div>
       <div class="ru-find" hidden>
         <input type="search" id="ruSearch" autocomplete="off" placeholder="Find a team or show" aria-label="Find a team or show">
+        <button type="button" id="ruPackages" aria-pressed="false" hidden>Include highlights</button>
         <button type="button" id="ruApproved" aria-pressed="false">Gold only</button>
       </div>
       <div class="ru-body">
@@ -91,6 +92,7 @@
     const results = byId('sbbRoundupsResults');
     const toggles = [...panel.querySelectorAll('[data-roundups-period]')];
     const search = byId('ruSearch'), approved = byId('ruApproved');
+    const packages = byId('ruPackages');
     const findBar = panel.querySelector('.ru-find');
     let period = 'day', latest = false, ticket = 0, segments = [], partial = false, gathering = false;
     const activeFilter = () => toggles.find(btn => btn.dataset.roundupsPeriod === period);
@@ -191,13 +193,22 @@
         if (period === 'commentary') {
           const show = make('span','ru-show-name',episode.program || episode.title);
           const length = timecode(chapter.endSeconds - chapter.startSeconds);
-          text.replaceChildren(show,make('small','ru-range',length + ' · ' + range),
+          const timing = episode.standalone ? length : length + ' · ' + range;
+          text.replaceChildren(show,make('small','ru-range',timing),
             ...text.querySelectorAll('.ru-gold'));
+          if (!verified && chapter.lead) {
+            const hint = chapter.lead === 'timed' ?
+              (chapter.outcomeHint ? 'Play calls and result detected' : 'Play calls detected') :
+              chapter.lead === 'strong' ? 'Likely hosted highlights' :
+              chapter.lead === 'hosted' ? 'Hosted segment' : 'Commentary unconfirmed';
+            text.append(make('small','ru-range',hint));
+          }
           const verb = target === external ? 'YouTube' : verified ? 'Play' : 'Preview';
           target.setAttribute('aria-label',verb + ' ' + name + ' on ' + show.textContent + ', ' + length);
           if (target === external) target.prepend(text);
           else target.prepend(text,make('span','ru-verb',verb));
-          external.setAttribute('title','Opens at ' + timecode(chapter.startSeconds) + ' and continues beyond the game');
+          external.setAttribute('title',episode.standalone ? 'Open game highlights on YouTube' :
+            'Opens at ' + timecode(chapter.startSeconds) + ' and continues beyond the game');
         } else target.prepend(when, text);
       }
       row.append(external);
@@ -266,22 +277,28 @@
       if (period !== 'commentary') return;
       const words = search.value.trim().toLowerCase().split(/\s+/);
       const onlyGold = approved.getAttribute('aria-pressed') === 'true';
+      const include = packages.getAttribute('aria-pressed') === 'true';
+      const rank = ({c,verified}) => verified ? 6 : c.lead === 'timed' ? (c.outcomeHint ? 5 : 4) : c.lead === 'strong' ? 3 :
+        c.lead === 'hosted' ? 2 : c.lead === 'low' ? 0 : 1;
+      packages.hidden = onlyGold || !segments.some(({e,c})=>e.standalone && c.lead!=='timed' && !gold(e,c));
       const groups = new Map();
       let ready = 0, total = 0;
       for (const {e,c} of segments) {
         const verified = gold(e,c);
         if (!verified && (onlyGold || !canReview(e,c))) continue;
+        if (!verified && e.standalone && c.lead!=='timed' && !include) continue;
         const fields = [c.league,c.away,c.home,e.source,e.program,
           e.program?.includes('Scott Van Pelt') ? 'SVP' : ''].join(' ').toLowerCase();
         if (!words.every(word => fields.includes(word))) continue;
         const id = c.date + '/' + c.canonicalEventKey;
-        if (!groups.has(id)) groups.set(id,{game:c,clips:[],verified:false});
+        if (!groups.has(id)) groups.set(id,{game:c,clips:[],rank:0});
         const group = groups.get(id);
         group.clips.push({e,c,verified});
-        if (verified) { ready++; group.verified=true; }
+        group.rank = Math.max(group.rank,rank({c,verified}));
+        if (verified) ready++;
         total++;
       }
-      const ordered = [...groups.values()].sort((a,b) => Number(b.verified)-Number(a.verified) ||
+      const ordered = [...groups.values()].sort((a,b) => b.rank-a.rank ||
         b.game.date.localeCompare(a.game.date) || a.game.league.localeCompare(b.game.league));
       const cards = ordered.map(({game,clips}) => {
         const article = make('article','ru-game');
@@ -289,7 +306,7 @@
         heading.append(make('p','ru-game-meta',game.league + ' · ' + label(game.date)),
           make('h3','',game.away + ' vs ' + game.home));
         article.append(heading);
-        for (const {e,c} of clips.sort((a,b) => Number(b.verified)-Number(a.verified))) {
+        for (const {e,c} of clips.sort((a,b) => rank(b)-rank(a))) {
           article.append(controls(e,c,destination(e,c)));
         }
         return article;
@@ -306,10 +323,11 @@
       if (gathering && !total) return;
       if (partial) results.append(action('Retry missing shows',()=>load(true)));
       if (total) {
-        const note = make('p','ru-note','Preview stops at the end of the game segment. YouTube continues into the next segment.');
+        const note = make('p','ru-note','Previews stop at the end of each segment. Only Gold clips have confirmed commentary over game footage.');
         results.append(note,...cards);
       } else {
-        if (onlyGold || search.value.trim()) results.append(action('Show all segments',()=>{
+        if (!packages.hidden && !include) results.append(action('Check game highlights for commentary',()=>packages.click()));
+        else if (onlyGold || search.value.trim()) results.append(action('Show all segments',()=>{
           search.value=''; approved.setAttribute('aria-pressed','false'); focus(search); renderSegments();
         }));
         else if (!latest) results.append(action('Browse recent segments',()=>{ latest=true; load(); }));
@@ -346,7 +364,10 @@
     async function load(refresh = false, restore = null) {
       const id = ++ticket;
       const isCurrent = () => id === ticket && panel.open;
-      const request = when => window.SBB_HOSTED_CATALOG.list(when, period, league.value, {refresh});
+      const request = async when => {
+        const data = await window.SBB_HOSTED_CATALOG.list(when, period, league.value, {refresh});
+        return {...data,episodes:data.episodes?.filter(e=>!e.standalone)};
+      };
       const frequency = period === 'week' ? 'weekly' : 'daily';
       const which = (league.value === 'ALL' ? '' : league.value + ' ') + frequency + ' shows';
       const range = period === 'week' ? label(shift(date.value, -6)) + ' – ' + label(date.value) : label(date.value);
@@ -356,6 +377,7 @@
       let scroll = restore ? scroller.scrollTop : 0, restoreIndex = 0;
       if (results.contains(document.activeElement)) focus(activeFilter());
       segments = [];
+      packages.hidden = true;
       search.disabled = approved.disabled = true;
       results.replaceChildren();
       results.setAttribute('aria-busy', 'true');
@@ -481,6 +503,11 @@
     });
     recent.addEventListener('click', () => { latest = !latest; load(); });
     search.addEventListener('input', () => {status.parentElement.scrollTop=0; renderSegments();});
+    packages.addEventListener('click', () => {
+      packages.setAttribute('aria-pressed',String(packages.getAttribute('aria-pressed')!=='true'));
+      status.parentElement.scrollTop=0;
+      renderSegments();
+    });
     approved.addEventListener('click', () => {
       approved.setAttribute('aria-pressed', String(approved.getAttribute('aria-pressed') !== 'true'));
       status.parentElement.scrollTop=0;
