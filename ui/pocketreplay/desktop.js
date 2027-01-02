@@ -4,10 +4,39 @@
 (() => {
   const bridge=window.chrome?.webview;
   const version=new URLSearchParams(location.search).get('desktop');
-  if(!bridge||window.top!==window||!['0.7.0','0.7.1','0.7.2','0.7.3','0.7.4','1.0.0'].includes(version))return;
+  const immersive=version==='1.4.0',configurable=immersive||version==='1.0.0';
+  if(!bridge||window.top!==window||!configurable&&!['0.7.0','0.7.1','0.7.2','0.7.3','0.7.4'].includes(version))return;
   const surface=$('show-stage');
   let current=null,serial=0,frame=0,previous='';
   function send(message){bridge.postMessage(message)}
+  if(immersive){
+    document.documentElement.classList.add('immersive-player');
+    // Only ask Windows to show its buttons. Web content never commands an
+    // actual move, minimize, maximize or close. Preserve the drawer's close
+    // target and leave the center of the top edge for the score ribbon.
+    const corner=e=>e.isTrusted&&e.clientY>=0&&e.clientY<=24&&
+      (e.clientX<=96||e.clientX>=innerWidth-144)&&!desk.querySelector('dialog[open]')&&
+      (ribbon.hidden||desk.classList.contains('scores-idle')||e.clientY<6);
+    let sent=-Infinity,tapped=-Infinity;
+    desk.addEventListener('pointermove',e=>{
+      if(e.pointerType!=='mouse'||e.buttons||!corner(e))return;
+      e.stopImmediatePropagation();
+      if(performance.now()-sent<100)return;
+      sent=performance.now();
+      send('caption|1|mouse');
+    },true);
+    desk.addEventListener('pointerdown',e=>{
+      if(e.button||!corner(e))return;
+      e.preventDefault();e.stopImmediatePropagation();
+      tapped=performance.now();
+      send(e.pointerType==='mouse'?'caption|1|mouse':'caption|1|touch');
+    },true);
+    desk.addEventListener('click',e=>{
+      if(e.detail&&performance.now()-tapped<700&&corner(e)){
+        e.preventDefault();e.stopImmediatePropagation();
+      }
+    },true);
+  }
   function layout(){
     frame=0;
     if(!current)return;
@@ -49,7 +78,7 @@
   }
   bridge.addEventListener('message',({data})=>{
     if(typeof data!=='string')return;
-    if(version==='1.0.0'&&data.startsWith('desktopStatus|')){
+    if(configurable&&data.startsWith('desktopStatus|')){
       window.dispatchEvent(new CustomEvent('pocket-desktop-status',{detail:data.slice('desktopStatus|'.length)}));
       return;
     }
@@ -106,5 +135,5 @@
     }
     return null;
   }
-  window.PocketDesktop=Object.freeze({open,close,direct,version,...(version==='1.0.0'?{configure}:{})});
+  window.PocketDesktop=Object.freeze({open,close,direct,version,...(configurable?{configure}:{})});
 })();

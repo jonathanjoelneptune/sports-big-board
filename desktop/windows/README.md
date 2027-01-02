@@ -16,29 +16,34 @@ If you change the shared updater, run `python desktop/windows/sync_launcher.py` 
 
 ## PocketReplay TV and player controls
 
-The 1.0.0 update delivers the four planned feature sets together. Open **Games** or **Shows** to find **TV** and the settings icon. The ticker stays on when the ribbon and controls fade. The right edge of the picture opens the current game's box score after a short hover. Move back to the picture to dismiss it. Press **B** to pin the preview and **B** again to close it. Touch and narrow windows can use the existing **B** button.
+Desktop 1.4.0 starts in TV on every launch. Open **Games** or **Shows** to find **TV** and the settings icon. The ticker stays on when the ribbon and controls fade. The right edge of the picture opens the current game's box score after a short hover. Move back to the picture to dismiss it. Press **B** to pin the preview and **B** again to close it. Touch and narrow windows can use the existing **B** button.
 
 ### 0.8.0 playback
 
 - PocketReplay remembers an unfinished video, the elapsed time and the queue in this profile. At launch it fetches fresh listings, skips finished items and seeks only in a matching cut. Missing or unavailable media can prevent resuming. Switch off **Resume unfinished videos** in settings for a fresh start.
 - Press **J** or **L** to jump by ten seconds. You can also select the elapsed or total time. Double-tap the left or right side of direct video. YouTube handles touches inside its own player.
-- **Up next** appears during the last five seconds if another item is queued. **Skip** removes the upcoming item from the session without marking it watched.
+- **Up next** appears with visible controls during the last five seconds if another item is queued. **Skip** removes the upcoming item from the session without marking it watched.
 - A stalled player gets a bounded retry. Game recaps can use a verified source for the same game. An explicitly selected show stays on that program. YouTube’s separate Watch page controls its own time and playback.
 
 ### 0.9.0 Windows controls
 
-Open settings for **Gaming mode**, **Global shortcuts**, **Always on top** and Xeneon Edge placement. Windows-specific options require Desktop 1.0.0. See the [shortcut list and placement options](PocketReplay.Desktop/README.md#windows-controls).
+Open settings for **Gaming mode**, **Global shortcuts**, **Always on top** and Xeneon Edge placement. Windows-specific options require Desktop 1.0.0 or later. See the [shortcut list and placement options](PocketReplay.Desktop/README.md#windows-controls).
 
 ### 0.10.0 favorites, bookmarks and ticker
 
 - Open **TV** to choose favorite teams from the current Games date and league. Tap the bookmark beside a game or show, or press **W** during playback. Find it under **TV → Watch later**. A bookmark saves a reference. Availability still depends on the publisher.
 - Hover to pause the ticker or drag to revisit an earlier item. Select a score for stats or a headline for the article panel. Public ESPN articles can include the full text. Other stories show the available brief and source. Settings control ticker speed, type size, leagues and scores.
 
-### 1.0.0 PocketReplay TV
+### 1.1.0 through 1.4.0 in the 1.4.0 Desktop update
 
-Press **V** or open **Games → TV**. Select **Play TV** to start. TV checks today and yesterday for unwatched favorites, verified commentary and NBA Nightly, then other game highlights. Top plays and studio segments follow. When those run out, TV checks earlier games up to seven days back. Refreshes update the upcoming queue without cutting off the current video. While caught up, TV checks again every two minutes, or every four minutes in Gaming mode. **Stop TV** leaves the current video in the regular player.
+- **1.1.0 · Immersive viewing.** Hover or tap a top corner for window controls, or press **F10**. Use the top center for scores, right edge for the box score and bottom for controls. Automatic transitions keep idle panels hidden. The ticker stays visible at a default 34.5 pixels per second, up from 30. Saved speeds still apply.
+- **1.2.0 · Game selection.** TV requests the Board's score-ribbon rankings for playable finals. It uses the Board's local stakes rules if rankings arrive late. Championships and elimination games take priority. Game importance counts for 35 points, close finishes for 25, freshness and favorites for 15 each and recap quality for 10. Close scores allow league variety.
+- **1.3.0 · Recap selection.** TV prefers the exact NBA Nightly chapter or a short approved narrated segment for the matchup. Next come regular recaps, extended highlights and individual plays from the same game. A confirmed finish marks the game watched. A skip removes it for this session only. A restarted Desktop can resume a recent unfinished game when the same eligible cut is available.
+- **1.4.0 · Continuous TV.** The channel targets at least 80% game video by duration. It favors a 50% narrated and 30% ordinary mix when comparable games are available. Up to 15% goes to top plays and 5% to brief factual ESPN updates about injuries, completed moves and standings. TV screens publisher metadata for speculation. Unused time stays with games. Full shows and opinion segments remain available under **Shows**.
 
-TV is optional and remembers its setting locally. It uses in-app playback only, skips unavailable programs and never opens a Watch page or external window automatically. Desktop TV also checks ESPN studio feeds. If you want to watch an episode that requires a Watch page, choose it directly under **Shows**.
+TV checks today and yesterday. After unwatched highlights, it rotates the latest day's games, using alternate edits when available. If neither day has an eligible game, TV checks up to seven days back. New videos join the queue between clips. Refreshes run every two minutes, or every four minutes in Gaming mode. Automatic playback stays inside PocketReplay.
+
+Press **V** and select **Stop TV** to leave the current video playing and switch to manual browsing. Select **Play TV** to return. The desktop app starts in TV again next time, even if you left it off. The website and classic launcher keep their saved TV setting.
 
 ## Classic launcher
 

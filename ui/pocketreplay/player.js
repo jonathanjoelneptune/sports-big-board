@@ -53,11 +53,14 @@ function readDay(data,date){
       // Never borrow another game's clip, a show, or an unbounded chapter.
       const trusted=final&&plan?.databaseAuthority&&plan.date===date&&plan.league===league&&
         plan.canonicalEventKey===key&&plan.catalogPlayableCount>0;
-      const sources=trusted?[plan.primary,...(Array.isArray(plan.playable)?plan.playable:[])].filter(item=>
-        item?.verifiedPlayable&&!item.externalOnly&&!item.hostedEpisode&&!item.hostedChapter&&!item.youtubeId&&
+      const approved=trusted?[plan.primary,...(Array.isArray(plan.playable)?plan.playable:[])].filter(item=>
+        item?.verifiedPlayable&&!item.externalOnly&&!item.hostedEpisode&&!item.hostedChapter&&
         item.mediaScope==='GAME'&&item.canonicalEventKey===key&&String(item.scoreEventId||item.eventId||item.matchId)===id&&
         !item.revoked&&!item.disabled&&item.runtimeCatalogState!=='FAILED'&&
-        (!item.verifiedUntil||Date.parse(item.verifiedUntil)>Date.now())&&directURL(item.mediaUrl)):[];
+        (!item.verifiedUntil||Date.parse(item.verifiedUntil)>Date.now())):[];
+      const sources=approved.filter(p=>!p.youtubeId&&directURL(p.mediaUrl));
+      g.tvCuts=approved;
+      g.catalogTier=plan?.catalogTier;
       const first=sources[0];
       // Only switch resolutions for a verified copy of the very same media.
       const p=window.PocketLife?.gaming&&first?.mediaId&&sources.find(x=>
@@ -119,9 +122,10 @@ function watchedSet(date){
 function watched(g){return !!g.clipId&&watchedSet(g.date).has(g.clipId)}
 const nightlyFor=g=>window.PocketShows?.chapterFor(g);
 const playableGame=g=>!!(g.url||nightlyFor(g));
+const gameMarker=g=>({date:g.date,key:g.key,clipId:'tv-game:'+g.key});
 function seenGame(g){
   const chapter=nightlyFor(g);
-  return watched(g)||!!chapter&&watched(chapter);
+  return watched(gameMarker(g))||watched(g)||!!chapter&&watched(chapter);
 }
 function setWatched(date,clips,done){
   const ids=watchedSet(date);
@@ -144,7 +148,7 @@ window.addEventListener('storage',event=>{
 function restartDay(clips,league){
   if(!clips.length)return;
   skippedGames.clear();
-  setWatched(clips[0].date,clips.concat(clips.map(nightlyFor).filter(Boolean)),false);
+  setWatched(clips[0].date,clips.concat(clips.map(nightlyFor).filter(Boolean),clips.map(gameMarker)),false);
   selectedByUser=true;
   queueLeague=league;
   games=clips;
@@ -447,12 +451,27 @@ function armFade(panel){
   idleTimers.set(panel,setTimeout(()=>{
     if(!canFade()||panel.hidden||(!scores&&dragging))return;
     if(tabbing&&panel.contains(document.activeElement))return;
+    if(!scores){
+      const up=$('upNext');
+      if(tabbing&&up.contains(document.activeElement)||mouseActive&&up.matches(':hover'))return;
+    }
     // For direct video the chrome fills the picture. Only the transport
     // and its buttons count as hovering over the controls.
     const hit=scores||desk.classList.contains('embedded')?panel:transport;
     if(mouseActive&&(hit.matches(':hover')||!scores&&controls.querySelector('button:hover')))return;
+    if(!scores)$('upNext').hidden=true;
     desk.classList.add(scores?'scores-idle':'clean');
   },1200));
+}
+// Keep hidden panels hidden across source changes and score refreshes.
+// A paused or blocked player still needs actionable controls.
+function syncChrome(){
+  const state=stage()?.state;
+  if(!desk.querySelector('dialog[open]')&&
+     (!$('showActions').hidden||['blocked','unavailable','ended','paused'].includes(state))){
+    reveal(controls);
+  }else if(!desk.classList.contains('clean'))armFade(controls);
+  if(!desk.classList.contains('scores-idle'))armFade(ribbon);
 }
 function reveal(only){
   if(only!==ribbon){
@@ -465,9 +484,8 @@ function reveal(only){
   }
 }
 for(const [handle,panel] of [[$('wakeScores'),ribbon],[$('wakeControls'),controls]]){
-  handle.onpointerenter=e=>{
-    if(e.pointerType==='mouse'){mouseActive=true;reveal(panel)}
-  };
+  // Mouse movement is handled on the desk. A resize can fire pointerenter
+  // against a stationary pointer when the next video mounts its iframe.
   handle.onclick=e=>{
     reveal(panel);
     if(!e.detail){
@@ -477,7 +495,7 @@ for(const [handle,panel] of [[$('wakeScores'),ribbon],[$('wakeControls'),control
   };
   panel.onpointerleave=()=>armFade(panel);
 }
-transport.onpointerleave=()=>armFade(controls);
+transport.onpointerleave=$('upNext').onpointerleave=()=>armFade(controls);
 function setPanel(panel,button,shown){
   panel.hidden=!shown;
   button.setAttribute('aria-pressed',String(shown));
@@ -488,13 +506,13 @@ function setPanel(panel,button,shown){
   }else{
     panel.dispatchEvent(new Event('ticker-visibility'));
   }
-  reveal();
 }
 for(const [panel,button,defaultOn] of [[ribbon,$('scores'),innerHeight>=480&&innerWidth>=640],[ticker,$('news'),innerHeight>=460]]){
   setPanel(panel,button,preference(panel.id,String(defaultOn))==='true');
   button.onclick=()=>{
     setPanel(panel,button,panel.hidden);
     save(panel.id,!panel.hidden);
+    reveal();
   };
 }
 let opener=list;
@@ -534,7 +552,11 @@ $('gamesTab').onclick=()=>browse(false);
 $('showsTab').onclick=()=>{if($('shows').hidden)browse(true)};
 queue.oncancel=e=>{e.preventDefault();drawer(false)};
 queue.onclick=e=>{if(e.target===queue)drawer(false)};
-desk.addEventListener('close',()=>{tickClock();reveal()},true);
+desk.addEventListener('close',e=>{
+  tickClock();
+  if(e.target.hasAttribute('data-preview'))syncChrome();
+  else reveal();
+},true);
 let loudness=Math.min(100,Math.max(1,Number(preference('volume',100))||100));
 function audioUI(){
   const value=v.muted?0:Math.round(v.volume*100);
@@ -573,7 +595,7 @@ function ui(){
     $(id).setAttribute('aria-label',text);
     $(id).title=text+' ('+key+')';
   }
-  reveal();
+  syncChrome();
 }
 function clock(){
   const show=stage();
@@ -649,6 +671,7 @@ function fail(){
   retries=0;alternate=false;
   clearTimeout(watchdog);loading=false;v.pause();ui();
   $('notice').textContent='Recap unavailable. Press Play to retry or choose another game.';
+  reveal(controls);
 }
 function play(direct=false){
   cancelBoundary();
@@ -667,7 +690,7 @@ function play(direct=false){
   watchdog=watchBuffer(v,()=>{if(own===serial&&loading&&!stage())fail()});
   v.play().catch(err=>{
     if(own!==serial||err.name==='AbortError'&&v.paused)return;
-    if(err.name==='NotAllowedError'){pause();$('notice').textContent='Press Play to start.'}
+    if(err.name==='NotAllowedError'){pause();$('notice').textContent='Press Play to start.';reveal(controls)}
     else fail();
   });
 }
@@ -679,7 +702,7 @@ function toggle(){
   if(window.PocketTV?.waiting)PocketTV.move();
   else if(stage())stage().toggle();
   else if(v.paused)play();
-  else pause();
+  else{pause();reveal(controls)}
 }
 function select(n,start=true,at=0,direct=false){
   if(!games.length)return;
@@ -723,7 +746,7 @@ v.onplaying=()=>{
 };
 v.onwaiting=()=>{
   if(!stage()&&!v.paused){
-    loading=true;$('notice').textContent='Buffering…';reveal();
+    loading=true;$('notice').textContent='Buffering…';
     clearTimeout(watchdog);watchdog=watchBuffer(v,()=>{if(loading&&!stage())fail()});
   }
 };
@@ -759,6 +782,7 @@ function showFinish(message,retry){
   $('restartFinished').hidden=!games.some(seenGame);
   $('finish').hidden=false;
   $('checkAgain').onclick=retry;
+  reveal(controls);
 }
 function caughtUp(){
   showFinish(queueLeague?'Caught up on '+queueLeague+' recaps.':'You’re caught up.',()=>step(1));
@@ -844,7 +868,7 @@ v.onended=()=>{
   if(stage()||!current||!v.ended||v.currentSrc!==(alternate?directURL(current.alternate.mediaUrl):current.url))return;
   window.PocketLife?.finished();
   setWatched(current.date,[current],true);
-  step(1);
+  if(window.PocketTV?.enabled)PocketTV.complete(v.duration);else step(1);
 };
 v.onerror=()=>{if(!stage()&&v.hasAttribute('src')&&v.error)fail()};
 $('cover').onerror=()=>{$('cover').style.opacity=0};
@@ -875,12 +899,14 @@ desk.addEventListener('pointerdown',e=>{
 });
 document.onpointerup=document.onpointercancel=()=>{if(dragging){dragging=false;reveal(controls)}};
 desk.onpointermove=e=>{
-  if(e.pointerType==='touch'||e.target.closest('dialog,#boxEdge'))return;
+  if(e.pointerType==='touch'||e.target.closest('dialog,#boxEdge,#ticker'))return;
   mouseActive=true;
-  const top=!ribbon.hidden&&!dragging&&(ribbon.contains(e.target)||e.clientY<=20);
+  const top=!ribbon.hidden&&!dragging&&(ribbon.contains(e.target)||e.target===$('wakeScores')||e.clientY<=20);
   reveal(top?ribbon:controls);
 };
 desk.onfocusin=e=>{
+  // Redrawing rows can restore focus behind the collapsed ribbon.
+  if(!tabbing)return;
   if(ribbon.contains(e.target))reveal(ribbon);
   else if(controls.contains(e.target))reveal(controls);
 };
@@ -948,6 +974,7 @@ window.addEventListener('focus',sampleReturn);
 document.addEventListener('visibilitychange',()=>{awaySample=null});
 ui();clock();
 document.addEventListener('DOMContentLoaded',()=>{
+  if(!window.PocketTV?.enabled&&!document.documentElement.classList.contains('immersive-player'))reveal();
   if(window.PocketLife)void PocketLife.boot();
   else void loadDay(day(),true);
   syncCalendar();

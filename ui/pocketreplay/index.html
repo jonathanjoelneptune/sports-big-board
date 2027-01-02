@@ -7,14 +7,14 @@
   <link rel="manifest" href="manifest.json?v=0.3.0">
   <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCI+PHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjQwIiByeD0iOCIgZmlsbD0iIzEwMTIxNCIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDQgNikiIGZpbGw9IiNmZjc3NGEiIGQ9Ik0wIDI1IDggM2g1TDUgMjV6bTkgMEwxNyAzbDE1IDExeiIvPjwvc3ZnPg==">
   <meta name="theme-color" content="#101214">
-  <link rel="stylesheet" href="player.css?v=0.7.7">
+  <link rel="stylesheet" href="player.css?v=1.4.0">
   <link rel="stylesheet" href="shows.css?v=0.7.7">
   <link rel="stylesheet" href="details.css?v=0.3.0">
   <link rel="stylesheet" href="life.css?v=1.0.0">
   <link rel="stylesheet" href="ticker-tools.css?v=1.0.0">
 </head>
 <body>
-<main id="desk" tabindex="-1" aria-label="PocketReplay">
+<main id="desk" class="clean scores-idle" tabindex="-1" aria-label="PocketReplay">
   <video muted playsinline preload="none" aria-label="Game recap"></video>
   <img alt="" id="cover">
   <div id="show-stage" hidden>
@@ -176,19 +176,22 @@
 <script src="../../api-runtime.js"></script>
 <script src="../../architecture/game-center-contract.js?v=0.3.0" data-skip-prewarm></script>
 <script src="../../architecture/game-center-linescore.js?v=0.3.0"></script>
-<script src="player.js?v=1.0.0"></script>
+<script src="player.js?v=1.4.0"></script>
 <script src="../../architecture/hosted-catalog.js?v=0.7.5"></script>
 <script src="../chapter-review.js?v=5.5.0"></script>
 <script src="youtube.js?v=1.0.0"></script>
 <script src="show-window.js?v=0.6.0"></script>
-<script src="desktop.js?v=1.0.0"></script>
-<script src="program-player.js?v=1.0.0"></script>
-<script src="espn.js?v=1.0.0"></script>
-<script src="shows.js?v=1.0.0"></script>
-<script src="details.js?v=1.0.0"></script>
-<script src="tv.js?v=1.0.0"></script>
-<script src="life.js?v=1.0.0"></script>
-<script src="ticker-tools.js?v=1.0.0"></script>
-<script src="../../architecture/key-info-current-v520.js?v=1.0.0" data-ticker-file="../../data/sports-ticker.json"></script>
+<script src="desktop.js?v=1.4.0"></script>
+<script src="program-player.js?v=1.4.0"></script>
+<script src="espn.js?v=1.4.0"></script>
+<script src="shows.js?v=1.4.0"></script>
+<script src="details.js?v=1.4.0"></script>
+<script src="tv-news.js?v=1.4.0"></script>
+<script src="tv-cuts.js?v=1.4.0"></script>
+<script src="tv-director.js?v=1.4.0"></script>
+<script src="tv.js?v=1.4.0"></script>
+<script src="life.js?v=1.4.0"></script>
+<script src="ticker-tools.js?v=1.4.0"></script>
+<script src="../../architecture/key-info-current-v520.js?v=1.4.0" data-ticker-file="../../data/sports-ticker.json"></script>
 </body>
 </html>

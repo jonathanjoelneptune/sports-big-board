@@ -249,20 +249,24 @@
   function pin(){
     if(!preview||!dialog.open)return false;
     preview=false;
+    dialog.removeAttribute('data-preview');
     clearTimeout(exit);
     return true;
   }
-  function leaveEdge(){clearTimeout(enter)}
+  function leaveEdge(){clearTimeout(enter);enter=0}
   function dismiss(){
     leaveEdge();
     clearTimeout(exit);
     if(preview&&dialog.open)dialog.close();
   }
-  edge.onpointerenter=e=>{
-    if(e.pointerType!=='mouse'||e.buttons)return;
+  // A new game can put the edge underneath a stationary cursor. A preview
+  // requires actual movement, not a layout-induced pointerenter.
+  edge.onpointermove=e=>{
+    if(enter||e.pointerType!=='mouse'||e.buttons)return;
     const g=currentGame();
     if(!g)return;
     enter=setTimeout(()=>{
+      enter=0;
       if(edge.matches(':hover')&&currentGame()===g&&!desk.querySelector('dialog[open]'))open(g,desk,true);
     },250);
   };
@@ -286,6 +290,7 @@
     leaveEdge();
     clearTimeout(exit);exit=0;
     preview=temporary;
+    dialog.toggleAttribute('data-preview',temporary);
     if(current)cancel(current);
     const s=current={g,event:eventFor(g),trigger,view:'box',retries:0};
     if(!dialog.open)dialog.showModal();
@@ -304,6 +309,7 @@
     if(dialog.open||!current)return;
     const {trigger,g}=current;
     clearTimeout(exit);exit=0;preview=false;
+    dialog.removeAttribute('data-preview');
     cancel(current);
     current=null;
     body.replaceChildren();

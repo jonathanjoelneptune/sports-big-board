@@ -102,6 +102,7 @@ const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':
     assert.match(await by(cycle+'[data-game-key]').textContent(),/Final/);
     await by('#list').click();await by('#optionsTab').click();
     const input=page.getByLabel('Ticker speed',{exact:true});
+    assert.equal(await input.inputValue(),'34.5');
     await input.fill('48');await page.getByLabel('Ticker text size',{exact:true}).fill('21');
     await by('#tickerOptions').getByRole('button',{name:'MLB',exact:true}).click();
     await by('#close').click();

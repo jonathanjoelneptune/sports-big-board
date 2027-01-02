@@ -135,7 +135,7 @@
   }
   window.addEventListener('sbb:gold-storage',()=>linkScores(rows,true));
   function chapterFor(g){
-    const item=linked.get(g);
+    const item=linked.get(g?.tvOriginal||g);
     return item&&allowed(item)&&(nightlyEpisode(item.episode)||catalog.isApproved(item.episode,item.clip))?item:null;
   }
   function scoreAction(g){
@@ -188,9 +188,12 @@
   // requests and expires after two minutes. Never grant access on a failed read.
   async function candidates(item,signal,refresh=false){
     let items;
+    // A TV game with a validated standalone embed has no show collection.
+    if(item.tvKind==='game'&&!item.episode)return {same:null,alternatives:[]};
     if(item.espnId){
       const result=await PocketESPN.list(signal,true);
       const same=result.items.find(v=>v.espnId===item.espnId&&v.source===item.source&&v.date===item.date);
+      if(item.tvKind==='news')return {same:same&&PocketNews.news(same)?{...same,tvKind:'news'}:null,alternatives:[]};
       return {same,alternatives:[]};
     }else if(item.episode){
       const nightly=nightlyEpisode(item.episode);
@@ -219,6 +222,14 @@
       item.episode.program&&x.episode.program===item.episode.program&&
       x.episode.period===item.episode.period&&x.episode.date===item.episode.date&&
       x.episode.channelId===item.episode.channelId);
+    if(item.tvKind){
+      // Recheck the same cut after refreshing an expiring URL. A different
+      // edit cannot inherit either the airtime budget or the game link.
+      const same=items.find(x=>x.clipId===item.clipId&&x.seconds===item.seconds&&
+        (item.tvKind==='top'?PocketNews.top(x):x.clip&&x.clip.canonicalEventKey===item.clip.canonicalEventKey&&
+        (nightlyEpisode(x.episode)||x.gold)&&bounded(x)));
+      return {same:same?{...same,tvKind:item.tvKind}:null,alternatives:[]};
+    }
     const same=items.find(other=>other.clipId===item.clipId);
     const alternatives=items.filter(other=>other.physical!==item.physical&&allowed(other)&&!watched(other));
     return {same,alternatives};
@@ -410,24 +421,28 @@
   async function programming(signal){
     const dates=[day(),day(-1)];
     const tasks=dates.flatMap(date=>[true,false].map(type=>collections(date,type,false,signal)));
-    for(const period of ['day','week']){
-      tasks.push(catalog.list('',period,'ALL',{background:true}).then(data=>
-        [...hosted(data,'studio'),...hosted(data,'commentary')]));
-    }
     if(desktop)tasks.push(PocketESPN.list(signal).then(r=>r.items));
     const result=await Promise.allSettled(tasks);
     signal.throwIfAborted();
-    return result.flatMap(r=>r.value||[]).filter(allowed);
+    return result.flatMap(r=>r.value||[]).filter(allowed)
+      .filter(x=>PocketNews.top(x)||PocketNews.news(x))
+      .map(x=>({...x,tvKind:x.kind==='top'?'top':'news'}));
   }
   // TV may rank approved commentary ahead of an ordinary game source.
   // Approval never broadens a chapter to an entire episode.
+  function bounded(item){
+    const {episode,clip}=item;
+    return clip&&episode.durationSeconds>=clip.endSeconds&&item.seconds>=15&&item.seconds<=360&&
+      !episode.chapters.some(c=>c!==clip&&(c.canonicalEventKey===clip.canonicalEventKey||
+        c.startSeconds<clip.endSeconds&&c.endSeconds>clip.startSeconds));
+  }
   async function gold(slate,signal){
     if(!slate.some(g=>g.final))return;
     const date=slate[0].date;
     const data=await catalog.list(date,'game','ALL',{background:true});
     signal.throwIfAborted();
     for(const item of hosted(data,'commentary')){
-      if(!item.gold||!allowed(item)||nightlyEpisode(item.episode))continue;
+      if(!item.gold||!allowed(item)||!bounded(item)||nightlyEpisode(item.episode))continue;
       const g=matchGame(slate,item.clip);
       if(g&&!linked.has(g))linked.set(g,item);
     }
@@ -440,7 +455,7 @@
       drawer(true,null,true);
       root.querySelector('[data-show-kind=espn]').focus({preventScroll:true});
     },
-    allowed,candidates,linkScores,chapterFor,scoreAction,nightlyChapters,matchGame,listing,programming,gold,
+    allowed,bounded,candidates,linkScores,chapterFor,scoreAction,nightlyChapters,matchGame,listing,programming,gold,
     rememberFailure(item,code){
       if(code===100)removed.set(item.physical,Date.now()+900000);
       if([101,150].includes(code))failed.set(item.physical,Date.now()+900000);

@@ -80,7 +80,7 @@
     for(const [key,label,min,max,unit] of [['speed','Speed',4,60,' px/s'],['fontSize','Text size',14,24,' px']]){
       const line=make('label',''),value=make('output',tuning[key]+unit);
       const input=document.createElement('input');
-      Object.assign(input,{type:'range',min,max,value:tuning[key],step:1});
+      Object.assign(input,{type:'range',min,max,step:key==='speed'?0.5:1,value:tuning[key]});
       input.setAttribute('aria-label','Ticker '+label.toLowerCase());
       input.oninput=()=>{
         value.value=input.value+unit;

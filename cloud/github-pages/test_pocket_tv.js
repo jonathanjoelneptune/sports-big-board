@@ -124,7 +124,7 @@ function player(){
     await key('b');await loc('#details').waitFor({state:'hidden'});
     await page.mouse.move(1278,10);await page.waitForTimeout(360);assert(await loc('#details').isHidden());
     await page.evaluate(()=>{v.currentTime=15});await key('j');
-    await page.waitForFunction(()=>v.currentTime>=5&&v.currentTime<8);
+    await page.waitForFunction(()=>!v.seeking&&v.readyState>=2&&v.currentTime>=5&&v.currentTime<8);
     await page.mouse.dblclick(1024,340);
     await page.waitForFunction(()=>v.currentTime>15);
     signature++;
@@ -157,15 +157,23 @@ function player(){
     await key('v');await click('#tvSwitch');
     await page.waitForFunction(()=>PocketTV.enabled&&!PocketTV.waiting);
     await playing('MLB:3');
-    assert.equal(await page.evaluate(()=>PocketTV.next().key),'MLB:1');
-    await page.evaluate(()=>{v.currentTime=37.8});await playing('MLB:1');
+    assert.equal(await page.evaluate(()=>PocketTV.next().key),'NBA:2');
     await page.evaluate(()=>{v.currentTime=37.8});await playing('NBA:2');
+    await page.evaluate(()=>{v.currentTime=37.8});await playing('MLB:1');
+    // No eligible extras yet. A second pass supplies game highlights, and
+    // only six completed 38-second games can fund this 38-second top reel.
+    for(const game of ['NBA:2','MLB:3','MLB:1']){
+      await page.evaluate(()=>{v.currentTime=37.8});await playing(game);
+    }
     await page.evaluate(()=>{v.currentTime=37.8});
     await page.waitForFunction(()=>stage()?.item?.title==='Best plays'&&stage().confirmed);
     await page.evaluate(()=>{$('showVideo').currentTime=37.8});
-    await page.waitForFunction(()=>PocketTV.waiting&&$('notice').textContent.includes('caught up'));
-    assert.equal(await page.evaluate(()=>watchedSet(day()).size),4);
+    await playing('NBA:2');
+    assert.equal(await page.evaluate(()=>watchedSet(day()).size),7);
     keys.push('4');
+    await page.waitForFunction(()=>PocketTV.next()?.key==='MLB:4');
+    assert.equal(await page.evaluate(()=>games[pos].key),'NBA:2');
+    await page.evaluate(()=>{v.currentTime=37.8});
     await playing('MLB:4');
     await key('v');await click('#tvSwitch');await click('#close');
     await key('g');await click('#optionsTab');
@@ -192,7 +200,78 @@ function player(){
     await page.goto(base+'ui/pocketreplay/index.html?desktop=1.0.0&test=broken');
     await page.waitForFunction(()=>!v.paused&&v.currentTime>.1&&v.currentSrc.endsWith('/1-720.webm'));
     assert.equal(attempts,2);
+    // Catch even a transient flash between sources. Check the live TV order
+    // without imposing an extra preference for a particular league.
+    await page.addInitScript(()=>{
+      if(top!==window)return;
+      localStorage.clear();localStorage.setItem('pocket.tv','false');
+      document.addEventListener('DOMContentLoaded',()=>{
+        window.flashes=[];
+        function check(value){
+          if(!value.includes('clean')||!value.includes('scores-idle'))flashes.push(value);
+        }
+        const bars=new MutationObserver(records=>{
+          for(const r of records)check(r.oldValue);
+          check(desk.className);
+        });
+        check(desk.className);
+        bars.observe(desk,{attributes:true,attributeOldValue:true,attributeFilter:['class']});
+        window.stopWatching=()=>bars.disconnect();
+      },{capture:true,once:true});
+    });
+    await page.route('**/api/history/roundups*',route=>route.fulfill({headers,json:{ok:true,
+      date:new URL(route.request().url()).searchParams.get('date'),playable:[]}}));
+    keys=['1','2','3','4'];nightly=true;broken=false;
+    await page.goto(base+'ui/pocketreplay/index.html?desktop=1.4.0&test=idle');
+    await page.waitForFunction(()=>PocketTV.enabled&&!PocketTV.waiting&&games[pos]);
+    await page.mouse.move(1278,4);await page.mouse.move(4,4);
+    assert(await page.evaluate(()=>messages.includes('caption|1|mouse')));
+    await page.evaluate(()=>loadDay(day()));
+    const played=[];
+    for(let i=0;i<4;i++){
+      await page.waitForFunction(()=>stage()?window.provider?.state===1:!v.paused&&v.currentTime>.1);
+      const current=await page.evaluate(()=>games[pos].key);
+      played.push(current);
+      const chapter=current==='NBA:2';
+      if(chapter){
+        await page.evaluate(()=>{provider.time=85;provider.change(1);provider.time=86;provider.change(1)});
+        await page.waitForFunction(()=>stage()?.confirmed&&stage().time>=56);
+      }else await page.evaluate(()=>{v.currentTime=33.2});
+      await page.waitForTimeout(550);
+      assert(await loc('#upNext').isHidden()&&await loc('#ticker').isVisible());
+      assert(await loc('#details').isHidden(),'stationary pointer cannot reopen the next game preview');
+      if(!i){await page.mouse.move(1278,340);await loc('#details').waitFor()}
+      if(i===3)break;
+      await page.evaluate(chapter=>{
+        if(chapter){provider.time=90;provider.change(1)}
+        else v.currentTime=37.8;
+      },chapter);
+      await page.waitForFunction(key=>games[pos]?.key&&games[pos].key!==key,current);
+    }
+    assert.deepEqual(played.sort(),['MLB:1','MLB:3','MLB:4','NBA:2']);
+    assert.deepEqual(await page.evaluate(()=>{stopWatching();return flashes}),[]);
+    await page.mouse.move(1278,370);await loc('#details').waitFor();
+    // The queue must vet every fallback as well as the preferred video.
+    const cuts=await page.evaluate(()=>{
+      const g=rows.find(g=>g.key==='MLB:1');
+      const template={...g.tvCuts[0],recapTier:'green',title:'Game highlights'};
+      const source=(mediaId,recapTier,durationSeconds)=>({...template,mediaId,recapTier,durationSeconds,
+        mediaUrl:'https://video.test/'+mediaId+'.webm'});
+      const a=source('first','blue',18),b=source('second','blue',23);
+      const short=source('short','green',70),full=source('full','green',182),long=source('long','extended',560);
+      const fake={...source('opinion','green',194),title:'Should the Cowboys sign George Pickens next season?'};
+      const embed={...long,mediaUrl:'',youtubeId:'fixture0701',sourceAuthority:'TRUSTED_BROADCAST',embedValidated:true};
+      const pick=(tvCuts,turn=0)=>PocketCuts.pick({...g,tvCuts},turn);
+      const pool=[fake,a,long,short,b,full,full];
+      const reel=pick([a,b]);
+      return [pick(pool).url,pick(pool).alternate.mediaUrl,pick(pool,2).url,
+        PocketCuts.following(reel)?.url,!!pick([fake]),pick([embed])?.tvProgram.id,
+        !!pick([{...embed,embedValidated:false}]),!!pick([{...embed,verifiedUntil:'2000-01-01'}]),
+        !!pick([{...embed,title:'NBA Nightly Recap'}]),!!pick([{...embed,durationSeconds:1800}])];
+    });
+    assert.deepEqual(cuts,['https://video.test/full.webm','https://video.test/short.webm',
+      'https://video.test/long.webm','https://video.test/second.webm',false,'fixture0701',false,false,false,false]);
     assert.deepEqual(errors,[]);
-    console.log('PASS TV, favorites, same-window chapters, right-edge preview and pin, resume, skip, Windows settings and direct recovery');
+    console.log('PASS TV, favorites, same-window chapters, right-edge preview and pin, resume, skip, Windows settings, direct recovery and idle transitions');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

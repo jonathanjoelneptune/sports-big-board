@@ -65,7 +65,7 @@
     syncScore(true);
   }
   const split=matchMedia('(min-width: 520px) and (min-height: 200px), (min-width: 200px) and (min-height: 400px)');
-  const visible=()=>!desk.querySelector('dialog[open]')||!!(chapters.length&&source?.id&&split.matches);
+  const visible=()=>!desk.querySelector('dialog[open]')||!!((chapters.length||queueGame)&&source?.id&&split.matches);
   const canPlay=()=>state==='playing'||state==='buffering';
   function next(){
     return items.findIndex((entry,i)=>i>index&&!watched(entry)&&PocketShows.allowed(entry));
@@ -178,7 +178,7 @@
     $('title').textContent=item.title;
     const date=make('time',pretty(item.date));
     date.dateTime=item.date;
-    const genre={studio:'Studio',top:'Top plays',commentary:'Commentary',espn:'ESPN'}[item.kind];
+    const genre={studio:'Studio',top:'Top plays',commentary:'Commentary',espn:'ESPN',highlight:'Highlights'}[item.kind];
     const label=item.source==='NBA Nightly Recap'?item.source:[item.league!=='ALL'&&item.league,item.source].filter(Boolean).join(' · ');
     $('tag').replaceChildren(make('b',item.gold?'Gold':genre),make('span',label),date);
     $('count').textContent=queueGame?(pos+1)+' of '+games.length:(index+1)+' of '+items.length;
@@ -350,13 +350,13 @@
     alternate.textContent=privacy?'Try standard player':'Try alternate player';
     watchLink(source);
     actions.hidden=false;
-    reveal();
+    reveal(controls);
   }
   function complete(){
     if(!source)return;
     const finished=source;
     if(confirmed)setWatched(finished.date,[finished],true);
-    if(window.PocketLife?.showEnded?.(finished,queueGame))return;
+    if(window.PocketLife?.showEnded?.(finished,queueGame,confirmed,total))return;
     if(queueGame){leave();step(1);return}
     release();
     const following=next();
@@ -452,7 +452,7 @@
       tube.hidden=false;
       desk.classList.add('embedded');
       player=PocketTube.create(tube,{
-        id:item.id,title:item.title,privacy,appControls:!!chapters.length,
+        id:item.id,title:item.title,privacy,appControls:!!(chapters.length||queueGame),
         start:item.clip?.startSeconds||0,end:item.clip?.endSeconds??null,
         volume:v.volume,muted:v.muted,onTime:update,onState:change,onError:fail,
         onProgress(){
@@ -461,7 +461,7 @@
           surface.dataset.playback='playing';
           actions.hidden=true;
           notice.textContent='';
-          reveal();
+          syncChrome();
         },
         onSlow({code,loaded,advanced,clock,secondsWithoutProgress,loads,playRequested}){
           if(!live())return;

@@ -15,11 +15,11 @@
   let saved=array('later',validRef);
   const memory='resume.v1';
   let revision=0,lastWrite=0,clickTimer,tap=null,saving=false,noticeTimer;
-  const controls=['remember','previewNext','hoverBox','gaming','keys','topmost','placement'];
+  const optionNames=['remember','previewNext','hoverBox','gaming','keys','topmost','placement'];
   const defaults={remember:true,previewNext:true,hoverBox:true,gaming:false,keys:false,topmost:false,placement:'auto'};
   const options=read('settings',{});
   const config={...defaults};
-  for(const name of controls){
+  for(const name of optionNames){
     const input=$(name);
     if(typeof options[name]===typeof defaults[name])config[name]=options[name];
     if(name==='placement')input.value=config[name];
@@ -219,6 +219,12 @@
   }
   async function boot(){
     const r=config.remember&&read(memory,null);
+    if(tv.enabled){
+      // Resume only the same recent, eligible game inside the new TV guide.
+      // A manually selected show or an old channel must not take over startup.
+      tv.start(validRef(r)&&r.kind==='game'&&r.date>=day(-1)&&Number.isFinite(r.time)&&r.time>0?r:null);
+      return;
+    }
     if(validRef(r)&&Number.isFinite(r.time)&&r.time>0){
       const start=revision;
       selectedByUser=true;
@@ -228,14 +234,12 @@
       if(found&&!(found.item.key?seenGame(found.item):watched(found.item))){
         launch(found,r.time);
         if(!found.item.key&&!rowsDate)void loadDay(day());
-        if(tv.enabled)tv.start(true);
         return;
       }
       finished();
       selectedByUser=false;
     }
-    if(tv.enabled)tv.start();
-    else await loadDay(day(),true);
+    await loadDay(day(),true);
   }
   function change(){
     revision++;
@@ -258,7 +262,7 @@
   function updateNext(){
     const s=stage(),remaining=s?s.duration-s.time:v.duration-v.currentTime;
     let item;
-    if(config.previewNext&&!paused()&&!loading&&remaining>0&&remaining<=5&&
+    if(config.previewNext&&!desk.classList.contains('clean')&&!paused()&&!loading&&remaining>0&&remaining<=5&&
        !desk.querySelector('dialog[open]')&&!desk.classList.contains('watch-pane'))item=next();
     if(item&&up.item!==item)up.querySelector('strong').textContent=title(item);
     up.item=item;
@@ -266,7 +270,8 @@
   }
   $('skipNext').onclick=()=>{
     const item=up.item;
-    if(item&&item===next()){
+    const pending=next();
+    if(item&&(item===pending||tv.enabled&&item.key&&item.key===pending?.key&&item.date===pending.date)){
       if(tv.enabled)tv.omit(item);
       else if(item.key){
         skippedGames.add(item.date+item.key);
@@ -315,7 +320,7 @@
   window.PocketLife=Object.freeze({
     boot,hidePanes,gameTools,showTools,openTV,saveCurrent,rank,favorite,favorites:()=>favorites.slice(),
     change,skip,videoTap,finished,get gaming(){return config.gaming},
-    showEnded(){finished();if(tv.enabled){tv.move();return true}return false},
+    showEnded(item,game,confirmed,total){finished();if(tv.enabled){if(confirmed)tv.complete(total);else tv.failed();return true}return false},
     showFailed(){return tv.failed()}
   });
   apply();

@@ -1,5 +1,5 @@
 'use strict';
-// ESPN browsing, requested playback and opt-in TV fetch metadata. Each segment
+// ESPN browsing, requested playback and TV fetch metadata. Each segment
 // plays at the publisher URL. No video downloads, relays or substitutions.
 (() => {
   const feeds=['football/nfl','basketball/nba','baseball/mlb','football/college-football'];
@@ -32,6 +32,7 @@
     const league=video.categories.find(c=>c?.type==='league')?.league?.abbreviation;
     const id='espn:'+video.id;
     return {kind:'espn',espnId:video.id,source,title:video.headline.trim(),seconds:video.duration,
+      description:typeof video.description==='string'?video.description.slice(0,1200):'',
       league:/^[A-Z0-9]{2,8}$/.test(league||'')?league:'ESPN',published,
       date:new Date(published).toISOString().slice(0,10),url:url.href,
       physical:id,clipId:'show:'+id,until,refreshAt:Math.min(now+5*60000,until)};

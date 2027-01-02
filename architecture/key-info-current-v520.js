@@ -38,7 +38,7 @@
   });
   // PocketReplay has a fixed, larger single-line strip. Keep the board's
   // own defaults and any explicitly saved scroll speed.
-  const DEFAULT_TUNING=Object.freeze({height:host?44:40,fontSize:host?18:10.5,lines:1,speed:host?30:20,gap:18});
+  const DEFAULT_TUNING=Object.freeze({height:host?44:40,fontSize:host?18:10.5,lines:1,speed:player?34.5:host?30:20,gap:18});
   const LIMITS=Object.freeze({height:[32,72],fontSize:player?[14,24]:[8,18],lines:[1,2],speed:[4,60],gap:[0,48]});
 
   const state={
