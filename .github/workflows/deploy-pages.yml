@@ -6,6 +6,10 @@ on:
     # Sports Ticker refreshes are data-only sidecar updates. They must not
     # restart the cloud backend or canonical Media Audit worker.
     paths-ignore:
+      # Desktop-only builds publish Windows ZIPs through their own workflow.
+      - '.github/workflows/pocketreplay-desktop.yml'
+      - 'desktop/windows/PocketReplay.Desktop/**'
+      - 'desktop/windows/README.md'
       # Workflow-only maintenance must not re-run an active VM migration.
       - '.github/workflows/storage-check.yml'
       - '.github/workflows/backup-runtime.yml'

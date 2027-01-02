@@ -1,0 +1,164 @@
+name: PocketReplay Desktop for Windows
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'desktop/windows/PocketReplay.Desktop/**'
+      - '.github/workflows/pocketreplay-desktop.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    outputs:
+      version: ${{ steps.version.outputs.number }}
+      artifact: ${{ steps.package.outputs.artifact-id }}
+      digest: ${{ steps.package.outputs.artifact-digest }}
+    defaults:
+      run:
+        working-directory: desktop/windows/PocketReplay.Desktop
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: desktop/windows/PocketReplay.Desktop
+      - name: Identify the Desktop version
+        id: version
+        run: |
+          $project = [xml](Get-Content PocketReplay.Desktop.csproj -Raw)
+          $version = [string]$project.Project.PropertyGroup.Version
+          if ($version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Expected a three-part version' }
+          "number=$version" >> $env:GITHUB_OUTPUT
+          "DESKTOP_VERSION=$version" >> $env:GITHUB_ENV
+      - name: Compile and check the desktop player
+        run: |
+          dotnet restore --locked-mode
+          if ($LASTEXITCODE) { throw 'Restore failed' }
+          dotnet build -c Release --no-restore
+          if ($LASTEXITCODE) { throw 'Build failed' }
+          $exe = Get-Item '.\bin\Release\net48\PocketReplay.exe'
+          if ($exe.VersionInfo.FileVersion -ne "$env:DESKTOP_VERSION.0") { throw 'Unexpected executable version' }
+          $app = Start-Process '.\bin\Release\net48\PocketReplay.exe' -ArgumentList '--self-test' -Wait -PassThru
+          if ($app.ExitCode -ne 0) { throw 'Self-test failed' }
+      - name: Check WebView2 and install the Evergreen runtime if missing
+        run: |
+          $runtime = Get-ChildItem "${env:ProgramFiles(x86)}\Microsoft\EdgeWebView\Application\*\msedgewebview2.exe" -ErrorAction SilentlyContinue
+          if (!$runtime) {
+            $file = Join-Path $env:RUNNER_TEMP 'MicrosoftEdgeWebview2Setup.exe'
+            Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $file
+            $sig = Get-AuthenticodeSignature $file
+            if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'CN=Microsoft Corporation,') { throw 'Invalid runtime signature' }
+            $setup = Start-Process $file -ArgumentList '/silent /install' -Wait -PassThru
+            if ($setup.ExitCode -ne 0) { throw "Runtime installer exited $($setup.ExitCode)" }
+          }
+      - name: Verify site storage across two app launches
+        run: |
+          $log = Join-Path $env:LOCALAPPDATA 'PocketReplay\Desktop-0.7\Profile-test.txt'
+          foreach ($arg in @('--profile-write','--profile-read')) {
+            $app = Start-Process '.\bin\Release\net48\PocketReplay.exe' -ArgumentList $arg -PassThru
+            if (!$app.WaitForExit(48000)) { $app.Kill(); throw 'Profile check timed out' }
+            if (Test-Path $log) { Get-Content $log }
+            if ($app.ExitCode -ne 0) { throw 'Profile check failed' }
+          }
+      - name: Wait for the matching hosted PocketReplay interface
+        run: |
+          $url = "https://jonathanjoelneptune.github.io/sports-big-board/ui/pocketreplay/?desktop=$env:DESKTOP_VERSION"
+          $deadline = [DateTime]::UtcNow.AddMinutes(7)
+          do {
+            try {
+              $html = (Invoke-WebRequest $url -TimeoutSec 10).Content
+              if ($html.Contains('src="espn.js?') -and $html.Contains('src="desktop.js?')) {
+                Write-Host 'PocketReplay interface is ready'
+                break
+              }
+            } catch { Write-Host 'Waiting for GitHub Pages' }
+            if ([DateTime]::UtcNow -ge $deadline) { throw 'Matching PocketReplay interface is unavailable' }
+            Start-Sleep -Seconds 15
+          } while ($true)
+      - name: Check ESPN studio video inside one Windows form
+        run: |
+          $player = Start-Process '.\bin\Release\net48\PocketReplay.exe' -ArgumentList '--test-studio' -PassThru
+          $completed = $player.WaitForExit(115000)
+          $log = Join-Path $env:LOCALAPPDATA 'PocketReplay\Desktop-0.7\Studio-test.txt'
+          if (Test-Path $log) {
+            Get-Content $log
+            Get-Content $log >> $env:GITHUB_STEP_SUMMARY
+          }
+          if (!$completed) { $player.Kill(); throw 'Windows probe timed out' }
+          if ($player.ExitCode -ne 0) { throw 'Check Windows setup or player routing' }
+          if (!(Select-String -Path $log -Pattern '^ESPN [0-9]+ \| .+ PLAYING \|' -Quiet)) {
+            throw 'Live ESPN playback was not confirmed. Check the report before retrying.'
+          }
+      - name: Package the tested desktop preview
+        run: |
+          $folder = 'bin/Release/net48'
+          Copy-Item README.md, Test-NBA.cmd, Test-Studio.cmd -Destination $folder
+          (Get-FileHash "$folder/PocketReplay.exe" -Algorithm SHA256).Hash
+      - uses: actions/upload-artifact@v7
+        id: package
+        with:
+          name: PocketReplay-Desktop-${{ steps.version.outputs.number }}-win-x64
+          path: |
+            desktop/windows/PocketReplay.Desktop/bin/Release/net48/
+            !desktop/windows/PocketReplay.Desktop/bin/Release/net48/*.pdb
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    needs: windows
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency: pocketreplay-desktop-${{ needs.windows.outputs.version }}
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Publish the tested ZIP once per version and verify the download
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.windows.outputs.version }}
+          ARTIFACT: ${{ needs.windows.outputs.artifact }}
+          DIGEST: ${{ needs.windows.outputs.digest }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="pocketreplay-desktop-v$VERSION"
+          zip="PocketReplay-Desktop-$VERSION-win-x64.zip"
+          if gh release view "$tag" --json url --jq .url > release-url; then
+            echo "Version $VERSION already exists. Use a new version to publish another build."
+            cat release-url
+            exit 0
+          fi
+          # Preserve the exact tested 0.7.1 preview already delivered to Windows users.
+          # All later versions use the archive produced above, without repacking.
+          if [[ "$VERSION" == 0.7.1 ]]; then
+            ARTIFACT=18449031082
+            DIGEST=2031629daa3ec06e1327f3d675fff70be43587348a04a2c686f2e1a7f5b5a05a
+          fi
+          digest=${DIGEST#sha256:}
+          [[ "$ARTIFACT" =~ ^[0-9]+$ && "$digest" =~ ^[0-9a-f]{64}$ ]]
+          gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT/zip" > "$zip"
+          printf '%s  %s\n' "$digest" "$zip" > "$zip.sha256"
+          sha256sum -c "$zip.sha256"
+          unzip -tq "$zip"
+          unzip -Z1 "$zip" | grep -Fx 'PocketReplay.exe'
+          cat > notes.md <<'NOTES'
+          Download the Windows x64 ZIP under **Assets**. Extract the whole folder and open **PocketReplay.exe**.
+          This unsigned preview runs alongside the classic launcher and needs Microsoft Edge WebView2.
+
+          Choose **Shows → ESPN** for direct studio segments. YouTube may still require verification.
+          NOTES
+          gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "PocketReplay Desktop v$VERSION for Windows" --notes-file notes.md "$zip" "$zip.sha256"
+          gh release download "$tag" --pattern "$zip*" --dir verified
+          cmp "$zip.sha256" "verified/$zip.sha256"
+          (cd verified && sha256sum -c "$zip.sha256")
+          gh release view "$tag" --json url --jq .url >> "$GITHUB_STEP_SUMMARY"

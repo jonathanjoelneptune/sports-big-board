@@ -1,10 +1,22 @@
 # Sports Big Board for Windows
 
+## PocketReplay Desktop
+
+Open [PocketReplay Desktop releases](https://github.com/jonathanjoelneptune/sports-big-board/releases?q=PocketReplay) and download the Windows x64 ZIP under **Assets**. Extract the entire archive into a new folder, then run **PocketReplay.exe**. Keep the DLLs and runtimes folder beside the executable.
+
+The [Desktop preview](PocketReplay.Desktop/README.md) keeps Shows in the player window. It is unsigned and uses Microsoft Edge WebView2. Reopening loads the hosted interface. To update the executable, download a new version from Releases.
+
+### Publishing a Desktop build
+
+Update the version in `PocketReplay.Desktop.csproj`, the manifest, player version labels and app URL together. Make sure the hosted player accepts the new Desktop version. Push the Desktop changes to `main`. The [Windows workflow](../../.github/workflows/pocketreplay-desktop.yml) tests the build, then publishes the ZIP and its SHA-256 checksum under a versioned pre-release. It leaves existing releases intact. If a network outage interrupts the playback check, rerun the failed job after service returns.
+
+## Classic launcher
+
 Open [Start Sports Big Board.cmd](Start%20Sports%20Big%20Board.cmd) on GitHub and choose **Download raw file**. Save it in a writable folder and double-click it in File Explorer. If you have an older launcher, replace the file in the same location once. Your existing shortcut will keep working.
 
 The launcher opens [PocketReplay](https://jonathanjoelneptune.github.io/sports-big-board/ui/pocketreplay/) in its own Microsoft Edge or Google Chrome window. It uses a separate browser profile under `%LOCALAPPDATA%\PocketReplay`. Reopen the player to get hosted interface updates. Playback starts muted and remembers the last audible volume in that profile.
 
-## Automatic updates
+## Automatic updates for the classic launcher
 
 Each launch checks the public GitHub copy of this command file on `main`. The check has a four-second network timeout. No Git installation, sign-in or background service is needed.
 
