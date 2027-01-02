@@ -1,0 +1,35 @@
+# PocketReplay Desktop 0.7.0
+
+This Windows preview runs alongside Start Sports Big Board.cmd. Extract the entire ZIP to a writable folder and open **PocketReplay.exe**. Keep the runtimes folder and DLLs beside the executable. This preview is unsigned. It uses the Windows .NET Framework 4.8 and [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/#download).
+
+The main player loads the hosted PocketReplay interface. The executable and settings are separate from the classic launcher. Reopening loads hosted UI updates. This preview has no automatic replacement of the native executable. Its playback history is stored separately under %LOCALAPPDATA%\PocketReplay\Desktop-0.7.
+
+## Watch the actual show
+
+Choose **Shows → NBA Nightly**, expand a date, then select the full broadcast or a game. The playback selector is in the upper-right corner of Shows.
+
+| Mode | Behavior |
+| --- | --- |
+| Auto | Plays allowed shows in the embedded player. Episodes flagged as requiring YouTube open the official page inside the same window. |
+| In-app player | Uses the YouTube player with the PocketReplay transport below it. Select Watch page if a show stalls. |
+| Watch page | Opens the exact episode inside a second WebView2 control in the video area. YouTube supplies the controls, branding and ads. Click its Play button if needed. |
+| Direct video | Checks the NBA daily listing for a verified MP4 or WebM matching the full episode. If none exists the menu stays open with a message. Select another mode to continue. |
+
+Use **Return to game** to resume the game. On the Watch page, the chapter starts at the selected timestamp and can continue into the next game. The app mutes and hides the page while a drawer is open. Time can continue to advance. This mode never marks an episode as watched and does not sign you into Google. The official page can require sign-in, deny playback, or show recommendations. External windows, downloads and other top-level destinations are disabled.
+
+Use the optional command-line argument left, right or free for Xeneon Edge placement. The default uses one half of a single 2560 × 720 display. The window stays resizable.
+
+## Check playback
+
+Close the preview and open **Test-NBA.cmd** from the extracted folder. This runs in a separate test profile and uses the same native player. Leave it open until it finishes. It checks December 12, 2026 with all three methods and December 31, 2026 with Auto. The December 31 listing disallows embedding. The test requires the catalog to still include both episodes. No game recap can count as a pass.
+
+- **PLAYING** requires two progressing samples of the expected duration. This checks startup, not continuous playback of the whole episode.
+- **MISSING** means there is no matching stream or listing.
+- **STALLED** means the test did not confirm progress within its deadline. A required Play click, ad, connection issue or publisher restriction can cause this result.
+- **FAILED SHELL** indicates a window, setup or routing check needs attention.
+
+The test reads media time and duration on the official page. It does not press Play there, bypass restrictions, read cookies or extract media. The local summary is saved in %LOCALAPPDATA%\PocketReplay\Desktop-0.7\NBA-test.txt. The test does not upload the report.
+
+## Build
+
+From this folder with the .NET 8 SDK or newer, run `dotnet restore --locked-mode` and `dotnet build -c Release --no-restore`. Output is under bin/Release/net48. Include WebView2-LICENSE.txt, WebView2-NOTICE.txt, runtimes and all assemblies in the package. Place Test-NBA.cmd and this guide alongside the EXE. Run `PocketReplay.exe --self-test` for local bounds and routing assertions. A successful probe exit indicates the Windows checks ran. Use the individual results for stream availability.
