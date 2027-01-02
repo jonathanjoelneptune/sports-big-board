@@ -1,8 +1,16 @@
 # Sports Big Board for Windows
 
-Save [Start Sports Big Board.cmd](Start%20Sports%20Big%20Board.cmd) and double-click it in File Explorer. To upgrade the window placement feature, replace your old command file once. A shortcut to the same path will keep working.
+Open [Start Sports Big Board.cmd](Start%20Sports%20Big%20Board.cmd) on GitHub and choose **Download raw file**. Save it in a writable folder and double-click it in File Explorer. If you have an older launcher, replace the file in the same location once. Your existing shortcut will keep working.
 
 The launcher opens [PocketReplay](https://jonathanjoelneptune.github.io/sports-big-board/ui/pocketreplay/) in its own Microsoft Edge or Google Chrome window. It uses a separate browser profile under `%LOCALAPPDATA%\PocketReplay`. Reopen the player to get hosted interface updates. Playback starts muted and remembers the last audible volume in that profile.
+
+## Automatic updates
+
+Each launch checks the public GitHub copy of this command file on `main`. The check has a four-second network timeout. No Git installation, sign-in or background service is needed.
+
+When a newer launcher is available, it checks the file path, length, Git blob ID and format, then compiles the new window helper. It replaces the command file in place, saves the previous version as `Start Sports Big Board.cmd.bak`, and opens the player with the new helper immediately. The shortcut and browser profile stay in place.
+
+If GitHub is unreachable, the download is invalid, or the folder is read-only, the installed launcher still opens the player. The hosted player needs an internet connection for live data and video. Keep the launcher in your own writable folder and run it as a normal Windows user.
 
 ## Xeneon Edge
 
@@ -30,3 +38,9 @@ Use the bar chart beside any game to open its box score, player and team stats, 
 | B | Open stats for the playing game |
 | Esc | Close the top drawer |
 | F | Toggle fullscreen |
+
+## Publishing launcher changes
+
+Keep the batch loader through `::WindowHelper` unchanged. Change the C# helper below it and increase its three-part `Release` version for each launcher release. Save the file as ASCII with Windows line endings and keep the end marker. Older and same-version files are ignored. To roll back, publish the previous working helper with a higher version. Updates trust the GitHub repository and HTTPS connection. The blob ID verifies transfer integrity.
+
+Run `python cloud/github-pages/test_windows_launcher.py` on Windows before publishing. The test uses a temporary copy with simulated GitHub responses and records the launch arguments without opening a real browser.

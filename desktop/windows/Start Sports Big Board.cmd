@@ -1,5 +1,5 @@
 @echo off
-setlocal DisableDelayedExpansion
+setlocal EnableExtensions DisableDelayedExpansion
 set "PLAYER=https://jonathanjoelneptune.github.io/sports-big-board/ui/pocketreplay/"
 set "APPDATA_DIR=%LOCALAPPDATA%\PocketReplay"
 set "SBB_SIDE=auto"
@@ -10,14 +10,16 @@ set "SBB_LAUNCHER=%~f0"
 
 for %%D in ("%ProgramFiles%" "%ProgramFiles(x86)%" "%LOCALAPPDATA%") do (
     if exist "%%~D\Microsoft\Edge\Application\msedge.exe" (
-        call :open "%%~D\Microsoft\Edge\Application\msedge.exe" msedge
-        if not errorlevel 1 exit /b 0
+        set "SBB_BROWSER=%%~D\Microsoft\Edge\Application\msedge.exe"
+        set "SBB_PROFILE=%APPDATA_DIR%\msedge"
+        goto launch
     )
 )
 for %%D in ("%ProgramFiles%" "%ProgramFiles(x86)%" "%LOCALAPPDATA%") do (
     if exist "%%~D\Google\Chrome\Application\chrome.exe" (
-        call :open "%%~D\Google\Chrome\Application\chrome.exe" chrome
-        if not errorlevel 1 exit /b 0
+        set "SBB_BROWSER=%%~D\Google\Chrome\Application\chrome.exe"
+        set "SBB_PROFILE=%APPDATA_DIR%\chrome"
+        goto launch
     )
 )
 
@@ -27,23 +29,33 @@ echo %PLAYER%
 pause
 exit /b 1
 
-:open
-set "SBB_BROWSER=%~1"
-set "SBB_PROFILE=%APPDATA_DIR%\%~2"
-if "%SBB_SIDE%"=="free" goto ordinary
-rem Compile only the local window helper below. If unavailable, open normally.
-"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -NonInteractive -Command ^
-    "$ErrorActionPreference='Stop'; try {" ^
-    "$source=([IO.File]::ReadAllText($env:SBB_LAUNCHER) -split '(?m)^::WindowHelper\r?$',2)[1];" ^
-    "Add-Type -TypeDefinition $source -ReferencedAssemblies 'System.dll','System.Management.dll';" ^
-    "[PocketWindow]::Open($env:SBB_BROWSER,$env:SBB_PROFILE,$env:PLAYER,$env:SBB_SIDE)" ^
-    "} catch { exit 1 }"
-if not errorlevel 1 exit /b 0
-:ordinary
-start "" "%SBB_BROWSER%" --no-first-run --no-default-browser-check --user-data-dir="%SBB_PROFILE%" --app="%PLAYER%"
-exit /b %errorlevel%
+:launch
+rem Read this whole block before the helper can replace the command file.
+rem Never read more batch lines after the replacement.
+(
+    "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -NonInteractive -Command ^
+        "$ErrorActionPreference='Stop'; try {" ^
+        "$file=[IO.File]::ReadAllText($env:SBB_LAUNCHER);" ^
+        "$source=($file -split '(?m)^::WindowHelper\r?$',2)[1];" ^
+        "Add-Type -TypeDefinition $source -ReferencedAssemblies 'System.dll','System.Management.dll','System.Net.Http.dll','System.Web.Extensions.dll';" ^
+        "[PocketWindow]::Run($env:SBB_LAUNCHER,$file,$env:SBB_BROWSER,$env:SBB_PROFILE,$env:PLAYER,$env:SBB_SIDE); exit 0" ^
+        "} catch { Write-Host $_.Exception.Message; exit 1 }"
+    if errorlevel 1 (
+        echo Opening Sports Big Board with normal browser placement.
+        start "" "%SBB_BROWSER%" --no-first-run --no-default-browser-check --user-data-dir="%SBB_PROFILE%" --app="%PLAYER%"
+        if errorlevel 1 exit /b 1
+    )
+    exit /b 0
+)
 
 ::WindowHelper
+using System.CodeDom.Compiler;
+using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text.RegularExpressions;
+using System.Web.Script.Serialization;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -53,6 +65,127 @@ using System.Text;
 using System.Threading;
 
 public static class PocketWindow {
+    // The batch loader above is fixed. Bump this release number for every update.
+    public const string Release = "1.0.0";
+    const string RepositoryFile = "desktop/windows/Start Sports Big Board.cmd";
+    const string Endpoint = "https://api.github.com/repos/jonathanjoelneptune/sports-big-board/contents/desktop/windows/Start%20Sports%20Big%20Board.cmd?ref=main";
+    const int MaxBytes = 128 * 1024;
+    const string Marker = "::WindowHelper\n";
+    const string EndMarker = "// End Sports Big Board launcher";
+    // CodeDOM's default search path differs from Windows PowerShell's.
+    // Use the exact framework assemblies that compiled the installed copy.
+    static readonly string[] References = {
+        typeof(Uri).Assembly.Location, typeof(ManagementObject).Assembly.Location,
+        typeof(HttpClient).Assembly.Location, typeof(JavaScriptSerializer).Assembly.Location
+    };
+
+    // This is the only network request. No credentials, redirects or secondary URLs.
+    static string ReadGitHub() {
+        ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+        using (var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })) {
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("SportsBigBoard-Windows/" + Release);
+            client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+            client.MaxResponseContentBufferSize = MaxBytes * 2;
+            client.Timeout = TimeSpan.FromSeconds(4);
+            var response = client.GetStringAsync(Endpoint);
+            if (!response.Wait(4000)) throw new TimeoutException("GitHub timeout");
+            return response.Result;
+        }
+    }
+
+    static string BlobId(byte[] bytes) {
+        // GitHub Contents returns the Git blob ID over the header and exact bytes.
+        byte[] header = Encoding.ASCII.GetBytes("blob " + bytes.Length + "\0");
+        using (var hash = SHA1.Create()) {
+            hash.TransformBlock(header, 0, header.Length, header, 0);
+            hash.TransformFinalBlock(bytes, 0, bytes.Length);
+            return BitConverter.ToString(hash.Hash).Replace("-", "").ToLowerInvariant();
+        }
+    }
+
+    static string CheckResponse(string json) {
+        var doc = new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(json);
+        if ((string)doc["type"] != "file" || (string)doc["path"] != RepositoryFile ||
+            (string)doc["encoding"] != "base64") throw new InvalidDataException("Unexpected GitHub file");
+        byte[] bytes = Convert.FromBase64String((string)doc["content"]);
+        if (bytes.Length == 0 || bytes.Length > MaxBytes || bytes.Length != (int)doc["size"] ||
+            BlobId(bytes) != (string)doc["sha"]) throw new InvalidDataException("Incomplete GitHub file");
+        foreach (byte b in bytes) {
+            if ((b < 32 && b != 9 && b != 10 && b != 13) || b > 126)
+                throw new InvalidDataException("Unexpected launcher encoding");
+        }
+        return Encoding.ASCII.GetString(bytes).Replace("\r\n", "\n");
+    }
+
+    // Compile the new helper separately, without replacing the running assembly.
+    // Only a compatible entry point can become the installed launcher.
+    static Action<string,string,string,string> Compile(string source, out Version version) {
+        using (var compiler = new Microsoft.CSharp.CSharpCodeProvider()) {
+            var options = new CompilerParameters(References) { GenerateInMemory = true };
+            var result = compiler.CompileAssemblyFromSource(options, source);
+            if (result.Errors.HasErrors) throw new InvalidDataException("Launcher failed compilation: " + result.Errors[0].ErrorText);
+            var type = result.CompiledAssembly.GetType("PocketWindow", true);
+            version = new Version((string)type.GetField("Release").GetRawConstantValue());
+            return (Action<string,string,string,string>)Delegate.CreateDelegate(
+                typeof(Action<string,string,string,string>), type.GetMethod("Open"));
+        }
+    }
+
+    static Action<string,string,string,string> CheckForUpdate(string path, string installed) {
+        string candidate = CheckResponse(ReadGitHub());
+        installed = installed.Replace("\r\n", "\n");
+        if (installed == candidate) {
+            Console.WriteLine("Launcher " + Release + " is up to date.");
+            return Open;
+        }
+        int cut = installed.IndexOf(Marker, StringComparison.Ordinal);
+        if (cut < 0 || !candidate.StartsWith(installed.Substring(0, cut + Marker.Length), StringComparison.Ordinal) ||
+            !candidate.TrimEnd().EndsWith(EndMarker, StringComparison.Ordinal))
+            throw new InvalidDataException("Incompatible or incomplete launcher");
+        string source = candidate.Substring(cut + Marker.Length);
+        var match = Regex.Match(source, @"(?m)^    public const string Release = ""([0-9]+\.[0-9]+\.[0-9]+)"";$");
+        if (!match.Success) throw new InvalidDataException("Missing launcher version");
+        var next = new Version(match.Groups[1].Value);
+        if (next <= new Version(Release)) {
+            Console.WriteLine("Keeping launcher " + Release + ".");
+            return Open;
+        }
+        Version compiled;
+        var start = Compile(source, out compiled);
+        if (compiled != next) throw new InvalidDataException("Launcher version mismatch");
+
+        // Same-directory replace keeps the shortcut stable. If a second launch won
+        // the race, never overwrite its result or a manual edit made during fetch.
+        string stage = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        string backup = path + ".bak";
+        using (var gate = new FileStream(path + ".update-lock", FileMode.CreateNew,
+               FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose)) {
+            if (File.ReadAllText(path).Replace("\r\n", "\n") != installed) return Open;
+            try {
+                File.WriteAllText(stage, candidate.Replace("\n", "\r\n"), Encoding.ASCII);
+                File.Replace(stage, path, backup);
+            } catch {
+                if (!File.Exists(path) && File.Exists(backup)) File.Copy(backup, path);
+                throw;
+            } finally {
+                if (File.Exists(stage)) File.Delete(stage);
+            }
+        }
+        Console.WriteLine("Updated launcher " + Release + " to " + next + ".");
+        return start;
+    }
+
+    public static void Run(string path, string installed, string browser, string profile, string url, string side) {
+        Action<string,string,string,string> start = Open;
+        try {
+            Console.WriteLine("Checking GitHub for Sports Big Board launcher updates...");
+            start = CheckForUpdate(path, installed);
+        } catch (Exception e) {
+            Console.WriteLine("Update unavailable. Using installed launcher " + Release + ". " + e.GetBaseException().Message);
+        }
+        start(browser, profile, url, side);
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     struct Rect { public int Left, Top, Right, Bottom; }
     [StructLayout(LayoutKind.Sequential)]
@@ -133,7 +266,7 @@ public static class PocketWindow {
         var started = Process.Start(new ProcessStartInfo(browser, args) { UseShellExecute = false });
         // Once the browser starts, placement failure must not launch a second player.
         try {
-            if (targets.Count != 1) return;
+            if (side == "free" || targets.Count != 1) return;
             int pid = started.Id;
             var timer = Stopwatch.StartNew();
             while (timer.ElapsedMilliseconds < 8000) {
@@ -156,3 +289,4 @@ public static class PocketWindow {
         finally { SetThreadDpiAwarenessContext(prior); }
     }
 }
+// End Sports Big Board launcher
