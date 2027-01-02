@@ -233,6 +233,11 @@ function installYouTube(){
         assert(await $('#retryShow').isHidden());
         assert(await $('#openShowWindow').isHidden());
         assert(await $('#returnGame').isVisible());
+        await page.setViewportSize({width:853,height:453});
+        await box(id);
+        assert(await page.evaluate(()=>desk.scrollHeight<=desk.clientHeight&&desk.scrollWidth<=desk.clientWidth),
+          'sign-in notice and ticker fit the scaled half display');
+        await page.setViewportSize({width:1280,height:680});
         await $('#dismissSignIn').click();
         assert(await $('#showActions').isHidden());
         assert.equal(await $('#notice').textContent(),'');

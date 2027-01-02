@@ -165,3 +165,9 @@
   .desktop-player .watch-pane #title { display: none }
   .desktop-player .watch-pane #useWatch { grid-column: 1; margin: 0; justify-self: start }
 }
+/* Fit the sign-in notice, both score strips and the watch page on a scaled half display. */
+@media (min-width: 46rem) and (max-height: 30rem) {
+  .watch-pane:has(#browseESPN:not([hidden])) .bottom { display: flex; gap: 12px; justify-content: center }
+  .watch-pane:has(#browseESPN:not([hidden])) :is(#title,#tag) { display: none }
+  .watch-pane:has(#browseESPN:not([hidden])) :is(#useWatch,#returnGame,.transport) { margin: 0 }
+}
