@@ -1,0 +1,21 @@
+name: Windows launcher check
+on:
+  push:
+    branches: [qa/windows-launcher-check]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            desktop/windows
+            cloud/github-pages
+      - name: Verify the launcher on Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          python cloud/github-pages/test_windows_launcher.py
