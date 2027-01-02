@@ -4,7 +4,7 @@
 (() => {
   const bridge=window.chrome?.webview;
   const version=new URLSearchParams(location.search).get('desktop');
-  if(!bridge||window.top!==window||!['0.7.0','0.7.1','0.7.2'].includes(version))return;
+  if(!bridge||window.top!==window||!['0.7.0','0.7.1','0.7.2','0.7.3'].includes(version))return;
   const surface=$('show-stage');
   let current=null,serial=0,frame=0,previous='';
   function send(message){bridge.postMessage(message)}

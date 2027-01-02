@@ -135,7 +135,7 @@ function installYouTube(){
     const playing=()=>page.waitForFunction(()=>v.currentSrc==='https://video.test/game.webm'&&!v.paused&&v.currentTime>.1);
     const noEscape=async()=>{
       assert.deepEqual(popups,[]);
-      assert(['0.7.0','0.7.1','0.7.2'].some(v=>page.url()===entry+'?desktop='+v));
+      assert(['0.7.0','0.7.1','0.7.2','0.7.3'].some(v=>page.url()===entry+'?desktop='+v));
       assert.equal(await $('a[target="_blank"]:visible').count(),0);
     };
     const choose=async(method,item,chapter=false)=>{
@@ -156,7 +156,7 @@ function installYouTube(){
       await playing();
     };
     // A query string cannot turn an ordinary browser into a privileged desktop host.
-    await page.goto(entry+'?desktop=0.7.2');
+    await page.goto(entry+'?desktop=0.7.3');
     assert(!await page.evaluate(()=>!!window.PocketDesktop));
     await page.addInitScript(installBridge);
     await page.goto(entry);
@@ -225,7 +225,8 @@ function installYouTube(){
       await page.evaluate(id=>hostReply('state|'+id+'|ready'),id);
       await box(id);
       assert(await page.evaluate(()=>v.paused&&!queue.open&&!document.querySelector('#tube iframe')));
-      if(method==='watch'){
+      // Only the legacy host sends the old unavailable notice in this test.
+      if(method==='watch'&&await page.evaluate(()=>PocketDesktop.version==='0.7.2')){
         assert.equal(await page.evaluate(()=>preference('showMethod','auto')),'watch');
         await page.evaluate(id=>hostReply('state|'+id+'|signin'),id);
         assert.match(await $('#notice').innerText(),/can’t sign in to YouTube/);
@@ -331,6 +332,10 @@ function installYouTube(){
     await page.goto(entry+'?desktop=0.7.0');
     await playing();
     assert.equal(await page.evaluate(()=>PocketDesktop.version),'0.7.0');
+    await page.goto(entry+'?desktop=0.7.3');
+    await playing();
+    assert.equal(await page.evaluate(()=>PocketDesktop.version),'0.7.3');
+    await watch('watch',allowed,0);
     assert.deepEqual(errors,[]);
     await noEscape();
     console.log('PASS PocketReplay Desktop browser regression: direct fixture, exact match, embedded controls, native watch messages, chapter offsets, bounds, drawer, ESPN playback and retry, saved mode, sign-in notice, return and no new window');
