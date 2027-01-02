@@ -32,7 +32,7 @@ namespace PocketReplay.Desktop
 
         internal PlayerForm(string side)
         {
-            Text = "PocketReplay Desktop  ·  0.7.0";
+            Text = "PocketReplay Desktop  ·  0.7.1";
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             AutoScaleMode = AutoScaleMode.None;
             StartPosition = FormStartPosition.CenterScreen;
@@ -92,6 +92,8 @@ namespace PocketReplay.Desktop
         {
             try
             {
+                // Keep the existing app-specific directory across patch releases.
+                // WebView2 owns site data. Never read or copy a browser session.
                 environment = await CoreWebView2Environment.CreateAsync(null,
                     Path.Combine(Program.Home,Program.Probe ? "TestProfile" : "Profile"));
                 if (IsDisposed) return;
@@ -130,7 +132,9 @@ namespace PocketReplay.Desktop
                         {
                             probing = true;
                             Program.Result = 1;
-                            Program.Result = await NbaProbe.Run(app, () => watch, Program.Log);
+                            Program.Result = Program.Studio
+                                ? await StudioProbe.Run(app, () => watch, Program.Log)
+                                : await NbaProbe.Run(app, () => watch, Program.Log);
                             if (!IsDisposed) Close();
                         }
                     }
@@ -210,8 +214,16 @@ namespace PocketReplay.Desktop
                 if (pane != watch || IsDisposed) return;
                 var core = pane.CoreWebView2;
                 Configure(core,false);
+                if (core.Profile.IsInPrivateModeEnabled ||
+                    core.Profile.ProfileName != app.CoreWebView2.Profile.ProfileName)
+                    throw new InvalidOperationException("No shared player profile.");
+                core.NewWindowRequested += (_, e) => {
+                    if (Policy.AccountRequest(e.Uri)) Report(pane,"signin");
+                };
                 core.NavigationStarting += (_, e) => {
-                    if (!Policy.WatchNavigation(e.Uri,video)) e.Cancel = true;
+                    if (Policy.WatchNavigation(e.Uri,video)) return;
+                    e.Cancel = true;
+                    if (Policy.AccountRequest(e.Uri)) Report(pane,"signin");
                 };
                 core.NavigationCompleted += (_, e) => {
                     if (watch != pane || e.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled) return;
@@ -223,7 +235,7 @@ namespace PocketReplay.Desktop
                     if (watch != pane || core.Source == "about:blank" || Policy.WatchNavigation(core.Source,video)) return;
                     BeginInvoke((Action)(() => {
                         if (watch != pane || IsDisposed || Policy.WatchNavigation(core.Source,video)) return;
-                        Report(pane,"blocked");
+                        Report(pane,Policy.AccountRequest(core.Source) ? "signin" : "blocked");
                         CloseWatch();
                     }));
                 };

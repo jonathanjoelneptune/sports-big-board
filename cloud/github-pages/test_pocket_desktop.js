@@ -70,7 +70,8 @@ function installYouTube(){
   try{
     const page=await browser.newPage({viewport:{width:1280,height:680},timezoneId:'America/Los_Angeles'});
     const errors=[],lookups=[],popups=[],mediaRequests=[],embeds=[];
-    let directAvailable=false;
+    const studio='https://espnmedia-cdn.akamaized.net/espn/media/test/firsttake.mp4';
+    let directAvailable=false,feeds=0,failStudio=false;
     page.setDefaultTimeout(7000);
     page.on('pageerror',error=>{errors.push(error.message);console.error(error.message)});
     page.context().on('page',other=>popups.push(other.url()));
@@ -92,6 +93,20 @@ function installYouTube(){
         mediaRequests.push(url.href);
         if(url.href!==daily&&url.href!==recap)return route.abort();
         return route.fulfill({headers,contentType:'video/webm',body:url.href===daily?show:game});
+      }
+      if(url.hostname==='now.core.api.espn.com'){
+        feeds++;
+        const stamp=new Date(Date.now()-10000).toISOString();
+        return json({headlines:[{video:[{
+          id:12345678,source:'espn',duration:74,headline:'First Take studio analysis',originalPublishDate:stamp,
+          premium:false,syndicatable:true,deviceRestrictions:{type:'whitelist',devices:['desktop']},
+          timeRestrictions:{embargoDate:stamp,expirationDate:new Date(Date.now()+3600000).toISOString()},
+          categories:[{type:'series',description:'First Take'}],links:{source:{href:studio}}
+        }]}]});
+      }
+      if(url.href===studio){
+        if(failStudio)return route.abort();
+        return route.fulfill({headers,contentType:'video/webm',body:show});
       }
       if(p==='/api/ribbon-snapshot')return json({ok:true,date,scoreRowsByLeague:{NBA:[
         {eventId:'1',state:{status:'post',completed:true,description:'Final'},awayTeam:'Nuggets',homeTeam:'Timberwolves'}]},
@@ -120,7 +135,7 @@ function installYouTube(){
     const playing=()=>page.waitForFunction(()=>v.currentSrc==='https://video.test/game.webm'&&!v.paused&&v.currentTime>.1);
     const noEscape=async()=>{
       assert.deepEqual(popups,[]);
-      assert.equal(page.url(),entry+'?desktop=0.7.0');
+      assert(['0.7.0','0.7.1'].some(v=>page.url()===entry+'?desktop='+v));
       assert.equal(await $('a[target="_blank"]:visible').count(),0);
     };
     const choose=async(method,item,chapter=false)=>{
@@ -210,6 +225,13 @@ function installYouTube(){
       await page.evaluate(id=>hostReply('state|'+id+'|ready'),id);
       await box(id);
       assert(await page.evaluate(()=>v.paused&&!queue.open&&!document.querySelector('#tube iframe')));
+      if(method==='watch'){
+        assert.equal(await page.evaluate(()=>preference('showMethod','auto')),'watch');
+        await page.evaluate(id=>hostReply('state|'+id+'|signin'),id);
+        assert.match(await $('#notice').innerText(),/sign-in is unavailable/);
+        assert(await $('#notice').isVisible());
+        await page.evaluate(id=>hostReply('state|'+id+'|ready'),id);
+      }
       if(previous){
         assert.notEqual(previous,id);
         await page.evaluate(token=>hostReply('state|'+token+'|failed'),previous);
@@ -246,8 +268,40 @@ function installYouTube(){
     assert.deepEqual(routed[0].split('|').slice(2),[allowed.youtubeId,'0']);
     assert(await page.evaluate(()=>mockPlayer.closed&&!document.querySelector('#tube iframe')));
     await back();
+    assert.equal(feeds,0,'no ESPN requests until ESPN is selected');
+    await $('#programs').click();
+    await $('[data-show-kind=espn]').click();
+    const segment=$('#show-list button[data-espn="12345678"][data-series="First Take"]');
+    await segment.waitFor();
+    assert.equal(feeds,4);
+    assert(await $('#desktopMethod').isHidden());
+    const previous=await page.evaluate(()=>hostMessages.filter(m=>m.startsWith('watch|')).length);
+    failStudio=true;
+    await segment.click();
+    await $('#retryShow').waitFor();
+    assert.match(await $('#notice').innerText(),/ESPN segment is unavailable/);
+    failStudio=false;
+    await $('#retryShow').click();
+    await page.waitForFunction(url=>{
+      const video=document.querySelector('#showVideo');
+      return video.dataset.espn==='12345678'&&video.currentSrc===url&&!video.paused&&video.currentTime>.1&&
+        video.getVideoPlaybackQuality().totalVideoFrames>0;
+    },studio);
+    assert(await page.evaluate(()=>v.paused&&!queue.open&&!document.querySelector('#tube iframe')));
+    assert.equal(await page.evaluate(()=>hostMessages.filter(m=>m.startsWith('watch|')).length),previous);
+    await back();
+    await $('#programs').click();
+    await $('[data-show-kind=nightly]').click();
+    await $('#desktopMethod').selectOption('watch');
+    await $('#desktopMethod').selectOption('direct');
+    await noEscape();
+    await page.goto(entry+'?desktop=0.7.1');
+    await playing();
+    await $('#programs').click();
+    assert.equal(await $('#desktopMethod').inputValue(),'watch','last regular mode persists between launches');
+    assert.equal(await page.evaluate(()=>PocketDesktop.version),'0.7.1');
     assert.deepEqual(errors,[]);
     await noEscape();
-    console.log('PASS PocketReplay Desktop browser regression: direct fixture, exact match, embedded controls, native watch messages, chapter offsets, bounds, drawer, return and no new window');
+    console.log('PASS PocketReplay Desktop browser regression: direct fixture, exact match, embedded controls, native watch messages, chapter offsets, bounds, drawer, ESPN playback and retry, saved mode, sign-in notice, return and no new window');
   }finally{await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});

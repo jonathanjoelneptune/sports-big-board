@@ -3,7 +3,8 @@
 // never acquire desktop commands, change their player or lose their links.
 (() => {
   const bridge=window.chrome?.webview;
-  if(!bridge||window.top!==window||new URLSearchParams(location.search).get('desktop')!=='0.7.0')return;
+  const version=new URLSearchParams(location.search).get('desktop');
+  if(!bridge||window.top!==window||!['0.7.0','0.7.1'].includes(version))return;
   const surface=$('show-stage');
   let current=null,serial=0,frame=0,previous='';
   function send(message){bridge.postMessage(message)}
@@ -41,7 +42,7 @@
   bridge.addEventListener('message',({data})=>{
     if(typeof data!=='string'||!current)return;
     const [type,token,status]=data.split('|');
-    if(type==='state'&&token===String(current.token)&&['ready','failed','blocked'].includes(status)){
+    if(type==='state'&&token===String(current.token)&&['ready','failed','blocked','signin'].includes(status)){
       current.report(status);
       schedule();
     }
@@ -81,5 +82,5 @@
     }
     return null;
   }
-  window.PocketDesktop=Object.freeze({open,close,direct});
+  window.PocketDesktop=Object.freeze({open,close,direct,version});
 })();

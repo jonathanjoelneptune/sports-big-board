@@ -42,11 +42,35 @@ jobs:
             $setup = Start-Process $file -ArgumentList '/silent /install' -Wait -PassThru
             if ($setup.ExitCode -ne 0) { throw "Runtime installer exited $($setup.ExitCode)" }
           }
-      - name: Check the live NBA episodes inside one Windows form
+      - name: Verify site storage across two app launches
         run: |
-          $player = Start-Process '.\bin\Release\net48\PocketReplay.exe' -ArgumentList '--test-nba' -PassThru
-          $completed = $player.WaitForExit(185000)
-          $log = Join-Path $env:LOCALAPPDATA 'PocketReplay\Desktop-0.7\NBA-test.txt'
+          $log = Join-Path $env:LOCALAPPDATA 'PocketReplay\Desktop-0.7\Profile-test.txt'
+          foreach ($arg in @('--profile-write','--profile-read')) {
+            $app = Start-Process '.\bin\Release\net48\PocketReplay.exe' -ArgumentList $arg -PassThru
+            if (!$app.WaitForExit(48000)) { $app.Kill(); throw 'Profile check timed out' }
+            if (Test-Path $log) { Get-Content $log }
+            if ($app.ExitCode -ne 0) { throw 'Profile check failed' }
+          }
+      - name: Wait for the matching hosted PocketReplay interface
+        run: |
+          $url = 'https://jonathanjoelneptune.github.io/sports-big-board/ui/pocketreplay/?desktop=0.7.1'
+          $deadline = [DateTime]::UtcNow.AddMinutes(7)
+          do {
+            try {
+              $html = (Invoke-WebRequest $url -TimeoutSec 10).Content
+              if ($html.Contains('src="espn.js?') -and $html.Contains('src="desktop.js?v=0.7.1')) {
+                Write-Host 'PocketReplay interface is ready'
+                break
+              }
+            } catch { Write-Host 'Waiting for GitHub Pages' }
+            if ([DateTime]::UtcNow -ge $deadline) { throw 'Matching PocketReplay interface is unavailable' }
+            Start-Sleep -Seconds 15
+          } while ($true)
+      - name: Check ESPN studio video inside one Windows form
+        run: |
+          $player = Start-Process '.\bin\Release\net48\PocketReplay.exe' -ArgumentList '--test-studio' -PassThru
+          $completed = $player.WaitForExit(115000)
+          $log = Join-Path $env:LOCALAPPDATA 'PocketReplay\Desktop-0.7\Studio-test.txt'
           if (Test-Path $log) {
             Get-Content $log
             Get-Content $log >> $env:GITHUB_STEP_SUMMARY
@@ -56,11 +80,11 @@ jobs:
       - name: Package the tested desktop preview
         run: |
           $folder = 'bin/Release/net48'
-          Copy-Item README.md, Test-NBA.cmd -Destination $folder
+          Copy-Item README.md, Test-NBA.cmd, Test-Studio.cmd -Destination $folder
           (Get-FileHash "$folder/PocketReplay.exe" -Algorithm SHA256).Hash
       - uses: actions/upload-artifact@v7
         with:
-          name: PocketReplay-Desktop-0.7.0-win-x64
+          name: PocketReplay-Desktop-0.7.1-win-x64
           path: |
             desktop/windows/PocketReplay.Desktop/bin/Release/net48/
             !desktop/windows/PocketReplay.Desktop/bin/Release/net48/*.pdb

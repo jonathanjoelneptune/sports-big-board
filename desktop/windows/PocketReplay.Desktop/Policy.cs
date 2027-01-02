@@ -8,9 +8,20 @@ namespace PocketReplay.Desktop
     internal static class Policy
     {
         internal const string AppUrl =
-            "https://jonathanjoelneptune.github.io/sports-big-board/ui/pocketreplay/?desktop=0.7.0";
+            "https://jonathanjoelneptune.github.io/sports-big-board/ui/pocketreplay/?desktop=0.7.1";
 
         internal static bool IsApp(string url) => String.Equals(url, AppUrl, StringComparison.Ordinal);
+
+        // Classification only. An account URL never becomes a navigation target
+        // and none of its query string leaves the native control.
+        internal static bool AccountRequest(string target)
+        {
+            Uri url;
+            if (!Uri.TryCreate(target, UriKind.Absolute, out url) || url.Scheme != "https" ||
+                !url.IsDefaultPort || url.UserInfo.Length > 0) return false;
+            return url.Host == "accounts.google.com" || url.Host == "accounts.youtube.com" ||
+                (url.Host == "www.youtube.com" && url.AbsolutePath.TrimEnd('/') == "/signin");
+        }
 
         internal static bool MediaOrigin(string source)
         {
@@ -69,6 +80,10 @@ namespace PocketReplay.Desktop
                 WatchNavigation(url,"bs-jrOS0wls") || WatchUrl(id,"-1") != null ||
                 WatchUrl("file:///bad","0") != null || WatchUrl(id,"86401") != null ||
                 IsApp(AppUrl+"x") || IsApp(AppUrl.Replace("https:", "http:")) ||
+                !AccountRequest("https://www.youtube.com/signin?next=video") ||
+                !AccountRequest("https://accounts.google.com/") ||
+                AccountRequest("https://accounts.google.com.example/") ||
+                WatchNavigation("https://accounts.google.com/",id) ||
                 !MediaOrigin(AppUrl) || !MediaOrigin(url) || MediaOrigin("http://www.youtube.com") ||
                 MediaOrigin("https://www.youtube.com.example/") || MediaOrigin("https://www.youtube.com:94/"))
                 throw new InvalidOperationException("Player origin or video validation failed.");

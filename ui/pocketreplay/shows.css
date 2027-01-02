@@ -152,3 +152,15 @@
   .desktop-player .embedded:not(.watch-pane) #title { display: none }
   .embedded:not(.watch-pane) #useWatch { grid-column: 1; margin: 0; justify-self: start }
 }
+
+.desktop-player #show-kinds { column-gap: clamp(2px, .55vw, 9px) }
+.desktop-player #show-kinds button { font-size: .875rem }
+.desktop-player [data-show-kind=espn] { letter-spacing: .025em }
+.desktop-player .watch-pane #useWatch {
+  display: inline-flex; grid-row: 1; grid-column: 2; justify-self: end; margin-right: 134px; z-index: 1;
+}
+.desktop-player .watch-pane #title { margin-right: 218px }
+@media (max-width: 35rem) {
+  .desktop-player .watch-pane #title { display: none }
+  .desktop-player .watch-pane #useWatch { grid-column: 1; margin: 0; justify-self: start }
+}
