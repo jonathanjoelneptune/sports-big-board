@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import shutil
 import time
+import threading
 
 
 # Only these names below the configured root are ours. Never follow a link or
@@ -19,14 +20,20 @@ _GIB = 1024 ** 3
 
 class ActiveStreams(Counter):
     """A browser can issue overlapping range requests for the same clip."""
+    def __init__(self):
+        super().__init__()
+        self.lock = threading.RLock()
+
     def add(self, key):
-        self[key] += 1
+        with self.lock:
+            self[key] += 1
 
     def discard(self, key):
-        if self[key] <= 1:
-            self.pop(key, None)
-        else:
-            self[key] -= 1
+        with self.lock:
+            if self[key] <= 1:
+                self.pop(key, None)
+            else:
+                self[key] -= 1
 
 
 class MediaStorage:
@@ -100,13 +107,13 @@ class MediaStorage:
                 if not self.available():
                     return False
                 key = cache_key(media_url)
-                with self.lock:
-                    self.streams.add(key)
+                # Inventory and writes can spend seconds doing disk I/O.
+                # A hit only needs exclusion from removal of its own group.
+                self.streams.add(key)
                 try:
                     return fn(handler, media_url, *args, **kwargs)
                 finally:
-                    with self.lock:
-                        self.streams.discard(key)
+                    self.streams.discard(key)
             return read
         return decorate
 
@@ -180,20 +187,25 @@ class MediaStorage:
             for recent, key, files in sorted(candidates):
                 expired = now - recent >= self.ttl
                 remove_group = expired or self.used > target
-                for path, st in files:
-                    if not (remove_group or path.name.endswith("tmp") or
-                            (path.parent == self.root and path.suffix == ".part")):
+                # A reader may have arrived while inventory was running.
+                # Never hold this short lock for the scan or across groups.
+                with self.streams.lock:
+                    if key in self.streams:
                         continue
+                    for path, st in files:
+                        if not (remove_group or path.name.endswith("tmp") or
+                                (path.parent == self.root and path.suffix == ".part")):
+                            continue
+                        try:
+                            path.unlink()
+                            self.evicted += st.st_size
+                            self.used -= st.st_size
+                        except OSError as exc:
+                            self.last_error = str(exc)
                     try:
-                        path.unlink()
-                        self.evicted += st.st_size
-                        self.used -= st.st_size
-                    except OSError as exc:
-                        self.last_error = str(exc)
-                try:
-                    (self.root / (key + ".chunks")).rmdir()  # only if empty
-                except OSError:
-                    pass
+                        (self.root / (key + ".chunks")).rmdir()  # only if empty
+                    except OSError:
+                        pass
         return {**info, **counts, "bytesOnDisk": self.used, "evictedBytes": self.evicted,
                 "storageError": self.last_error}
 

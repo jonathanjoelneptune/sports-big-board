@@ -11,7 +11,7 @@ import sys
 import threading
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'sbb'))
-from media_storage import MediaStorage
+from media_storage import ActiveStreams, MediaStorage
 
 GIB = 1024 ** 3
 STATE = Path('/var/lib/sports-big-board')
@@ -34,7 +34,7 @@ def trim(state, dedicated):
         return 0
     if root.resolve() != root or root.stat().st_dev != state.stat().st_dev:
         raise RuntimeError('Unexpected legacy media location')
-    store = MediaStorage(root, state, 0 if dedicated else GIB, 86400, threading.RLock(), {}, {}, {})
+    store = MediaStorage(root, state, 0 if dedicated else GIB, 86400, threading.RLock(), {}, {}, ActiveStreams())
     stats = store.cleanup()
     if stats['storageError']:
         raise RuntimeError("Could not safely enforce the cache budget")

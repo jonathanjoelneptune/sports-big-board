@@ -6,6 +6,7 @@ from pathlib import Path
 import shutil
 import sys
 import tempfile
+import threading
 import time
 from types import SimpleNamespace
 import unittest
@@ -131,6 +132,54 @@ class MediaStorageChecks(unittest.TestCase):
         self.assertTrue(s._media_cache_serve(handler, URL, "bytes=0-63"))
         self.assertEqual(handler.wfile.getvalue(), b"H"*64)
         self.assertNotIn(p["key"], self.storage.streams)
+
+    def test_cache_hit_completes_while_disk_inventory_is_blocked(self):
+        from concurrent.futures import ThreadPoolExecutor
+        self.fixture()
+        scanning, release = threading.Event(), threading.Event()
+        original = self.storage._inventory
+
+        def inventory():
+            scanning.set()
+            release.wait(5)
+            return original()
+
+        handler = request()
+        with patch.object(self.storage, "_inventory", inventory), ThreadPoolExecutor(2) as pool:
+            scan = pool.submit(self.storage.summary)
+            try:
+                self.assertTrue(scanning.wait(2))
+                hit = pool.submit(s._media_cache_serve, handler, URL, "bytes=0-63")
+                self.assertTrue(hit.result(timeout=2))
+                self.assertEqual(handler.wfile.getvalue(), b"H"*64)
+            finally:
+                release.set()
+            scan.result(timeout=2)
+
+    def test_reader_arriving_after_inventory_is_protected(self):
+        p = self.fixture(age=90000)
+        key = p["key"]
+        def pin_during_sort(rows):
+            self.storage.streams.add(key)
+            return sorted(rows)
+        try:
+            with patch("sbb.media_storage.sorted", pin_during_sort, create=True):
+                s._media_cache_cleanup()
+            self.assertTrue(p["head"].exists())
+        finally:
+            self.storage.streams.discard(key)
+        s._media_cache_cleanup()
+        self.assertFalse(p["head"].exists())
+
+    def test_read_completion_preserves_newer_full_publication(self):
+        p = self.fixture(age=120)
+        handler = request()
+        def promote(*_):
+            p["full"].write_bytes(b"F"*64)
+            p["meta"].write_text(json.dumps(dict(url=URL, lastAccess=1, total=64, fullReady=True)))
+        handler.end_headers = promote
+        self.assertTrue(s._media_cache_serve(handler, URL, "bytes=0-63"))
+        self.assertTrue(json.loads(p["meta"].read_bytes())["fullReady"])
 
     def test_reserve_and_sentinel(self):
         self.patch(shutil, "disk_usage", lambda _: SimpleNamespace(total=10**10, free=2*10**9))

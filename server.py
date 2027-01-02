@@ -7895,6 +7895,8 @@ MEDIA_PLAYBACK_DIAGNOSTICS = {}
 MEDIA_FILE_CACHE_MAX_BYTES = int(os.environ.get("SBB_MEDIA_CACHE_MAX_BYTES", str(3*1024*1024*1024)))
 MEDIA_FILE_CACHE_TTL = int(os.environ.get("SBB_MEDIA_CACHE_TTL", str(3*24*3600)))
 MEDIA_FILE_CACHE_LOCK = threading.RLock()
+# Playback counters and pressure never need to wait for a disk inventory.
+MEDIA_ACTIVITY_LOCK = threading.RLock()
 MEDIA_WORK_SCHEDULER = MediaWorkScheduler(workers=4, name="sbb-media-work")
 # v4.1.21: Game Center network work gets its own pool so video/media prewarm can
 # never starve score/stat preparation. Foreground playback remains outside both.
@@ -7950,19 +7952,19 @@ def _media_note_playback_pressure(event, session=None):
     elif event in {"selection","first-frame","playing","stall-end"} or state in {"starting","playing"}: hold=4
     if not hold:return
     sbb_load.note_viewer(STATE_DIR)
-    with MEDIA_FILE_CACHE_LOCK:
+    with MEDIA_ACTIVITY_LOCK:
         MEDIA_PLAYBACK_PRESSURE["until"]=max(float(MEDIA_PLAYBACK_PRESSURE.get("until") or 0),now+hold)
         MEDIA_PLAYBACK_PRESSURE["lastEvent"]=event or state
         MEDIA_PLAYBACK_PRESSURE["lastAt"]=now
         MEDIA_PLAYBACK_PRESSURE["mediaKey"]=str(session.get("mediaKey") or "")[:500]
 
 def _media_foreground_busy():
-    with MEDIA_FILE_CACHE_LOCK:
+    with MEDIA_ACTIVITY_LOCK:
         return bool(MEDIA_FILE_CACHE_ACTIVE_STREAMS) or time.time()<float(MEDIA_PLAYBACK_PRESSURE.get("until") or 0)
 
 def _media_diag(media_url, mode, **extra):
     key=_media_cache_key(media_url); row={"mode":mode,"at":time.time(),**extra}
-    with MEDIA_FILE_CACHE_LOCK:
+    with MEDIA_ACTIVITY_LOCK:
         MEDIA_PLAYBACK_DIAGNOSTICS[key]=row
         if len(MEDIA_PLAYBACK_DIAGNOSTICS)>256:
             for old in sorted(MEDIA_PLAYBACK_DIAGNOSTICS,key=lambda k:MEDIA_PLAYBACK_DIAGNOSTICS[k].get("at",0))[:64]: MEDIA_PLAYBACK_DIAGNOSTICS.pop(old,None)
@@ -8066,7 +8068,7 @@ def _media_cache_download_full(media_url):
         while time.time()<deadline and (_media_foreground_busy() or bool(MEDIA_FILE_CACHE_JOBS)):
             time.sleep(0.10)
         if _media_foreground_busy():
-            with MEDIA_FILE_CACHE_LOCK: MEDIA_FILE_CACHE_STATS["fullYielded"]+=1
+            with MEDIA_ACTIVITY_LOCK: MEDIA_FILE_CACHE_STATS["fullYielded"]+=1
             return "DEFERRED_FOR_PLAYBACK"
         if not MEDIA_STORAGE.writable(): return
         req=Request(media_url,headers=_media_request_headers(media_url=media_url))
@@ -8084,7 +8086,7 @@ def _media_cache_download_full(media_url):
             if yielded:
                 try: tmp.unlink(missing_ok=True)
                 except Exception: pass
-                with MEDIA_FILE_CACHE_LOCK: MEDIA_FILE_CACHE_STATS["fullYielded"]+=1
+                with MEDIA_ACTIVITY_LOCK: MEDIA_FILE_CACHE_STATS["fullYielded"]+=1
                 return "YIELDED_TO_PLAYBACK"
             size=tmp.stat().st_size if tmp.exists() else 0
             if not size: return
@@ -8105,11 +8107,11 @@ def _media_cache_download_full(media_url):
                 "lastAccess":time.time()
             })
             _media_cache_save(meta)
-            with MEDIA_FILE_CACHE_LOCK:
+            with MEDIA_ACTIVITY_LOCK:
                 MEDIA_FILE_CACHE_STATS["fullReady"]+=1
             print(f"[SBB media-cache] FULL READY {size/1024/1024:.1f} MB {media_url[:120]}",flush=True)
     except Exception as exc:
-        with MEDIA_FILE_CACHE_LOCK:
+        with MEDIA_ACTIVITY_LOCK:
             MEDIA_FILE_CACHE_STATS["errors"]+=1; MEDIA_FILE_CACHE_STATS["lastError"]=f"{type(exc).__name__}: {exc}"
         print(f"[SBB media-cache] full error {type(exc).__name__}: {exc}",flush=True)
     finally:
@@ -8159,7 +8161,7 @@ def _stage_program_head(media_url, paths, meta):
         meta.update(total=cr[2], headStart=0, headEnd=cr[1], headSize=len(prefix),
                     contentType=media_type, prefixAt=time.time(), preparedAt=0, lastAccess=time.time())
         _media_cache_save(meta)
-        MEDIA_FILE_CACHE_STATS["prepared"]+=1
+        with MEDIA_ACTIVITY_LOCK: MEDIA_FILE_CACHE_STATS["prepared"]+=1
 
 def _media_cache_prepare(media_url,event_id="",media_date="",priority=0,prefix_only=False):
     if not _media_host_allowed(media_url): return
@@ -8201,11 +8203,11 @@ def _media_cache_prepare(media_url,event_id="",media_date="",priority=0,prefix_o
         meta["preparedAt"]=time.time(); meta["lastAccess"]=time.time()
         _media_cache_save(meta)
         _schedule_media_cache_full(media_url,total)
-        with MEDIA_FILE_CACHE_LOCK:
+        with MEDIA_ACTIVITY_LOCK:
             MEDIA_FILE_CACHE_STATS["prepared"]+=1
         print(f"[SBB media-cache] STAGED event={event_id or '-'} total={total or '?'} head={meta.get('headSize',0)} tail={meta.get('tailSize',0)}",flush=True)
     except Exception as exc:
-        with MEDIA_FILE_CACHE_LOCK:
+        with MEDIA_ACTIVITY_LOCK:
             MEDIA_FILE_CACHE_STATS["errors"]+=1; MEDIA_FILE_CACHE_STATS["lastError"]=f"{type(exc).__name__}: {exc}"
         print(f"[SBB media-cache] stage error {type(exc).__name__}: {exc}",flush=True)
     finally:
@@ -8282,8 +8284,19 @@ def _media_cache_serve(handler,media_url,range_header):
                 handler.wfile.write(chunk); remaining-=len(chunk)
     except (BrokenPipeError,ConnectionResetError):
         return True
-    meta["lastAccess"]=time.time(); _media_cache_save(meta)
-    with MEDIA_FILE_CACHE_LOCK:
+    # Last access is an eviction hint. Re-read before touching so a late
+    # range completion cannot overwrite a newer full-file publication.
+    if MEDIA_FILE_CACHE_LOCK.acquire(blocking=False):
+        try:
+            current=_media_cache_meta(media_url)
+            if current.get("total")==total and time.time()-float(current.get("lastAccess") or 0)>=30:
+                current["lastAccess"]=time.time()
+                _media_cache_save(current)
+        except (ValueError,TypeError,OSError):
+            pass
+        finally:
+            MEDIA_FILE_CACHE_LOCK.release()
+    with MEDIA_ACTIVITY_LOCK:
         MEDIA_FILE_CACHE_STATS["requests"]+=1
         if label=="FULL": MEDIA_FILE_CACHE_STATS["fullHits"]+=1
         else: MEDIA_FILE_CACHE_STATS["rangeHits"]+=1
@@ -8310,7 +8323,7 @@ def _media_cache_serve_hybrid_head(handler,media_url,range_header,event_id="",me
     if start<hs or start>he or end<=he: return False
     cached_end=min(he,end); cached_len=cached_end-start+1; next_start=cached_end+1
     if cached_len<=0: return False
-    with MEDIA_FILE_CACHE_LOCK:
+    with MEDIA_ACTIVITY_LOCK:
         MEDIA_FILE_CACHE_STATS["requests"]+=1; MEDIA_FILE_CACHE_STATS["rangeHits"]+=1
     full_capture=bool(start==0 and end==total-1 and total<=MEDIA_FILE_CACHE_FULL_MAX_BYTES)
     full_tmp=paths["full"].with_suffix('.mp4.hybridtmp') if full_capture else None
@@ -8390,7 +8403,7 @@ def _media_cache_serve_hybrid_head(handler,media_url,range_header,event_id="",me
             capture.close(); capture=None
         if full_tmp and full_tmp.exists() and client_connected and captured_total==total:
             MEDIA_STORAGE.publish(full_tmp,paths["full"]); meta.update({"fullReady":True,"fullSize":total,"total":total,"lastAccess":time.time(),"preparedAt":time.time()}); _media_cache_save(meta)
-            with MEDIA_FILE_CACHE_LOCK: MEDIA_FILE_CACHE_STATS["fullReady"]+=1
+            with MEDIA_ACTIVITY_LOCK: MEDIA_FILE_CACHE_STATS["fullReady"]+=1
             print(f"[SBB media-cache] HYBRID promoted FULL {total/1024/1024:.1f} MB",flush=True)
         else:
             try:
@@ -8415,7 +8428,11 @@ def _media_cache_serve_hybrid_head(handler,media_url,range_header,event_id="",me
 
 def _media_cache_summary():
     with MEDIA_FILE_CACHE_LOCK:
-        stats=dict(MEDIA_FILE_CACHE_STATS); stats["stageJobs"]=len(MEDIA_FILE_CACHE_JOBS); stats["fullJobs"]=len(MEDIA_FILE_CACHE_FULL_JOBS); stats["activeStreams"]=sum(MEDIA_FILE_CACHE_ACTIVE_STREAMS.values())
+        jobs={"stageJobs":len(MEDIA_FILE_CACHE_JOBS),"fullJobs":len(MEDIA_FILE_CACHE_FULL_JOBS)}
+    with MEDIA_FILE_CACHE_ACTIVE_STREAMS.lock:
+        jobs["activeStreams"]=sum(MEDIA_FILE_CACHE_ACTIVE_STREAMS.values())
+    with MEDIA_ACTIVITY_LOCK:
+        stats={**MEDIA_FILE_CACHE_STATS,**jobs}
         stats["playbackPressure"]={**MEDIA_PLAYBACK_PRESSURE,"remainingSeconds":round(max(0.0,float(MEDIA_PLAYBACK_PRESSURE.get("until") or 0)-time.time()),1)}
     stats.update(MEDIA_STORAGE.summary())
     return stats
@@ -11986,7 +12003,7 @@ class Handler(SimpleHTTPRequestHandler):
             try:
                 if paths["chunkDir"].exists(): chunks=sorted(x.name for x in paths["chunkDir"].glob("*.part"))
             except Exception: pass
-            with MEDIA_FILE_CACHE_LOCK: last=copy.deepcopy(MEDIA_PLAYBACK_DIAGNOSTICS.get(paths["key"]) or {})
+            with MEDIA_ACTIVITY_LOCK: last=copy.deepcopy(MEDIA_PLAYBACK_DIAGNOSTICS.get(paths["key"]) or {})
             return send_json(self,{"ok":True,"cache":{"fullReady":bool(meta.get("fullReady")),"headBytes":int(meta.get("headSize") or 0),"chunkBytes":MEDIA_FILE_CACHE_CHUNK_BYTES,"chunks":chunks,"total":total},"lastTransport":last},200)
 
         if parsed.path == "/api/media":
@@ -12021,7 +12038,7 @@ class Handler(SimpleHTTPRequestHandler):
                         if _media_cache_serve(self,media_url,range_header): return
                         with MEDIA_FILE_CACHE_LOCK:
                             if cache_key not in MEDIA_FILE_CACHE_JOBS: break
-                with MEDIA_FILE_CACHE_LOCK:
+                with MEDIA_ACTIVITY_LOCK:
                     MEDIA_FILE_CACHE_STATS["requests"]+=1; MEDIA_FILE_CACHE_STATS["misses"]+=1
                     MEDIA_FILE_CACHE_ACTIVE_STREAMS.add(cache_key)
                 headers=_media_request_headers(range_header,media_url)
@@ -12103,7 +12120,7 @@ class Handler(SimpleHTTPRequestHandler):
                                 meta.update({'url':media_url,'eventId':event_id,'gamePk':(gamepk if str(gamepk).isdigit() else meta.get('gamePk','')),'date':media_date,'total':total or meta.get('total'),'contentType':resp.headers.get('Content-Type') or meta.get('contentType') or 'video/mp4','etag':resp.headers.get('ETag') or meta.get('etag') or '','lastModified':resp.headers.get('Last-Modified') or meta.get('lastModified') or '','preparedAt':time.time(),'lastAccess':time.time()})
                                 _media_cache_save(meta)
                                 if meta.get('fullReady'):
-                                    with MEDIA_FILE_CACHE_LOCK: MEDIA_FILE_CACHE_STATS['fullReady']+=1
+                                    with MEDIA_ACTIVITY_LOCK: MEDIA_FILE_CACHE_STATS['fullReady']+=1
                                 elif total and range_header==original_range:
                                     _schedule_media_cache_full(media_url,int(total))
                             return
