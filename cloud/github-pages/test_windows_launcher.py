@@ -64,8 +64,17 @@ def exercise(folder):
     assert original != upgrade
     env = dict(os.environ, TEST_FEED=str(feed), TEST_RESULT=str(result))
     fake = folder / "fake"
-    for key in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
-        env[key.upper()] = str(fake)  # Windows environment keys are case-insensitive.
+    # cmd.exe may restore system program directories at process creation.
+    # Set the fake search roots inside the test shell before calling the launcher.
+    wrapper = folder / "launch-test.cmd"
+    wrapper.write_bytes(crlf('''@echo off
+setlocal DisableDelayedExpansion
+set "ProgramFiles=%~dp0fake"
+set "ProgramFiles(x86)=%~dp0fake"
+set "LOCALAPPDATA=%~dp0fake"
+call "Start Sports Big Board.cmd" %1
+exit /b %errorlevel%
+'''))
     edge = fake / "Microsoft/Edge/Application/msedge.exe"
     chrome = fake / "Google/Chrome/Application/chrome.exe"
     for target in (edge, chrome):
@@ -79,7 +88,7 @@ def exercise(folder):
         feed.unlink(missing_ok=True)
         if doc is not None:
             feed.write_text(json.dumps(doc), encoding="ascii")
-        run = subprocess.run(["cmd.exe", "/d", "/c", "call", launcher.name, side],
+        run = subprocess.run(["cmd.exe", "/d", "/c", wrapper.name, side],
                              cwd=folder, env=env, capture_output=True, timeout=25)
         output = (run.stdout + run.stderr).decode("ascii", "replace")
         print(label, output.strip(), flush=True)
@@ -113,7 +122,7 @@ def exercise(folder):
     try:
         feed.write_text(json.dumps(response(upgrade)), encoding="ascii")
         result.unlink(missing_ok=True)
-        subprocess.run(["cmd.exe", "/d", "/c", "call", launcher.name, "auto"],
+        subprocess.run(["cmd.exe", "/d", "/c", wrapper.name, "auto"],
                        cwd=folder, env=env, check=True, timeout=25)
         assert launcher.read_bytes() == original
         assert result.read_text().startswith(release + "|auto|")
