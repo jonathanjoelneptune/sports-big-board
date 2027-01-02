@@ -38,8 +38,10 @@ svg { width: 1.375rem; height: 1.375rem; fill: none; stroke: currentColor; strok
 button:enabled:active { background-color: #ffffff2a }
 
 /* All chrome recedes together. The video always fits without cropping the broadcast. */
-#desk { position: relative; height: 100dvh; background: #000; isolation: isolate }
-video, #cover, .chrome { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain }
+#desk {
+  position: relative; display: grid; grid-template-columns: minmax(0,1fr);
+  grid-template-rows: auto minmax(0,1fr) auto; height: 100dvh; overflow: hidden; background: #000; isolation: isolate }
+video, #cover, .chrome { grid-row: 2 / 3; grid-column: 1 / 2; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain }
 #cover { background: var(--ink); pointer-events: none }
 .chrome {
   --gutter: clamp(16px, 3.4vw, 64px);
@@ -47,26 +49,33 @@ video, #cover, .chrome { position: absolute; inset: 0; width: 100%; height: 100%
   flex-direction: column;
   justify-content: space-between;
   overflow: auto;
-  transition: opacity 180ms ease-out;
+  transition: opacity 130ms ease-out;
 }
-#desk.clean { cursor: none }
-.clean .chrome, #desk:has(#queue[open]) .chrome { opacity: 0; pointer-events: none }
+#desk.clean video { cursor: none }
+.clean .chrome, #desk:has(dialog[open]) .chrome { opacity: 0; pointer-events: none }
 .top, .bottom { flex: none; padding-inline: var(--gutter) }
 .top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding-block: clamp(12px, 3.5vh, 40px) 9vh;
+  padding-block: clamp(8px, 2.5vh, 32px) 6vh;
   background: linear-gradient(#000c, #0007 50%, transparent);
 }
 .brand { display: flex; align-items: center; gap: 10px; font-size: clamp(1.125rem, 1rem + .65vw, 1.875rem); font-weight: 750; letter-spacing: -.045em }
 .brand svg { fill: var(--accent); stroke: none; width: 1.32em; height: 1.16em }
-#list { font-size: 1rem; font-weight: 600; padding: 0 16px; background: #101214e6 }
+.top nav, .meta { display: flex; align-items: center; gap: 6px }
+.top nav button, #stats { font-size: .9375rem; font-weight: 600; padding: 0 14px; background: #101214db }
+.top nav button[aria-pressed=true] { color: var(--accent) }
+.top nav button:hover, #stats:hover { background: var(--panel) }
+.meta { gap: 14px }
+#stats { background: #151719cf; padding: 0 12px; font-size: .875rem }
+#stats svg { color: var(--accent); width: 18px }
+#stats[hidden] { display: none }
 #list:hover { background: var(--panel) }
 #count { color: var(--soft); border-left: 1px solid #ffffff40; padding-left: 12px; margin-left: 4px; font-size: .875rem; font-weight: 500 }
 #notice { margin: 4px auto; max-width: 92%; padding: 12px 16px; border-radius: 4px; text-align: center; background: #101214eb; overflow-wrap: anywhere }
-.bottom { padding-block: 14vh clamp(12px, 4vh, 48px); background: linear-gradient(transparent, #000a 38%, #000f) }
+.bottom { padding-block: 9vh clamp(8px, 3vh, 40px); background: linear-gradient(transparent, #000a 38%, #000f) }
 #tag { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; font-size: clamp(.875rem, .75rem + .25vw, 1.125rem); line-height: 1.4; font-weight: 550; color: #ecebea }
 #tag b { border-left: 4px solid var(--accent); padding-left: 8px; letter-spacing: .075em; color: var(--text) }
 #tag time { border-left: 1px solid #ffffff75; padding-left: 12px }
@@ -82,12 +91,84 @@ h1 span { font-size: .78em; font-weight: 450; color: #dfdfdf; letter-spacing: -.
 .timeline { min-width: 0; flex: 1; gap: 16px; margin-inline: 12px; font-size: clamp(.875rem, .8rem + .2vw, 1.125rem) }
 #at { min-width: 4ch; text-align: right }
 #end { color: #d5d6d7 }
-#scrub { appearance: none; min-width: 0; flex: 1; height: 44px; margin: 0; background: transparent; accent-color: var(--accent); cursor: pointer; --track: linear-gradient(to right, var(--accent) var(--percent,0%), #ffffff70 var(--percent,0%)) }
-#scrub:disabled { cursor: default; opacity: .55 }
-#scrub::-webkit-slider-runnable-track { height: 4px; background: var(--track) }
-#scrub::-webkit-slider-thumb { appearance: none; background: var(--accent); width: 14px; height: 14px; border-radius: 50%; margin-top: -5px }
-#scrub::-moz-range-track { height: 4px; background: var(--track) }
-#scrub::-moz-range-thumb { border: none; background: var(--accent); width: 14px; height: 14px; border-radius: 50% }
+:is(#scrub,#volume) { appearance: none; min-width: 0; flex: 1; height: 44px; margin: 0; background: transparent; accent-color: var(--accent); cursor: pointer; --track: linear-gradient(to right, var(--accent) var(--percent,0%), #ffffff70 var(--percent,0%)) }
+:is(#scrub,#volume):disabled { cursor: default; opacity: .55 }
+:is(#scrub,#volume)::-webkit-slider-runnable-track { height: 4px; background: var(--track) }
+:is(#scrub,#volume)::-webkit-slider-thumb { appearance: none; background: var(--accent); width: 14px; height: 14px; border-radius: 50%; margin-top: -5px }
+:is(#scrub,#volume)::-moz-range-track { height: 4px; background: var(--track) }
+:is(#scrub,#volume)::-moz-range-thumb { border: none; background: var(--accent); width: 14px; height: 14px; border-radius: 50% }
+
+#volume { flex: 0 1 clamp(76px,9vw,136px); min-width: 52px; margin-left: -6px }
+/* Pinned feeds take only their own rows, so even the broadcast score bug
+   stays inside the visible picture. Both can be dismissed independently. */
+#ribbon, #ticker {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  background: var(--ink);
+  color: var(--text);
+}
+#ribbon { grid-row: 1; height: 5.75rem; border-bottom: 1px solid var(--line) }
+#ticker { grid-row: 3; border-top: 1px solid var(--line); --sbb-ticker-height: 44px }
+#ribbon[hidden], #ticker[hidden] { display: none }
+#ribbon :focus-visible, #ticker :focus-visible { outline-offset: -3px }
+.filters { display: grid; height: 100%; border-right: 1px solid var(--line) }
+#ribbonDate { justify-content: flex-start; padding-inline: 14px; font-size: .875rem; font-weight: 650 }
+select {
+  border: 1px solid var(--line); border-radius: 5px; font: inherit; font-weight: 550;
+  min-height: 44px; min-width: 0; padding-inline: 10px; cursor: pointer;
+  background: var(--ink); color: var(--text); font-size: .9375rem;
+}
+#league { border: 0; width: 8.25rem; color: var(--accent) }
+#earlier, #later { height: 100%; border-radius: 0 }
+#earlier:disabled, #later:disabled { color: #66696e }
+#cards {
+  display: flex; flex: 1; height: 100%; min-width: 0; overflow-x: auto;
+  overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none;
+}
+#cards > button { flex: auto; font-size: .875rem; color: var(--soft) }
+.score-card, .match { display: flex; align-items: center; position: relative }
+.score-card {
+  flex: 0 0 12rem; scroll-snap-align: start; border-right: 1px solid var(--line);
+}
+.score-card:first-child { border-left: 1px solid var(--line) }
+.score-action { display: grid; flex: 1; min-width: 0; text-align: left; border-radius: 0; line-height: 1.3 }
+.score-card .score-action {
+  height: 100%; grid-template-columns: minmax(0,1fr) max-content;
+  padding: 6px 0 6px 12px; gap: 0 8px; grid-template-rows: 20px 1fr 1fr;
+}
+.score-card .team { font-size: .9375rem; font-weight: 600; gap: 8px; min-height: 0; white-space: nowrap; overflow: hidden }
+.score-card .team img { width: 21px; height: 21px }
+.score-card .score { font-size: 1.0625rem }
+.score-card .summary {
+  grid-column: 1/-1; grid-row: 1; font-size: .75rem; display: flex; align-items: center;
+  gap: 8px; white-space: nowrap; max-width: 100%; color: var(--soft);
+}
+.score-card .summary span { text-overflow: ellipsis; overflow: hidden }
+.score-card .summary b { font-weight: 700; letter-spacing: .035em }
+.score-card strong {
+  position: absolute; top: 0; right: 0; width: 44px; height: 36px; font-size: 0;
+  display: grid; place-content: center; color: var(--accent);
+}
+.score-card strong svg { width: 15px; height: 15px; stroke: none; fill: currentColor }
+.game-stats { color: var(--soft) }
+.game-stats svg { width: 19px; height: 19px }
+.score-card .game-stats { height: 53%; margin-top: auto; margin-bottom: 3px }
+.game-stats:enabled:hover, .summary .live { color: var(--accent) }
+.score-card[aria-current=true], .match[aria-current=true] { background: #302522 }
+.score-card[aria-current=true] { box-shadow: inset 0 3px var(--accent) }
+.score-card[aria-current=true] strong, .match[aria-current=true] strong { color: var(--accent) }
+#tickerMotion { color: var(--accent) }
+#tickerMotion svg { fill: currentColor; stroke: none; width: 18px }
+#tickerMotion[data-paused=true] path:first-child, #tickerMotion:not([data-paused=true]) path:last-child { display: none }
+.feed-label { display: grid; font-size: .8125rem; padding-right: 14px; border-right: 1px solid var(--line) }
+.feed-label span { color: var(--soft); font-size: .75rem }
+#keyInfoTrack { min-width: 0; flex: 1 }
+.key-info-empty { display: flex; align-items: center; height: 100%; font-size: .875rem; padding-left: 14px; color: var(--soft) }
+#keyInfoTrack .key-info-type { display: none }
+#keyInfoTrack .key-info-item { border-radius: 0; border-right: 1px solid var(--line); padding-right: 20px!important }
+#keyInfoTrack .key-info-item strong { font: 500 .9375rem/1.2 "Segoe UI",system-ui,sans-serif!important; max-width: none!important }
+#keyInfoTrack .key-info-item::before { content: attr(data-league); color: var(--accent); font-size: .8125rem; font-weight: 700 }
 
 /* Modal schedule. Only the score list scrolls at normal window heights. */
 #queue {
@@ -114,40 +195,36 @@ h2 { font-size: 1.5rem; letter-spacing: -.035em; line-height: 1.2 }
 #dateControls button { padding: 0 8px }
 #dateControls [aria-pressed=true] { color: var(--accent); text-decoration: underline 2px; text-underline-offset: 8px }
 #day { margin-left: auto; background: var(--ink); border: 1px solid #606467; border-radius: 4px; padding: 0 8px; min-height: 44px; max-width: 100%; min-width: 0; font-weight: 500 }
-#status { font-size: .875rem; min-height: 1.5em; color: var(--soft); line-height: 1.5; margin: 8px var(--pad) 16px }
+.summary-line { display: flex; align-items: center; gap: 14px; margin: 8px var(--pad) 12px }
+#drawerLeague { max-width: 45% }
+#status { font-size: .875rem; color: var(--soft); line-height: 1.4 }
 #rows { flex: 1; min-height: 8rem; overflow-y: auto; scrollbar-color: #676b6e var(--panel) }
-#rows:focus-visible, .match:focus-visible { outline-offset: -3px }
+#rows:focus-visible, .match :focus-visible { outline-offset: -3px }
 h3 { background: var(--ink); color: var(--soft); font-size: .875rem; letter-spacing: .08em; padding: 8px var(--pad) }
-.match {
-  width: 100%;
-  display: grid;
-  grid-template-columns: minmax(0,1fr) max-content 6.75rem;
-  align-items: center;
-  padding: 12px var(--pad);
-  gap: 4px 12px;
-  text-align: left;
-  border-radius: 0;
-  border-bottom: 1px solid var(--line);
-  font-weight: 500;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
+.match { border-bottom: 1px solid var(--line); padding-right: calc(var(--pad) - 8px) }
+.match .score-action {
+  grid-template-columns: minmax(0,1fr) max-content 5rem; padding: 10px 8px 10px var(--pad);
+  gap: 4px 10px; font-weight: 500; overflow-wrap: anywhere;
 }
 .team { display: flex; gap: 10px; align-items: center; min-height: 28px }
 .team img { width: 28px; height: 28px; object-fit: contain; flex: none }
 .score { justify-self: end }
 .winner { font-weight: 700 }
-.summary { display: grid; gap: 4px; grid-column: 3; grid-row: 1/3; justify-items: end; font-size: .875rem; font-weight: 500; color: var(--soft); text-align: right }
+.match .summary { grid-column: 3; grid-row: 1/3; display: grid; gap: 4px; justify-items: end; font-size: .875rem; color: var(--soft); text-align: right }
 .summary strong { display: inline-flex; gap: 6px; align-items: center; color: var(--text); font-weight: 600 }
 .summary svg { width: 1rem; height: 1rem; fill: currentColor; stroke: none }
-.match[aria-current=true] { background: #302522; box-shadow: inset 4px 0 var(--accent) }
-.match[aria-current=true] strong, .summary .live { color: var(--accent) }
-.match:disabled { color: var(--soft) }
+.match[aria-current=true] { box-shadow: inset 4px 0 var(--accent) }
 #link { font-size: .9375rem; font-weight: 550; padding: 16px var(--pad); text-decoration: none; border-top: 1px solid var(--line); border-radius: 0; outline-offset: -4px }
 #link svg { width: 1.125rem; height: 1.125rem }
 #link:hover { color: var(--accent) }
 
 @media(max-width: 48rem) {
-  #mute span { display: none }
+  .brand span, #count { display: none }
+  .top nav button { padding: 0 10px }
+  .filters, .score-card { font-size: .875rem }
+  #league { width: 7.5rem; font-size: .875rem }
+  .score-card { flex-basis: 11rem }
+  .feed-label { display: none }
   .timeline { gap: 12px; margin-inline: 4px }
   .transport { gap: 4px }
 }
@@ -165,18 +242,38 @@ h3 { background: var(--ink); color: var(--soft); font-size: .875rem; letter-spac
   #dateControls { flex-wrap: wrap }
   #day { order: -1; margin-inline: 8px auto; width: calc(100% - 3.5rem) }
   #retry { order: -1 }
-  .match { grid-template-columns: minmax(0,1fr) max-content }
-  .summary { grid-column: 1 / -1; grid-row: 3; display: flex; justify-content: space-between; margin-top: 4px }
+  .match .score-action { grid-template-columns: minmax(0,1fr) max-content }
+  .match .summary { grid-column: 1 / -1; grid-row: 3; display: flex; justify-content: space-between; margin-top: 4px }
 }
 @media(max-width: 22rem) {
   .brand { gap: 6px; font-size: 1rem }
-  #list svg { display: none }
+  .top nav button { padding-inline: 7px }
+}
+@media(max-width: 32rem) {
+  .top nav svg { display: none }
+  .top nav button { font-size: .875rem; padding-inline: 9px }
+  .transport { margin-inline: -10px; gap: 0 }
+  #volume { flex-basis: clamp(52px,calc(100vw - 260px),140px); margin-left: 0 }
+  #tag { font-size: .8125rem }
+  #tag time { border: none; padding-left: 0 }
+  #stats { gap: 4px }
+  .filters { width: 7rem }
+  #league { width: 100%; padding-inline: 5px }
+  #ribbonDate { padding-inline: 9px }
+  #earlier, #later { display: none }
+  .score-card { flex-basis: 11rem; scroll-snap-align: start }
+  .score-card .team { gap: 4px }
+}
+@media(max-height: 33rem) {
+  .top { padding-block: 6px 3vh }
+  .bottom { padding-block: 4vh 8px }
+  h1 { font-size: 1.5rem; margin: 0 0 6px }
 }
 @media(max-height: 26rem) {
   .top { padding-block: 4px 4vh }
   .bottom { padding-block: 6vh 8px }
   .drawer header { margin-block: 0 }
-  #status { margin-block: 4px 8px }
+  .summary-line { margin-block: 4px 8px }
   #link { padding-block: 8px }
 }
 @media(max-height: 18rem) {
@@ -189,13 +286,16 @@ h3 { background: var(--ink); color: var(--soft); font-size: .875rem; letter-spac
 }
 @media(prefers-reduced-motion: reduce) {
   .chrome { transition: none }
+  #tickerMotion { display: none }
+  #ticker #keyInfoTrack { overflow-x: auto!important; scrollbar-width: thin }
+  #keyInfoTrack .sbb-sports-ticker-prefix { display: none!important }
 }
 @media(forced-colors: active) {
   :focus-visible { outline-color: Highlight }
-  .match[aria-current=true] { border-left: 4px solid Highlight; padding-left: calc(var(--pad) - 4px) }
+  [aria-current=true] { border-left: 4px solid Highlight }
   .match:disabled { color: GrayText }
-  #scrub { appearance: auto }
-  #scrub::-webkit-slider-thumb { appearance: auto }
+  :is(#scrub,#volume) { appearance: auto }
+  :is(#scrub,#volume)::-webkit-slider-thumb { appearance: auto }
   .top, .bottom, #notice { background: Canvas; color: CanvasText }
   #list, #play, #notice { border: 1px solid ButtonText }
 }

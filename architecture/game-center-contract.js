@@ -124,6 +124,10 @@
   function clear(){cache.clear();cooldown.clear();}
   async function prewarmSportsDays(){try{const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone||'Etc/UTC';const utcOffsetMinutes=-new Date().getTimezoneOffset();const qs=new URLSearchParams({today:localDateISO(0),yesterday:localDateISO(-1),timezone,utcOffsetMinutes:String(utcOffsetMinutes),clientDate:localDateISO(0)});await fetchBounded(`/api/game-center/prewarm?${qs.toString()}`,{timeoutMs:5000});}catch(_){} }
   function snapshot(){return {version:'1.9',watchdogVersion:'v4727',cacheEntries:cache.size,inflight:inflight.size,cooldowns:cooldown.size,...JSON.parse(JSON.stringify(diagnostics))};}
-  if(typeof document!=='undefined'){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>prewarmSportsDays(),{once:true});else setTimeout(prewarmSportsDays,0);}
+  // Compact players request stats only when the viewer opens a game.
+  if(typeof document!=='undefined'&&!document.currentScript?.hasAttribute?.('data-skip-prewarm')){
+    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>prewarmSportsDays(),{once:true});
+    else setTimeout(prewarmSportsDays,0);
+  }
   window.SBB_GAME_CENTER=Object.freeze({version:'1.9',watchdogVersion:'v4727',get,peek,clear,identity,eventHints,prewarmSportsDays,snapshot});
 })();

@@ -21,7 +21,9 @@
   const MIN_SCHEMA_VERSION=11;
   const PRIMARY_JSON_URL='https://raw.githubusercontent.com/jonathanjoelneptune/sports-big-board/main/data/sports-ticker.json';
   const CONTENTS_URL='https://api.github.com/repos/jonathanjoelneptune/sports-big-board/contents/data/sports-ticker.json?ref=main';
-  const LOCAL_JSON_URL='data/sports-ticker.json';
+  const embeddedFile=document.currentScript?.dataset?.tickerFile;
+  const host=embeddedFile?document.getElementById('ticker'):null;
+  const LOCAL_JSON_URL=embeddedFile||'data/sports-ticker.json';
   const VM_JSON_URL='/api/ticker/edition';
   // v5.5.0 release-verifier compatibility: the browser no longer owns OpenAI
   // retries because A4 publishes a completed sidecar edition. Keep the former
@@ -200,12 +202,13 @@
     const btn=document.createElement('button');btn.type='button';btn.className=`key-info-item ${categoryClass(row)}`;btn.dataset.sbbTickerKey=rowKey(row);
     if(duplicate){btn.tabIndex=-1;btn.setAttribute('aria-hidden','true');}
     const type=category(row).replace(/_/g,' '),source=clean(row?.sourceLabel||row?.source||'Sports Ticker A4'),league=clean(row?.league||'SPORT');
+    if(host)btn.dataset.league=league;
     btn.innerHTML='<span class="key-info-type"></span><strong></strong><small></small>';btn.querySelector('.key-info-type').textContent=type;btn.querySelector('strong').textContent=rowTitle(row);btn.querySelector('small').textContent=`${league} • ${source}`;btn.title=`${type} • ${league} • ${source}\n${rowTitle(row)}`;
     const href=clean(row?.externalUrl||row?.sourceUrl);if(/^https?:\/\//i.test(href)&&!duplicate)btn.addEventListener('click',()=>window.open(href,'_blank','noopener'));
     return btn;
   }
 
-  function shouldPause(){return userPaused||hoverPaused||focusPaused||document.hidden||window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches===true;}
+  function shouldPause(){return host?.hidden||userPaused||hoverPaused||focusPaused||document.hidden||window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches===true;}
   function stopAnimation(){if(tickerAnimation){try{tickerAnimation.cancel();}catch(_){}tickerAnimation=null;}animationDuration=0;}
   function animationProgress(){if(!tickerAnimation||!animationDuration)return 0;const t=Number(tickerAnimation.currentTime||0);return ((t%animationDuration)+animationDuration)%animationDuration/animationDuration;}
   function syncAnimationPause(){if(!tickerAnimation)return;if(shouldPause()){try{tickerAnimation.pause();}catch(_){}}else{try{tickerAnimation.play();}catch(_){}}syncDevControls();}
@@ -215,7 +218,7 @@
     tickerAnimation.currentTime=Math.max(0,Math.min(0.999999,Number(progress)||0))*animationDuration;state.animationStarts++;syncAnimationPause();
   }
   function buildGeometryAndStart(progress=0){
-    const track=document.getElementById('keyInfoTrack');if(!track||!cycleGroup||!conveyorGroup)return;
+    const track=document.getElementById('keyInfoTrack');if(!track||!cycleGroup||!conveyorGroup||host?.hidden)return;
     let width=cycleGroup.getBoundingClientRect().width;const target=Math.max(900,track.clientWidth*1.35);
     if(width<target&&currentRows.length){const repeats=Math.min(48,Math.max(0,Math.ceil(target/Math.max(1,width))-1));const fragment=document.createDocumentFragment();for(let repeat=0;repeat<repeats;repeat++)for(const row of currentRows)fragment.appendChild(makeItem(row,{duplicate:true}));cycleGroup.appendChild(fragment);width=cycleGroup.getBoundingClientRect().width;}
     cycleWidth=Math.max(1,width);state.geometryBuilds++;const prefix=document.createElement('div');prefix.className='sbb-sports-ticker-prefix';prefix.setAttribute('aria-hidden','true');const primaryNodes=[...cycleGroup.children],dupCount=Math.min(DUPLICATE_PREFIX,primaryNodes.length);for(let i=0;i<dupCount;i++)prefix.appendChild(primaryNodes[i].cloneNode(true));conveyorGroup.appendChild(prefix);startCompositorAnimation(progress);
@@ -361,7 +364,7 @@
   function install(){
     installUi();const local=cachedSnapshot();if(local.data.length){state.cachePaints++;currentRows=local.data;currentSource=local.source||'A4_BROWSER_CACHE';state.schemaVersion=Number(local.meta?.schemaVersion||0);state.pipelineVersion=clean(local.meta?.pipelineVersion);state.generatedAt=clean(local.meta?.generatedAt);state.checkedAt=clean(local.meta?.checkedAt||local.meta?.generatedAt);state.sourceUrl=clean(local.meta?.sourceUrl);renderOwned(currentRows,currentSource,{restart:true});}else setState(0,'');
     const refreshVisible=()=>{
-      if(document.hidden)return;
+      if(document.hidden||host?.hidden)return;
       expireOldStories();
       const checked=Date.parse(state.checkedAt||state.generatedAt);
       const overdue=!currentRows.length||!Number.isFinite(checked)||Date.now()-checked>=REFRESH_MS;
@@ -369,6 +372,19 @@
       if(Date.now()-state.lastRefreshAt>=retry)void refresh(false);
     };
     document.addEventListener('visibilitychange',refreshVisible);
+    if(host){
+      host.addEventListener('ticker-visibility',()=>{
+        if(!host.hidden){
+          refreshVisible();
+          if(currentRows.length&&!cycleWidth)scheduleGeometryRebuild();
+        }
+        syncAnimationPause();
+      });
+      refreshTimer=setInterval(refreshVisible,60000);
+      state.installed=true;
+      void refresh(false);
+      return true;
+    }
     isolateLegacyLane();clearInterval(refreshTimer);refreshTimer=setInterval(refreshVisible,60000);window.addEventListener('focus',refreshVisible,{passive:true});window.addEventListener('sbb:dev-mode',ev=>{if(ev?.detail?.enabled)ensureDevUtility();});
     let guards=0;const ownership=setInterval(()=>{guards++;isolateLegacyLane();ensureDevUtility();try{window.SBB_DATE_TRANSITIONS?.install?.();}catch(_){}if(guards>=16)clearInterval(ownership);},500);state.installed=true;void refresh(false);return true;
   }
@@ -377,5 +393,7 @@
     version:VERSION,name:'SPORTS_TICKER',source:'A4_JSON',refresh,manualRefresh,setTuning,resetTuning,ensureDevUtility,tuning:()=>({...tuning}),pause:()=>{userPaused=true;syncAnimationPause();},resume:()=>{userPaused=false;syncAnimationPause();},
     render:rows=>{const merged=mergeEdition(rows);return renderOwned(merged.rows,'API',{newRows:merged.newRows,restart:true});},rows:()=>currentRows.slice(),snapshot:()=>({...state,currentCount:currentRows.length,currentSource,paused:shouldPause(),tuning:{...tuning},cycleWidth,animationDuration})
   });
-  window.SBB_KEY_INFO_CURRENT=apiObject;window.SBB_SPORTS_TICKER=apiObject;install();
+  window.SBB_KEY_INFO_CURRENT=apiObject;window.SBB_SPORTS_TICKER=apiObject;
+  if(host?.hidden)host.addEventListener('ticker-visibility',install,{once:true});
+  else install();
 })();

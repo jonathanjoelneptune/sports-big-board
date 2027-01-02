@@ -1,0 +1,73 @@
+/* Game Center stays above the scores drawer, even in player fullscreen. */
+#details {
+  --inset: clamp(14px, 2vw, 28px);
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  padding: 0;
+  width: clamp(33rem, 46vw, 47rem);
+  max-width: 100%;
+  height: 100dvh;
+  max-height: 100%;
+  border: 0;
+  background: var(--panel);
+  color: var(--text);
+  cursor: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  scrollbar-color: #676b6e var(--panel);
+}
+#details::backdrop { background: #0004 }
+#details .game-panel { display: flex; flex-direction: column; height: 100% }
+#details header, #game-meta, #game-score > div, #game-sections { display: flex; align-items: center }
+#details header { padding: 8px calc(var(--inset) - 8px) 4px var(--inset) }
+#game-meta { flex-wrap: wrap; gap: 3px 10px; font-size: .875rem; color: var(--soft); margin-right: auto }
+#game-meta b { color: var(--text); border-left: 4px solid var(--accent); padding-left: 8px; letter-spacing: .075em }
+#game-meta .in-progress { color: var(--accent) }
+#game-refresh[aria-disabled=true] { opacity: .45; cursor: progress }
+#game-score { padding: 0 var(--inset) 10px; font-size: clamp(1.125rem, .94rem + .8vw, 1.625rem); font-weight: 550; letter-spacing: -.025em }
+#game-score > div { justify-content: space-between; gap: 12px; margin-block: 3px }
+#game-score .won { font-weight: 750 }
+#game-score .won b { color: var(--accent) }
+#game-sections { padding-inline: calc(var(--inset) - 6px); gap: clamp(2px, 1.5vw, 18px); border-bottom: 1px solid var(--line) }
+#game-sections button { border-radius: 0; font-size: .9375rem; font-weight: 600; color: var(--soft); padding-inline: 6px }
+#game-sections button[aria-pressed=true] { color: var(--text); box-shadow: inset 0 -3px var(--accent) }
+#game-status:empty { display: none }
+#game-body { flex: 1; min-height: 8rem; overflow: auto; padding-bottom: var(--inset); font-size: .9375rem }
+#game-body:focus-visible, #details .game-scroll:focus-visible { outline-offset: -3px }
+#game-status, #game-body p { color: var(--soft); font-size: .9375rem; margin: 12px var(--inset); line-height: 1.5 }
+#game-body h3 { font-size: 1rem; background: transparent; color: var(--text); letter-spacing: 0; padding: 16px var(--inset) 10px }
+#details .game-scroll { overflow-x: auto; overscroll-behavior-x: contain }
+#game-body table { width: 100%; border-spacing: 0; white-space: nowrap; text-align: right }
+#game-body :is(th, td) { padding: 10px 9px; border-bottom: 1px solid var(--line) }
+#game-body th { font-weight: 600 }
+#game-body thead { font-size: .875rem; color: var(--soft); background: var(--ink) }
+#game-body tr > :first-child { position: sticky; left: 0; text-align: left; padding-left: var(--inset); background: var(--panel); white-space: normal; overflow-wrap: break-word; max-width: min(40vw, 16rem) }
+#game-body[aria-label="Players"] tr > :first-child { min-width: clamp(8rem, 22vw, 12rem) }
+#game-body thead th:first-child { background: var(--ink) }
+#game-body tr > :last-child { padding-right: var(--inset) }
+#game-body ol { margin: 0; padding: 0; list-style: none }
+#game-body li { display: grid; grid-template-columns: minmax(3rem, 18%) 1fr auto; align-items: baseline; gap: 10px; padding: 12px var(--inset); border-bottom: 1px solid var(--line); line-height: 1.5 }
+#game-body small { color: var(--soft); font-size: .875rem }
+#game-body li b { white-space: nowrap; font-weight: 600 }
+/* Use the side space beside a centered 16:9 broadcast on ultrawide displays. */
+@media (min-aspect-ratio: 3/1) {
+  #details { width: clamp(33rem, 50vw - 800dvh / 9, 47rem) }
+}
+@media (max-width: 25rem) {
+  #game-sections { gap: 0; justify-content: space-between; padding-inline: 6px }
+  #game-sections button { font-size: .875rem; padding-inline: 4px }
+  #game-body li { grid-template-columns: 1fr auto; gap: 4px }
+  #game-body li span { grid-column: 1 / -1; grid-row: 2 }
+}
+@media (max-height: 24rem) {
+  #details header { padding-block: 0 }
+  #game-score { padding-bottom: 2px; font-size: 1.125rem }
+}
+@media (max-height: 18rem) {
+  #details .game-panel { height: auto }
+  #game-body { overflow: visible; flex: none }
+}
+@media (forced-colors: active) {
+  #game-sections button[aria-pressed=true] { text-decoration: underline }
+}
