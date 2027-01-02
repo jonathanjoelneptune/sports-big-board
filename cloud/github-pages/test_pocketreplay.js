@@ -36,6 +36,8 @@ window.YT={Player:class {
   }
   getVideoLoadedFraction(){return window.loadedFraction||0}
   playVideo(){
+    this.plays=(this.plays||0)+1;
+    if(window.idleOnce){window.idleOnce=false;this.change(-1);return}
     if(window.slowOnce){window.slowOnce=false;this.change(3);return}
     if(this.id.startsWith('failed'))this.events.onError({target:this,data:101});
     else this.change(1);
@@ -352,8 +354,11 @@ function slate(date){
     assert(await page.evaluate(()=>!window.players),'browsing and blocked items never load the YouTube API');
     await returnGame();
     await openShows();
+    await page.evaluate(()=>{window.idleOnce=true});
     await showRow('Studio recap').click();
     await page.waitForFunction(()=>window.players?.at(-1)?.state===1);
+    assert.deepEqual(await page.evaluate(()=>[players.length,players[0].requests.length,players[0].plays]),
+      [1,1,2],'an idle player gets one extra Play without reloading');
     assert(await $('#desk.showing #tube iframe').isVisible(),'an eligible full show plays without Gold');
     assert(await page.evaluate(()=>v.paused&&!queue.open));
     const held=await page.evaluate(()=>v.currentTime);
@@ -419,6 +424,16 @@ function slate(date){
     await $('#retryShow').waitFor({timeout:13000});
     assert(await $('#tube iframe').isVisible());
     assert.match(await $('#notice').innerText(),/no video data/i);
+    assert.equal(await page.evaluate(()=>players.at(-1).plays),1,'do not restart a buffering player');
+    await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,
+      value:{writeText:async text=>{window.copied=text}}}));
+    await click('#copyPlayback');
+    const report=await page.evaluate(()=>window.copied);
+    assert.match(report,/reserve0001 15-35s .* standard .* buffering \(3\).*peak loaded 0.00%.*extra play no/);
+    assert.doesNotMatch(report,/https?:|cookie|profile|history/i);
+    await page.evaluate(()=>players.at(-1).change(1));
+    assert(await $('#retryShow').isVisible(),'state alone cannot demonstrate progress');
+    await shot('show-recovery');
     await click('#retryShow');
     await page.waitForFunction(()=>players.at(-1).id==='reserve0001'&&players.at(-1).state===1);
     assert.equal(await page.evaluate(()=>players.length),attempts);

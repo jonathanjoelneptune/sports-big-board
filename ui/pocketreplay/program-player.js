@@ -7,7 +7,8 @@
   const back=$('returnGame'),retry=$('retryShow'),other=$('otherShow'),alternate=$('switchPlayer'),browseShows=$('browsePrograms');
   let items=[],index=-1,request,source,player,timer,attempt=0;
   let state='idle',time=0,total=0,resumeAfterDialog=false,confirmed=false,finishedDay=false;
-  const openWindow=$('openShowWindow');
+  const openWindow=$('openShowWindow'),copy=$('copyPlayback');
+  let diagnostic='',windowAt=0;
   let privacy=false;
   const visible=()=>!desk.querySelector('dialog[open]');
   const canPlay=()=>state==='playing'||state==='buffering';
@@ -19,6 +20,24 @@
     notice.textContent=message;
     ui();
   }
+  // A single local snapshot. No account, browser profile, URLs or history.
+  function details(item,reason){
+    if(!item.id)return;
+    const range=item.clip?' '+item.clip.startSeconds+'-'+item.clip.endSeconds+'s':'';
+    diagnostic=['PocketReplay 0.6.1',item.id+range,privacy?'alternate':'standard',reason].join(' | ');
+    copy.textContent='Copy details';
+    copy.hidden=false;
+  }
+  copy.onclick=async()=>{
+    const message=diagnostic;
+    if(!message)return;
+    try{
+      await navigator.clipboard.writeText(message);
+      if(message===diagnostic)copy.textContent='Copied';
+    }catch(_){
+      if(message===diagnostic)notice.textContent=message;
+    }
+  };
   function release(){
     ++attempt;
     clearTimeout(timer);
@@ -33,6 +52,8 @@
     video.hidden=tube.hidden=true;
     source=null;
     actions.hidden=true;
+    diagnostic='';
+    copy.hidden=true;
     openWindow.hidden=browseShows.hidden=alternate.hidden=retry.hidden=other.hidden=true;
     external.hidden=true;
     external.removeAttribute('href');
@@ -122,9 +143,10 @@
   }
   // The official watch page is top-level, never framed or scripted. The
   // original game and queue stay here. A handoff cannot prove completion.
-  function showWindow(item){
+  function showWindow(item,reopen=false){
     const resume=source===item&&confirmed?Math.floor(time):0;
-    const at=(item.clip?.startSeconds||0)+resume;
+    const at=reopen?windowAt:(item.clip?.startSeconds||0)+resume;
+    windowAt=at;
     const opened=PocketShowWindow.open(item.id,at);
     request?.abort();
     release();
@@ -140,7 +162,7 @@
       'Allow pop-ups for PocketReplay, then open the show window again.');
     clock();
   }
-  openWindow.onclick=()=>showWindow(source||items[index]);
+  openWindow.onclick=()=>showWindow(source||items[index],state==='window');
   function watchLink(item,at=item.clip?.startSeconds||0){
     if(!item.id)return;
     openWindow.hidden=false;
@@ -161,6 +183,7 @@
       error==='bounds'?'This segment couldn’t play within its time limits.':
       !listed?'Couldn’t verify this show.':'This show can’t play here right now.';
     transition('unavailable',issue);
+    if(error)details(item,'player error '+error);
     retry.textContent='Retry show';
     retry.hidden=denied||error===100;
     other.hidden=next()<0;
@@ -236,9 +259,11 @@
         stop();
         return;
       }
-      if(value!=='buffering'||surface.dataset.playback!=='stalled')actions.hidden=true;
+      // PLAYING can precede the first frame. Keep recovery controls until
+      // the clock moves, even when YouTube changes state during a stall.
+      const pending=surface.dataset.playback==='stalled'&&(value==='buffering'||value==='playing');
+      if(!pending)actions.hidden=true;
       if(value==='playing'||value==='paused'){clearTimeout(timer);clock()}
-      const pending=surface.dataset.playback==='stalled'&&value==='buffering';
       transition(value,value==='blocked'?'Press Play to start.':pending?notice.textContent:value==='buffering'?'Buffering…':'');
     }
     if(item.id){
@@ -254,10 +279,15 @@
           actions.hidden=true;
           notice.textContent='';
         },
-        onSlow({code,loaded,advanced}){
+        onSlow({code,loaded,advanced,clock,secondsWithoutProgress,loads,playRequested}){
           if(!live())return;
           const label=privacy?'Alternate player':'YouTube';
-          recover(label+(advanced?' · Playback stalled.':code===3&&!loaded?
+          const name=({'-1':'unstarted',1:'playing',2:'paused',3:'buffering',5:'cued'})[code]||'unknown';
+          const loadedText=loaded===null?'unknown':(loaded*100).toFixed(2)+'%';
+          details(item,[name+' ('+code+')','clock '+(Number.isFinite(clock)?clock.toFixed(2)+'s':'unknown'),
+            'peak loaded '+loadedText,secondsWithoutProgress+'s without progress',
+            'loads '+loads,'extra play '+(playRequested?'yes':'no')].join(' | '));
+          recover(label+(advanced?' · Playback stalled.':code===3&&loaded===0?
             ' · Buffering, no video data reported.':' · Waiting for video to start.'));
         },
         onAudio(level,silent){
@@ -310,7 +340,7 @@
     if(canPlay())stop();
     else if(player?.retry&&state==='blocked')retryCurrent();
     else if(player)player.play();
-    else if(state==='window')showWindow(items[index]);
+    else if(state==='window')showWindow(items[index],true);
     else if(state==='unavailable'&&!openWindow.hidden&&retry.hidden)showWindow(items[index]);
     else if(state==='ended'||state==='unavailable')begin(index,true);
   }

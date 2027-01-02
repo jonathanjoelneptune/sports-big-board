@@ -42,6 +42,7 @@
     let wantsPlay=true,waiting=true,reload=true,pendingSeek=null;
     let initTimer,clock,state,correctUntil=0,lastTime=start,sampled=null;
     let entered=false,advanced=false,startup=true,slow=false,progressAt=0,clockAt=0,loaded=0;
+    let pendingStart=0,playRequested=false,loads=0;
     let volume=Math.round(clamp(options.volume??1,1)*100),muted=!!options.muted,audioUntil=0;
     const host=options.privacy?'https://www.youtube-nocookie.com':'https://www.youtube.com';
 
@@ -94,6 +95,7 @@
       if(closed||!ready||!wantsPlay||!waiting||document.hidden||!visible)return;
       waiting=false;
       clockAt=progressAt=Date.now();
+      pendingStart=0;
       slow=false;
       try{
         if(reload){
@@ -101,6 +103,9 @@
           // preceded API readiness. A retry here stays in the click handler.
           startup=true;
           reload=false;
+          loads++;
+          playRequested=false;
+          pendingStart=clockAt+2500;
           sampled=null;correctUntil=0;loaded=0;
           writeAudio();
           const startSeconds=offset(pendingSeek??(lastTime-start));
@@ -143,7 +148,17 @@
     function checkProgress(code,t){
       if(!wantsPlay||waiting||document.hidden||!visible)return;
       const now=Date.now();
-      const fraction=Number(player.getVideoLoadedFraction?.())||0;
+      const fraction=Number(player.getVideoLoadedFraction?.());
+      // Some ready players stay unstarted or cued after loadVideoById.
+      // Ask once to play that same load. Never reload on a timer, interrupt
+      // buffering, or override pause, autoplay denial or a hidden player.
+      if(code!==-1&&code!==5||fraction>0)pendingStart=0;
+      if(pendingStart&&now>=pendingStart){
+        pendingStart=0;
+        playRequested=true;
+        player.playVideo();
+        return;
+      }
       if(code===1&&sampled!==null&&t>sampled&&t-sampled<3){
         clockAt=progressAt=now;
         if(!advanced||slow){
@@ -155,7 +170,8 @@
       if(fraction>loaded){loaded=fraction;progressAt=now}
       if(!slow&&(now-progressAt>=8000||now-clockAt>=16000)){
         slow=true;
-        options.onSlow?.({code,loaded,advanced});
+        options.onSlow?.({code,loaded:Number.isFinite(fraction)?loaded:null,advanced,
+          clock:t,secondsWithoutProgress:Math.floor((now-clockAt)/1000),loads,playRequested});
       }
     }
     function sample(code){
@@ -218,6 +234,7 @@
       },
       onError:event=>fail(event.data||'api'),
       onAutoplayBlocked(){
+        pendingStart=0;
         wantsPlay=waiting=false;
         notify('blocked');
       },
