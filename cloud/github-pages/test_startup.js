@@ -12,6 +12,25 @@ const headers = {'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers
 const video = execFileSync('ffmpeg', ['-loglevel','error','-f','lavfi','-i','testsrc2=size=240x144:rate=15',
   '-t','18','-an','-c:v','libvpx','-deadline','realtime','-f','webm','pipe:1']);
 
+// Test the production automatic opener separately from manual score routing.
+function checkAutomaticOpener(){
+  const source=fs.readFileSync(path.join(root,'app.js'),'utf8');
+  const start=source.indexOf('function openingGameIndex(');
+  const end=source.indexOf('const target=openingGameIndex(',start);
+  assert.ok(start>0 && end>start);
+  const pick=require('node:vm').runInNewContext(source.slice(start,end)+';openingGameIndex',{
+    isNativeItem:x=>x.mediaUrl&&!x.youtubeId,isTopPlaysItem:()=>false,isContextItem:()=>false
+  });
+  const embed={date:'2026-12-01',youtubeId:'abcde123456'};
+  const direct={gameDate:embed.date,mediaUrl:'movie'};
+  assert.equal(pick([embed,direct],[0,1]),1);
+  assert.equal(pick([embed,direct],[0]),0);
+  assert.equal(pick([{...embed,hostedChapter:true},direct],[0,1]),0);
+  for(const patch of [{hostedEpisode:true},{mediaScope:'WEEK_LEAGUE'},{gameDate:'2026-12-02'},{externalOnly:true}])
+    assert.equal(pick([embed,{...direct,...patch}],[0,1]),0);
+}
+checkAutomaticOpener();
+
 function game(date) {
   const league = 'NFL', eventId = '401810001', canonicalEventKey = league+':'+eventId;
   const event = {id:eventId, date:date+'T14:00:00Z', state:{completed:true,description:'Final'},

@@ -267,7 +267,9 @@
                 status.textContent = 'Press play in the video to continue.';
               return;
             }
-            if ((!ready || native && !started) && delay > 9000) return recover();
+            // Let a slow direct seek finish. The initial metadata and the
+            // exact chapter range may require separate network round trips.
+            if ((!ready || native && !started) && delay > (native ? 18000 : 9000)) return recover();
             if (delay > 20000) return unavailable();
             if (!started && delay > 4000 && !status.textContent.startsWith('Waiting'))
               status.textContent = 'Waiting for ' + source + ' to start…';
@@ -345,6 +347,7 @@
         };
         host.onloadedmetadata = () => {
           if (!live()) return;
+          lastProgress = performance.now();
           if (!Number.isFinite(host.duration) || Math.abs(host.duration-e.durationSeconds)>2 ||
               host.duration<end-0.05) return unavailable('The video length does not match this segment.');
           if (host.seeking) return;

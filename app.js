@@ -7136,7 +7136,23 @@ function mergeLiveProgram(candidates, first){
     PROGRAM=GENERAL_PROGRAM;
     const playableIndexes=PROGRAM.map((x,i)=>x?.verifiedPlayable&&(x.youtubeId||x.mediaUrl)&&runtimeMediaUsable(x)&&!isGamePlayed(x)?i:-1).filter(i=>i>=0);
     if(!playableIndexes.length){ showAllCaughtUp(); return; }
-    const target=playableIndexes[0];
+    // Keep the regular ranking for manual choices, approved chapters and a
+    // direct first pick. On automatic startup, avoid waiting for a third-party
+    // embed when another verified game from the same date is ready to load.
+    function openingGameIndex(program,indexes){
+      const first=indexes[0], leader=program[first];
+      if(!leader?.youtubeId||leader.hostedChapter||leader.hostedEpisode)return first;
+      const day=x=>String(x?.gameDate||x?.__sbbDate||x?.date||'').slice(0,10);
+      const date=day(leader);
+      if(!date)return first;
+      return indexes.find(i=>{
+        const item=program[i];
+        return isNativeItem(item)&&!item.hostedEpisode&&!item.hostedChapter&&!item.externalOnly&&
+          !isContextItem(item)&&!isTopPlaysItem(item)&&(!item.mediaScope||item.mediaScope==='GAME')&&
+          day(item)===date;
+      })??first;
+    }
+    const target=openingGameIndex(PROGRAM,playableIndexes);
     const item=PROGRAM[target];
     startupAutoplayAttempted=true;
     currentIndex=target;
