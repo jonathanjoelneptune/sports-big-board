@@ -12,6 +12,15 @@ namespace PocketReplay.Desktop
 
         internal static bool IsApp(string url) => String.Equals(url, AppUrl, StringComparison.Ordinal);
 
+        internal static bool MediaOrigin(string source)
+        {
+            Uri origin;
+            return Uri.TryCreate(source, UriKind.Absolute, out origin) &&
+                origin.Scheme == "https" && origin.IsDefaultPort && origin.UserInfo.Length == 0 &&
+                (origin.Host == "www.youtube.com" || origin.Host == "www.youtube-nocookie.com" ||
+                 origin.Host == new Uri(AppUrl).Host);
+        }
+
         // The hosted UI can only select an official video, set a rectangle and
         // close it. Never accept arbitrary destinations, file names or script.
         internal static bool Number(string value, out int n) =>
@@ -59,7 +68,9 @@ namespace PocketReplay.Desktop
                 WatchNavigation(url.Replace(".com/", ".com.example/"),id) ||
                 WatchNavigation(url,"bs-jrOS0wls") || WatchUrl(id,"-1") != null ||
                 WatchUrl("file:///bad","0") != null || WatchUrl(id,"86401") != null ||
-                IsApp(AppUrl+"x") || IsApp(AppUrl.Replace("https:", "http:")))
+                IsApp(AppUrl+"x") || IsApp(AppUrl.Replace("https:", "http:")) ||
+                !MediaOrigin(AppUrl) || !MediaOrigin(url) || MediaOrigin("http://www.youtube.com") ||
+                MediaOrigin("https://www.youtube.com.example/") || MediaOrigin("https://www.youtube.com:94/"))
                 throw new InvalidOperationException("Player origin or video validation failed.");
             var size = new Size(1280,720);
             if (Stage("box|1|0|72|1024|400|1024|576".Split('|'),size) != new Rectangle(0,90,1280,500) ||

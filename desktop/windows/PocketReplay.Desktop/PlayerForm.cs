@@ -65,7 +65,16 @@ namespace PocketReplay.Desktop
             core.NewWindowRequested += (_, e) => e.Handled = true;
             core.LaunchingExternalUriScheme += (_, e) => e.Cancel = true;
             core.DownloadStarting += (_, e) => e.Cancel = true;
-            core.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
+            core.PermissionRequested += (_, e) => {
+                // WebView2 includes normal audio/video playback among permission
+                // requests. Scope that permission to each request in this app.
+                e.SavesInProfile = false;
+                bool media = e.PermissionKind == CoreWebView2PermissionKind.Autoplay &&
+                             Policy.MediaOrigin(e.Uri);
+                if (e.PermissionKind == CoreWebView2PermissionKind.Autoplay)
+                    Program.Log("Media start " + (trusted ? "app" : "watch") + (media ? " allowed" : " denied"));
+                e.State = media ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny;
+            };
         }
 
         private void Error(string message)

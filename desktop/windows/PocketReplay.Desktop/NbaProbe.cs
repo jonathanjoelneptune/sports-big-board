@@ -131,19 +131,24 @@ namespace PocketReplay.Desktop
                           /identify/i.test(n) ? 'client identity error' :
                           /buffer/i.test(n) ? 'buffering' : 'no advancing in-app clock';");
                 var inspect = @"
-                    const v = document.querySelector('SELECTOR');
-                    const message = (document.querySelector('#movie_player')?.innerText || '').slice(0,2000);
+                    const v = document.querySelector('SELECTOR') || document.querySelector('#movie_player video');
+                    const message = Array.from(document.querySelectorAll(
+                      'ytd-player-error-message-renderer,#error-screen,.ytp-error,#movie_player,.ytp-error-content-wrap,yt-playability-error-supported-renderers'))
+                      .map(e=>e.innerText||'').join(' ').slice(0,3000);
                     const issue = /confirm.*bot/i.test(message) ? 'verification required' :
                       /sign in/i.test(message) ? 'sign-in prompt' :
                       /unavailable/i.test(message) ? 'unavailable' :
-                      /error|went wrong/i.test(message) ? 'player error' : 'no explicit error';
+                      /error|went wrong/i.test(message) ? 'player error' :
+                      /confirm.*bot/i.test((document.body?.innerText||'').slice(0,500)) ? 'verification required' :
+                      document.querySelector('#movie_player button.ytp-play-button[aria-label^=Play]') ?
+                      'Play button present' : 'no explicit error';
                     if (!v) return issue + ', no video element';
                     return [issue, v.paused?'paused':'play requested', 'readyState='+v.readyState,
                       'networkState='+v.networkState,'duration='+Math.round(v.duration),
                       'clock='+v.currentTime.toFixed(1),'buffered ranges='+v.buffered.length,
                       'frames='+v.getVideoPlaybackQuality().totalVideoFrames, 'error='+(v.error?.code||0)].join(', ');";
                 return direct ? await App(inspect.Replace("SELECTOR","#showVideo")) :
-                    await Execute(pane, url, inspect.Replace("SELECTOR","video"));
+                    await Execute(pane, url, inspect.Replace("SELECTOR","#movie_player video.html5-main-video"));
             }
 
             public async Task<string> Test(string method, string id, int duration)
@@ -222,7 +227,7 @@ namespace PocketReplay.Desktop
                             previous = -1;
                         }
                         SawWatch = true;
-                        raw = await Execute(pane, url, "const v = document.querySelector('video'); " + sample);
+                        raw = await Execute(pane, url, "const v = document.querySelector('#movie_player video.html5-main-video') || document.querySelector('#movie_player video'); " + sample);
                     }
                     else
                     {
