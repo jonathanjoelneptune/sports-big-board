@@ -78,9 +78,23 @@
     body.append(wrap);
   }
 
-  function plays(list){
+  // Merged feeds may append older corrections after the final whistle.
+  // For countdown sports, the most recent play has the least time left
+  // in the highest period. Keep the provider sequence for clock ties.
+  function latestFirst(list,league){
+    const ordered=list.slice().reverse();
+    if(!['NBA','WNBA','NFL','NCAAF','CFB','NCAAB','NHL'].includes(league))return ordered;
+    const annotated=ordered.map(play=>{
+      const clock=text(play.periodLabel).match(/(?:^|\s)(?:(\d+):(\d{1,2}(?:\.\d+)?)|(\d{1,2}\.\d+))$/);
+      const seconds=clock?Number(clock[1]||0)*60+Number(clock[2]||clock[3]):Infinity;
+      return {play,period:Number(play.period)||0,seconds,index:Number(play.index)||0};
+    });
+    return annotated.sort((a,b)=>b.period-a.period||a.seconds-b.seconds||b.index-a.index).map(x=>x.play);
+  }
+
+  function plays(list,league){
     const entries=el('ol');
-    for(const play of list.slice().reverse()){
+    for(const play of latestFirst(list,league)){
       const row=el('li'),away=text(play.scoreAway),home=text(play.scoreHome);
       row.append(el('small',play.periodLabel||play.period),el('span',play.description));
       if(away&&home)row.append(el('b',away+' – '+home));
@@ -153,7 +167,7 @@
       const scoring=rows(data.scoringPlays);
       if(scoring.length){
         body.append(el('h3','Scoring plays'));
-        plays(scoring);
+        plays(scoring,league);
       }else if(!model.rows.length&&!board.totals&&!stats.length)body.append(el('p','No scoring breakdown available.'));
     }else if(view==='players'){
       for(const group of rows(data.playerStatSections)){
@@ -169,8 +183,8 @@
       else body.append(el('p','No team stats available.'));
     }else{
       const all=rows(data.timeline),scoring=rows(data.scoringPlays);
-      if(all.length)plays(all);
-      else if(scoring.length){body.append(el('h3','Scoring plays'));plays(scoring)}
+      if(all.length)plays(all,league);
+      else if(scoring.length){body.append(el('h3','Scoring plays'));plays(scoring,league)}
       else body.append(el('p','No play-by-play available.'));
     }
     // Measure after all tables are in place, including multi-section NFL boxes.

@@ -65,7 +65,11 @@ function slate(date){
       }
       if(p.endsWith('/game-center'))return json({data:{eventId:p.split('/')[4],scoreboard:{periods:[{num:1,away:21,home:22}]},
         teamStats:[{label:'Rebounds',away:31,home:32}],playerStatSections:[{title:'Starters',columns:['Player','PTS'],rows:[['A. Example',23]]}],
-        timeline:[{periodLabel:'Q1',description:'Dunk'}]}});
+        timeline:[
+          {period:3,periodLabel:'3rd Quarter 0.0',description:'End of third'},
+          {period:4,periodLabel:'4th Quarter 18.6',description:'Dunk'},
+          {period:4,periodLabel:'4th Quarter 0.0',description:'End of Game'},
+          {period:4,periodLabel:'4th Quarter 10:23',description:'Foul'}]}});
       return route.abort();
     });
     const $=selector=>page.locator(selector);
@@ -99,6 +103,7 @@ function slate(date){
     await click('[data-view=players]');assert.match(await $('#game-body').innerText(),/A\. Example/);
     await click('[data-view=stats]');assert.match(await $('#game-body').innerText(),/Rebounds/);
     await click('[data-view=plays]');assert.match(await $('#game-body').innerText(),/Dunk/);
+    assert.deepEqual(await $('#game-body li span').allTextContents(),['End of Game','Dunk','Foul','End of third']);
     await page.keyboard.press('Escape');
     await click('.score-card[data-key="NBA:2"] .score-action');
     await $('#game-body table').waitFor();
