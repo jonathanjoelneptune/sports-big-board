@@ -417,6 +417,8 @@ jobs:
                   payload=json.load(r)
               status=payload["status"]["commentary"]
               phase=status.get("phase")
+              from shutil import which
+              note("available media utilities",bool(which("ffmpeg")),bool(which("ffprobe")))
               note("pressure",bool(pressure),"review unavailable",phase=="unavailable","checking",phase=="checking",
                    "prior failure",bool(status.get("lastFailureAt")),"automatic",int(status.get("automaticGold",0)))
               if pressure or phase=="checking" or status.get("automaticGold") or not status.get("lastFailureAt"):
@@ -425,7 +427,7 @@ jobs:
               from selenium import webdriver
               import sbb_browser_space
               episode,c=next((e,c) for e in payload['episodes'] if e.get("provider")=="MLB" and _MEDIA.fullmatch(e.get("mediaUrl",""))
-                             for c in e["chapters"] if c.get("quality",{}).get("transcript") and c["endSeconds"]-c["startSeconds"]in range(24,39))
+                             for c in e["chapters"] if c.get("quality",{}).get("transcript") and c["endSeconds"]-c["startSeconds"] in range(24,39))
               task=dict(url=episode["mediaUrl"],start=int(c["startSeconds"]),end=int(c["endSeconds"]),duration=int(episode["durationSeconds"]))
               options=webdriver.ChromeOptions()
               for arg in ('--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking',
