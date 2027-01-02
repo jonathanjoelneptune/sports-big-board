@@ -247,6 +247,7 @@ def _metadata(item, league, now, ref=None, seed=None):
                league=league, program=info[0], durationSeconds=seconds,
                embeddable=status.get("embeddable") is True and not region,
                deviceEligible=status.get("embeddable") is True,
+               embedBlocked=status.get("embeddable") is False,
                publishedAt=snippet["publishedAt"])
     if info[0] == _SVP:
         if not _svp(row, snippet, release, seed):
@@ -297,6 +298,28 @@ def _metadata(item, league, now, ref=None, seed=None):
     row["description"] = "\n".join(f"{t//3600}:{t//60%60:02}:{t%60:02} {label}"
                                    for t, label in markers) if info[0] != _FAST else ""
     return row
+
+
+_PLAYBACK_REASONS = {
+    "eligible": "publisher_allows_embed", "device": "check_on_device",
+    "blocked": "embedding_disabled", "revoked": "review_revoked",
+    "unknown": "no_current_permission", "stale": "permission_expired",
+}
+
+
+def _playback(checked, permission, now, revoked):
+    """Return permission to try the official player, independent of Gold evidence."""
+    if checked is None or checked > now:
+        checked = None
+        if permission != "blocked":
+            permission = "unknown"
+    elif now >= checked + _DAY and permission in ("eligible", "device"):
+        permission = "stale"
+    if revoked:
+        permission = "revoked"
+    return dict(status=permission, reason=_PLAYBACK_REASONS[permission],
+                checkedAt=datetime.fromtimestamp(checked, timezone.utc).isoformat() if checked is not None else None,
+                expiresAt=datetime.fromtimestamp(checked + _DAY, timezone.utc).isoformat() if checked is not None else None)
 
 
 def _approval(entry, owner_until, now, chapter=False):
@@ -464,7 +487,7 @@ class HostedRoundups:
                 row = saved["row"]
                 feed = row.get("feed") or ("ESPN" if row["channelId"] == ESPN else row["league"])
                 wanted.setdefault(vid, feed)
-        due = [vid for vid in wanted if vid not in videos or now - videos[vid]["at"] >= 12 * 3600]
+        due = [vid for vid in wanted if vid not in videos or not 0 <= now - videos[vid]["at"] < 12 * 3600]
         due.sort(key=lambda vid: videos.get(vid, {}).get("at", 0))
         self._check(due[:50], wanted, references, recent, now)
         if len(due) <= 50:
@@ -617,9 +640,18 @@ class HostedRoundups:
                            silver=bool(row.get("silver")), destination="YouTube", date=row["gameDate"],
                            publishedDate=published, period=row.get("period") or ("week" if league == "NFL" else "day"), url=_WATCH + vid)
             owner_until = 0
-            if entry and not self._seeds.get(vid, {}).get("embedBlocked"):
+            # Carry the existing batched videos.list observation into the snapshot.
+            # A seed is a discovery hint, never affirmative embedding permission.
+            episode["_checked"] = entry.get("at")
+            episode["_permission"] = "unknown"
+            if self._seeds.get(vid, {}).get("embedBlocked") or row.get("embedBlocked"):
+                episode["_permission"] = "blocked"
+            elif entry:
                 if row.get("embeddable") is True:
                     owner_until = entry["at"] + _DAY
+                    episode["_permission"] = "eligible"
+                elif row.get("deviceEligible") is True:
+                    episode["_permission"] = "device"
                 # In allowed regions the official player still has to accept
                 # this device. Never grant a global approval for a limited embed.
                 if owner_until or row.get("deviceEligible") is True:
@@ -792,7 +824,13 @@ class HostedRoundups:
             if not isinstance(whole, dict) or whole.get("disabled") or not isinstance(segments, dict):
                 continue
             episode = episode.copy()
+            checked = episode.pop("_checked", None)
+            permission = episode.pop("_permission", "unknown")
+            revoked = review.get("revoked") or whole.get("revoked")
+            episode["playback"] = _playback(checked, permission, now, revoked)
             review_until = episode.pop("_reviewExpiry", 0)
+            if revoked or (checked is not None and now < checked):
+                owner_until = review_until = 0
             visible = []
             for chapter in chapters:
                 if league != "ALL" and chapter["league"] != league:
@@ -805,8 +843,9 @@ class HostedRoundups:
                     candidate = dict(chapter, source=episode["source"], destination="YouTube",
                                      channelId=episode["channelId"], program=episode["program"],
                                      hostedChapter=True, youtubeId=episode["youtubeId"],
-                                     **_approval({} if whole.get("revoked") else evidence, owner_until, now, chapter=True))
-                    if now < review_until and not evidence.get("revoked") and not whole.get("revoked"):
+                                     playback=_playback(checked, permission, now, revoked or evidence.get("revoked")),
+                                     **_approval({} if revoked else evidence, owner_until, now, chapter=True))
+                    if now < review_until and not evidence.get("revoked") and not revoked:
                         if "timedEvidence" in evidence:
                             candidate.update(timed_lead(evidence, chapter, episode))
                         candidate["reviewUntil"] = datetime.fromtimestamp(review_until, timezone.utc).isoformat()
@@ -821,5 +860,10 @@ class HostedRoundups:
                 continue
             output.append(dict(episode, chapters=visible, **_approval(
                 {} if episode.get("standalone") else whole, owner_until, now)))
+        counts = {kind: dict.fromkeys(_PLAYBACK_REASONS, 0) for kind in ("episodes", "chapters")}
+        for item in output:
+            counts["episodes"][item["playback"]["status"]] += 1
+            for segment in item["chapters"]:
+                counts["chapters"][segment["playback"]["status"]] += 1
         return dict(ok=True, ready=ready, date=day, period=period, episodes=output,
-                    status=self._status.copy())
+                    status=dict(self._status, playbackCounts=counts))
