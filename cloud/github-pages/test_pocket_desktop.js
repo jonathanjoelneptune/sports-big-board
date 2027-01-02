@@ -135,7 +135,7 @@ function installYouTube(){
     const playing=()=>page.waitForFunction(()=>v.currentSrc==='https://video.test/game.webm'&&!v.paused&&v.currentTime>.1);
     const noEscape=async()=>{
       assert.deepEqual(popups,[]);
-      assert(['0.7.0','0.7.1','0.7.2','0.7.3'].some(v=>page.url()===entry+'?desktop='+v));
+      assert(['0.7.0','0.7.1','0.7.2','0.7.3','0.7.4'].some(v=>page.url()===entry+'?desktop='+v));
       assert.equal(await $('a[target="_blank"]:visible').count(),0);
     };
     const choose=async(method,item,chapter=false)=>{
@@ -335,6 +335,10 @@ function installYouTube(){
     await page.goto(entry+'?desktop=0.7.3');
     await playing();
     assert.equal(await page.evaluate(()=>PocketDesktop.version),'0.7.3');
+    await watch('watch',allowed,0);
+    await page.goto(entry+'?desktop=0.7.4');
+    await playing();
+    assert.equal(await page.evaluate(()=>PocketDesktop.version),'0.7.4');
     await watch('watch',allowed,0);
     assert.deepEqual(errors,[]);
     await noEscape();
