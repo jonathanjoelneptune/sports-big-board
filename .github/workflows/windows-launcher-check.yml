@@ -45,7 +45,7 @@ jobs:
           $source = ($older -split '(?m)^::WindowHelper\r?$',2)[1]
           Add-Type -TypeDefinition $source -ReferencedAssemblies 'System.dll','System.Management.dll','System.Net.Http.dll','System.Web.Extensions.dll'
           $update = [PocketWindow].GetMethod('CheckForUpdate',[Reflection.BindingFlags]'NonPublic,Static')
-          $start = $update.Invoke($null,@($path,$older))
+          $start = $update.Invoke($null,[string[]]@($path.ToString(),$older.ToString()))
           $published = [IO.File]::ReadAllText($path)
           if ($published.Replace("`r","") -cne $reference.Replace("`r","")) {throw 'Published copy mismatch'}
           if ([IO.File]::ReadAllText("$path.bak") -cne $older) {throw 'Backup mismatch'}
