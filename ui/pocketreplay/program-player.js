@@ -7,6 +7,7 @@
   const back=$('returnGame'),retry=$('retryShow'),other=$('otherShow'),instead=$('instead');
   let items=[],index=-1,request,source,player,timer,attempt=0;
   let state='idle',time=0,total=0,resumeAfterDialog=false,confirmed=false,finishedDay=false;
+  let slowTimer,substitute;
   const visible=()=>!desk.querySelector('dialog[open]');
   const canPlay=()=>state==='playing'||state==='buffering';
   function next(){
@@ -20,6 +21,7 @@
   function release(){
     ++attempt;
     clearTimeout(timer);
+    clearTimeout(slowTimer);slowTimer=null;
     player?.destroy();
     player=null;
     if(video.hasAttribute('src')){
@@ -89,6 +91,7 @@
   function begin(position,refresh=false){
     request?.abort();
     request=new AbortController();
+    substitute=null;
     release();
     index=position;
     const item=items[index];
@@ -116,38 +119,45 @@
     if(replacements.length)launch(replacements.shift(),replacements);
     else unavailable(owner,item,error,!!same||!item.episode);
   }
-  async function unavailable(owner,item,error,listed){
-    const {signal}=owner;
-    const issue=error===153?'YouTube couldn’t identify this player.':
-      error==='api'||error==='timeout'?'The player didn’t respond.':
-      error==='bounds'?'This segment couldn’t play within its time limits.':
-      'This show can’t play here right now.';
-    transition('unavailable',issue);
+  // Fetch a fallback only after a slow start or refusal. Share that single
+  // lookup across provider attempts and drop it on any queue change.
+  async function findSubstitute(item,signal){
     const lookup=new AbortController(),deadline=setTimeout(()=>lookup.abort(),8000);
     const cancel=()=>lookup.abort();
     signal.addEventListener('abort',cancel,{once:true});
-    try{
-      const alt=await PocketShows.substitute(item,lookup.signal);
-      if(signal.aborted)return;
-      if(alt){
-        instead.textContent=alt.label;
-        instead.onclick=alt.play;
-        instead.hidden=false;
-      }
-    }catch(_){/* An optional substitute can be unavailable. */}
+    try{return await PocketShows.substitute(item,lookup.signal)}
+    catch(_){return null}
     finally{
       clearTimeout(deadline);
       signal.removeEventListener('abort',cancel);
     }
+  }
+  async function offerSubstitute(item,signal){
+    const own=attempt;
+    const alt=await (substitute??=findSubstitute(item,signal));
+    if(!alt||signal.aborted||own!==attempt||!['unavailable','buffering'].includes(state))return;
+    if(state==='buffering')retry.hidden=other.hidden=true;
+    instead.textContent=alt.label;
+    instead.onclick=alt.play;
+    instead.hidden=actions.hidden=false;
+  }
+  async function unavailable(owner,item,error,listed){
+    const {signal}=owner;
+    const issue=error===153?'YouTube couldn’t identify this player.':
+      error==='timeout'?'The video didn’t start in time.':
+      error==='api'?'The player didn’t respond.':
+      error==='bounds'?'This segment couldn’t play within its time limits.':
+      'This show can’t play here right now.';
+    transition('unavailable',issue);
+    other.hidden=next()<0;
+    retry.hidden=false;
+    actions.hidden=false;
+    await offerSubstitute(item,signal);
     if(signal.aborted)return;
     if(item.id&&listed){
       external.href='https://www.youtube.com/watch?v='+item.id+(item.clip?'&t='+item.clip.startSeconds+'s':'');
       external.hidden=false;
     }
-    other.hidden=next()<0;
-    retry.hidden=false;
-    actions.hidden=false;
-    ui();
   }
   function complete(){
     if(!source)return;
@@ -172,6 +182,15 @@
     confirmed=false;
     surface.dataset.playback='starting';
     transition('buffering',item.physical===items[index].physical?'Loading show…':'Trying another source…');
+    function offerWhileLoading(){
+      if(!item.id||!['studio','commentary'].includes(item.kind))return;
+      if(substitute)void offerSubstitute(items[index],request.signal);
+      else if(!slowTimer)slowTimer=setTimeout(()=>{
+        slowTimer=null;
+        if(live()&&state==='buffering')void offerSubstitute(items[index],request.signal);
+      },4000);
+    }
+    offerWhileLoading();
     function fail(code){
       if(!live())return;
       PocketShows.rememberFailure(item,code);
@@ -203,6 +222,11 @@
         resumeAfterDialog=true;
         stop();
         return;
+      }
+      if(value==='buffering')offerWhileLoading();
+      else{
+        clearTimeout(slowTimer);slowTimer=null;
+        actions.hidden=true;
       }
       if(value==='playing'||value==='paused'){clearTimeout(timer);clock()}
       transition(value,value==='blocked'?'Press Play to start.':value==='buffering'?'Buffering…':'');

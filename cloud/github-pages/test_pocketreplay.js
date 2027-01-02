@@ -28,6 +28,7 @@ window.YT={Player:class {
   }
   change(data){this.state=data;this.events.onStateChange({target:this,data})}
   playVideo(){
+    if(window.slowOnce){window.slowOnce=false;this.change(3);return}
     if(this.id.startsWith('failed'))this.events.onError({target:this,data:101});
     else this.change(1);
   }
@@ -359,8 +360,21 @@ function slate(date){
     await openShows();
     await showRow('Failed studio').click();
     await $('#retryShow').waitFor();
+    await $('#showActions a').waitFor();
     assert.match(await $('#showActions a').getAttribute('href'),/v=failed00001/);
     assert(await page.evaluate(()=>players.at(-1).id==='failed00001'&&players.at(-1).closed));
+    await returnGame();
+
+    // A slow provider must not hold up a verified same-game recap.
+    await openShows();
+    await click('[data-show-kind="commentary"]');
+    await page.evaluate(()=>{window.slowOnce=true});
+    await showRow('Other network').click();
+    await $('#instead').waitFor({timeout:8500});
+    assert.equal(await $('#instead').innerText(),'Play game recap instead');
+    assert(await $('#tube iframe').isVisible()&&await $('#showActions a').isHidden());
+    await page.evaluate(()=>players.at(-1).change(1));
+    await $('#instead').waitFor({state:'hidden'});
     await returnGame();
 
     // A provider refusal must pick only another chapter for this matchup,
@@ -381,7 +395,10 @@ function slate(date){
     await page.evaluate(()=>{players.at(-1).time=22});
     await page.waitForFunction(()=>$('show-stage').dataset.playback==='playing');
     await page.evaluate(()=>{players.at(-1).time=35});
-    await page.waitForFunction(()=>players.find(p=>p.id==='reserve0001').closed);
+    await page.waitForFunction(()=>players.at(-1).id==='anothergame'&&players.at(-1).state===1);
+    assert(await page.evaluate(()=>players.at(-2).id==='reserve0001'&&players.at(-2).closed));
+    assert.deepEqual(await page.evaluate(()=>[...watchedSet('2026-12-31')].filter(id=>id.startsWith('show:'))),
+      ['show:reserve0001@15-35'],'record only the completed replacement');
     await returnGame();
 
     await openShows();
