@@ -7,8 +7,8 @@ namespace PocketReplay.Desktop
 {
     internal static class Policy
     {
-        internal const string AppUrl =
-            "https://jonathanjoelneptune.github.io/sports-big-board/ui/pocketreplay/?desktop=0.7.1";
+        internal static readonly string AppUrl =
+            "https://jonathanjoelneptune.github.io/sports-big-board/ui/pocketreplay/?desktop=" + UpdateStartup.Version;
 
         internal static bool IsApp(string url) => String.Equals(url, AppUrl, StringComparison.Ordinal);
 

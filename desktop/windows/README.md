@@ -4,11 +4,11 @@
 
 Open [PocketReplay Desktop releases](https://github.com/jonathanjoelneptune/sports-big-board/releases?q=PocketReplay) and download the Windows x64 ZIP under **Assets**. Extract the entire archive into a new folder, then run **PocketReplay.exe**. Keep the DLLs and runtimes folder beside the executable.
 
-The [Desktop preview](PocketReplay.Desktop/README.md) keeps Shows in the player window. It is unsigned and uses Microsoft Edge WebView2. Reopening loads the hosted interface. To update the executable, download a new version from Releases.
+The [Desktop preview](PocketReplay.Desktop/README.md) keeps Shows in the player window. It is unsigned and uses Microsoft Edge WebView2. If you use 0.7.1 or earlier, extract 0.7.2 or later once and point your shortcut at its executable. After that, use the same shortcut. PocketReplay checks GitHub on launch and starts the newest verified Desktop release. If the check fails, the installed copy opens. Live scores and streaming still require an internet connection.
 
 ### Publishing a Desktop build
 
-Update the version in `PocketReplay.Desktop.csproj`, the manifest, player version labels and app URL together. Make sure the hosted player accepts the new Desktop version. Push the Desktop changes to `main`. The [Windows workflow](../../.github/workflows/pocketreplay-desktop.yml) tests the build, then publishes the ZIP and its SHA-256 checksum under a versioned pre-release. It leaves existing releases intact. If a network outage interrupts the playback check, rerun the failed job after service returns.
+Update the version in `PocketReplay.Desktop.csproj`, the manifest and the Desktop README together. The app URL and window title use the assembly version. Make sure the hosted player accepts the new Desktop version. Push the Desktop changes to `main`. The [Windows workflow](../../.github/workflows/pocketreplay-desktop.yml) tests the build, then publishes the ZIP and its SHA-256 checksum under a versioned pre-release. It leaves existing releases intact. If a network outage interrupts the playback check, rerun the failed job after service returns.
 
 ## Classic launcher
 

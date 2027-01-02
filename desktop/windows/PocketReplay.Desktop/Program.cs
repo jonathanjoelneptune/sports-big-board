@@ -37,12 +37,14 @@ namespace PocketReplay.Desktop
                 if (Probe)
                 {
                     File.WriteAllText(Report,
-                        "PocketReplay Desktop 0.7.1 | " + DateTime.UtcNow.ToString("u") + Environment.NewLine);
+                        "PocketReplay Desktop " + UpdateStartup.Version + " | " + DateTime.UtcNow.ToString("u") + Environment.NewLine);
                 }
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 if (profile) return ProfileProbe.Run(args[0] == "--profile-write");
-                using (var form = new PlayerForm(args.Length == 0 ? "auto" : args[0]))
+                var side = UpdateStartup.Side(args.Length == 0 ? "auto" : args[0]);
+                if (!Probe && UpdateStartup.Forward(side, args)) return 0;
+                using (var form = new PlayerForm(side))
                     Application.Run(form);
                 return Result;
             }

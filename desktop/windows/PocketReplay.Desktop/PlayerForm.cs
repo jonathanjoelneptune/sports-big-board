@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.IO;
 using System.Threading.Tasks;
+using System.Threading;
 using System.Windows.Forms;
 using System.Runtime.InteropServices;
 using Microsoft.Web.WebView2.Core;
@@ -17,6 +18,7 @@ namespace PocketReplay.Desktop
         private int token;
         private string[] box;
         private bool probing;
+        private readonly CancellationTokenSource closing = new CancellationTokenSource();
         private readonly Label banner = new Label {
             Dock = DockStyle.Fill, ForeColor = Color.WhiteSmoke,
             TextAlign = ContentAlignment.MiddleCenter,
@@ -32,7 +34,7 @@ namespace PocketReplay.Desktop
 
         internal PlayerForm(string side)
         {
-            Text = "PocketReplay Desktop  ·  0.7.1";
+            Text = "PocketReplay Desktop  ·  " + UpdateStartup.Version;
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             AutoScaleMode = AutoScaleMode.None;
             StartPosition = FormStartPosition.CenterScreen;
@@ -48,10 +50,20 @@ namespace PocketReplay.Desktop
                 int dark = 1;
                 DwmSetWindowAttribute(Handle,20,ref dark,sizeof(int));
                 Placement.Apply(this,side);
+                UpdateStartup.Acknowledge();
+                if (!Program.Probe)
+                {
+                    var switched = await UpdateStartup.CheckAsync(side, message => {
+                        if (!IsDisposed && !Disposing && banner.Visible) banner.Text = message;
+                    }, closing.Token);
+                    if (IsDisposed || Disposing) return;
+                    if (switched) { Program.Result = 0; Close(); return; }
+                    banner.Text = "Opening PocketReplay…";
+                }
                 await Start();
             };
             app.SizeChanged += delegate { PositionWatch(); };
-            FormClosing += delegate { CloseWatch(); };
+            FormClosing += delegate { closing.Cancel(); CloseWatch(); };
         }
 
         private static void Configure(CoreWebView2 core, bool trusted)

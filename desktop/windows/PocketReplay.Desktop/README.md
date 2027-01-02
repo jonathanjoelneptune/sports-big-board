@@ -1,8 +1,18 @@
-# PocketReplay Desktop 0.7.1
+# PocketReplay Desktop 0.7.2
 
 This Windows x64 preview runs alongside Start Sports Big Board.cmd. Extract the entire ZIP to a writable folder and open **PocketReplay.exe**. Keep the runtimes folder and DLLs beside the executable. This preview is unsigned. It uses the Windows .NET Framework 4.8 and [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/#download).
 
-The main player loads the hosted PocketReplay interface. The executable and settings are separate from the classic launcher. Reopening loads hosted UI updates. This preview has no automatic replacement of the native executable. Its playback history is stored separately under %LOCALAPPDATA%\PocketReplay\Desktop-0.7.
+The main player loads the hosted PocketReplay interface. The executable and settings are separate from the classic launcher. Reopening loads hosted UI updates. Playback history, volume and player preferences stay in the existing profile under %LOCALAPPDATA%\PocketReplay\Desktop-0.7.
+
+## Automatic updates
+
+Upgrading from 0.7.1 or earlier requires one manual download. Extract the new ZIP into its own folder and point your shortcut at the new **PocketReplay.exe**. Keep that folder intact. Open the player normally. Running as administrator disables automatic updates. Future launches use the same shortcut and preserve your left, right or free placement option.
+
+On launch, PocketReplay checks the public Sports Big Board GitHub releases for a newer Windows x64 Desktop build, including previews. The check waits about four seconds. If GitHub is unreachable or a download fails, the installed player opens. Live scores and streaming still need internet access.
+
+A new ZIP must match both GitHub's SHA-256 digest and the release checksum. The app checks its files, version and startup in a separate folder before switching. Your original executable stays in place. It starts the verified copy under %LOCALAPPDATA%\PocketReplay\Desktop-0.7\Updates. The window title shows the running version. The previous verified copy remains available if the active files become damaged.
+
+The ZIP checks detect damaged or mismatched files. Desktop currently trusts the GitHub repository and does not have a Windows publisher signature.
 
 ## Watch the actual show
 
@@ -19,7 +29,7 @@ Choose **Shows → NBA Nightly**, expand a date, then select the full broadcast 
 
 Use **Return to game** to resume the game. On the Watch page, the chapter starts at the selected timestamp and can continue into the next game. The app mutes and hides the page while a drawer is open. Time can continue to advance. This mode never marks an episode as watched and does not sign you into Google. The official page can require sign-in, deny playback, or show recommendations. External windows, downloads and other top-level destinations are disabled.
 
-The app and its Watch page share a local WebView2 profile across restarts and 0.7.x updates. PocketReplay does not read account cookies, import sessions from Edge, or enable Google sign-in. Requests to open Google sign-in stay blocked and the player displays a notice. Saving a playback preference cannot clear YouTube verification or a publisher's embedding restriction.
+The app and its Watch page share a local WebView2 profile across restarts and 0.7.x updates. PocketReplay does not read account cookies, import sessions from Edge, or enable Google sign-in. If YouTube requests sign-in, select **Dismiss** to stay on the episode or **Browse ESPN clips** to choose other programming. Episodes that require sign-in cannot play here. Saving a playback preference cannot clear YouTube verification or a publisher's embedding restriction.
 
 Use the optional command-line argument left, right or free for Xeneon Edge placement. The default uses one half of a single 2560 × 720 display. The window stays resizable.
 

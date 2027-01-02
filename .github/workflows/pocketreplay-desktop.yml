@@ -99,6 +99,8 @@ jobs:
           $folder = 'bin/Release/net48'
           Copy-Item README.md, Test-NBA.cmd, Test-Studio.cmd -Destination $folder
           (Get-FileHash "$folder/PocketReplay.exe" -Algorithm SHA256).Hash
+      - name: Check startup, safe updates and offline fallback on Windows
+        run: ./tests/Test-Updates.ps1
       - uses: actions/upload-artifact@v7
         id: package
         with:
@@ -154,7 +156,10 @@ jobs:
           Download the Windows x64 ZIP under **Assets**. Extract the whole folder and open **PocketReplay.exe**.
           This unsigned preview runs alongside the classic launcher and needs Microsoft Edge WebView2.
 
-          Choose **Shows → ESPN** for direct studio segments. YouTube may still require verification.
+          Starting with v0.7.2, PocketReplay checks GitHub for newer Desktop builds on launch.
+          If you have v0.7.1 or earlier, download this ZIP once and point your shortcut at the new executable.
+
+          Choose **Shows → ESPN** for direct studio segments. YouTube sign-in is unavailable inside the player.
           NOTES
           gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "PocketReplay Desktop v$VERSION for Windows" --notes-file notes.md "$zip" "$zip.sha256"
