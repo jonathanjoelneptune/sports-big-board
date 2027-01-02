@@ -236,6 +236,16 @@ function installYouTube(){
     assert.match(await $('#show-notice p').innerText(),/publisher requires the Watch page/i);
     assert(await $('#queue').isVisible(),'publisher restrictions block manual embed');
     assert.deepEqual(embeds,['/embed/'+allowed.youtubeId]);
+    await $('#close').click();
+    await choose('auto',allowed);
+    await page.waitForFunction(()=>window.mockPlayer?.state===1&&!mockPlayer.closed);
+    const count=await page.evaluate(()=>hostMessages.length);
+    await page.evaluate(()=>mockPlayer.events.onError({target:mockPlayer,data:101}));
+    const routed=await page.evaluate(n=>hostMessages.slice(n).filter(m=>m.startsWith('watch|')),count);
+    assert.equal(routed.length,1);
+    assert.deepEqual(routed[0].split('|').slice(2),[allowed.youtubeId,'0']);
+    assert(await page.evaluate(()=>mockPlayer.closed&&!document.querySelector('#tube iframe')));
+    await back();
     assert.deepEqual(errors,[]);
     await noEscape();
     console.log('PASS PocketReplay Desktop browser regression: direct fixture, exact match, embedded controls, native watch messages, chapter offsets, bounds, drawer, return and no new window');
