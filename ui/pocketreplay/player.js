@@ -7,6 +7,8 @@ const icon=body=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+body+'</svg>';
 const duration=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 const make=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;return el};
 const queue=$('queue'),list=$('list');
+const stage=()=>window.PocketStage?.active?window.PocketStage:null;
+const paused=()=>stage()?.paused??v.paused;
 const playMark='<path d="m6 3 14 9-14 9z"/>';
 function day(offset=0){return shiftDay(null,offset)}
 function shiftDay(date,offset){
@@ -118,7 +120,7 @@ function setWatched(date,clips,done){
     if(ids.size)localStorage.setItem(historyPrefix+date,JSON.stringify([...ids]));
     else localStorage.removeItem(historyPrefix+date);
   }catch(_){/* Keep session history if the browser blocks storage. */}
-  drawRows();
+  if(clips.some(g=>g.key))drawRows();
 }
 window.addEventListener('storage',event=>{
   if(event.key===null)watchedByDate.clear();
@@ -170,7 +172,7 @@ function watch(g,e){
   if(queue.open)drawer(false,e.detail?desk:list);
 }
 function markCurrent(follow=false){
-  const current=games[pos];
+  const current=!stage()&&games[pos];
   for(const row of document.querySelectorAll('.match,.score-card')){
     const selected=!!current&&rowsDate===current.date&&row.dataset.key===current.key;
     row.setAttribute('aria-current',String(selected));
@@ -278,11 +280,12 @@ cards.addEventListener('wheel',e=>{
 },{passive:false});
 new ResizeObserver(updateArrows).observe(cards);
 $('ribbonDate').onclick=()=>drawer(true);
-$('stats').onclick=()=>{if(games[pos])openStats(games[pos],$('stats'))};
+$('stats').onclick=()=>{if(!stage()&&games[pos])openStats(games[pos],$('stats'))};
 function scheduleRefresh(){
   clearTimeout(refreshTimer);
   if(!document.hidden&&!requested&&rowsDate===day()&&(queue.open||!ribbon.hidden||!games.length))
-    refreshTimer=setTimeout(()=>loadDay(rowsDate),Math.max(1000,60000-(Date.now()-lastUpdate)));
+    refreshTimer=setTimeout(()=>loadDay(rowsDate),Math.max(1000,
+      (document.hasFocus()||queue.open?60000:120000)-(Date.now()-lastUpdate)));
 }
 async function fetchSlate(date,signal){
   for(let attempt=0;attempt<3;attempt++){
@@ -328,7 +331,7 @@ async function loadDay(date,initial=false,snapshot=null){
   }
   dayMessage='Loading '+pretty(date)+'…';
   if(!rows.length)drawRows();
-  if(!games.length)$('notice').textContent='Finding recaps…';
+  if(!games.length&&!stage())$('notice').textContent='Finding recaps…';
   try{
     try{
       const next=snapshot||await fetchSlate(date,controller.signal);
@@ -340,7 +343,7 @@ async function loadDay(date,initial=false,snapshot=null){
       dayMessage='Could not update '+pretty(date)+'. Try Refresh.';
     }
     drawRows();
-    if(!games.length&&!selectedByUser){
+    if(!games.length&&!selectedByUser&&!stage()){
       let playable=visibleGames().filter(g=>g.url);
       // Keep today's live scores visible when yesterday owns the latest recap.
       if(!playable.length&&initial&&date===day()&&!leagueFilter&&!controller.signal.aborted){
@@ -348,7 +351,7 @@ async function loadDay(date,initial=false,snapshot=null){
         if(seq!==requestId||selectedByUser||leagueFilter)return;
         playable=previous.filter(g=>g.url);
       }
-      if(playable.length&&!showPlaying){
+      if(playable.length&&!stage()){
         queueLeague=leagueFilter;
         games=playable;
         const first=games.findIndex(g=>!watched(g));
@@ -363,7 +366,7 @@ async function loadDay(date,initial=false,snapshot=null){
     clearTimeout(timeout);
     if(seq===requestId){
       requested=null;lastUpdate=Date.now();
-      if(!games.length&&!showPlaying){
+      if(!games.length&&!stage()){
         $('notice').textContent='Open Games to find a recap.';
         if(initial&&!desk.querySelector('dialog[open]'))drawer(true);
       }
@@ -379,12 +382,12 @@ function save(key,value){
 }
 let dragging=false,tabbing=false,touchWake=false;
 function reveal(){
-  desk.classList.remove('clean');
+  if(desk.classList.contains('clean')){desk.classList.remove('clean');clock()}
   clearTimeout(idle);
-  if(v.paused||loading||dragging||desk.querySelector('dialog[open]'))return;
+  if(paused()||loading||dragging||desk.classList.contains('embedded')||desk.querySelector('dialog[open]'))return;
   idle=setTimeout(()=>{
     if(tabbing&&desk.querySelector('.chrome :focus'))return;
-    if(!v.paused&&!loading&&!dragging&&!desk.querySelector('dialog[open]'))desk.classList.add('clean');
+    if(!paused()&&!loading&&!dragging&&!desk.querySelector('dialog[open]'))desk.classList.add('clean');
   },1200);
 }
 function setPanel(panel,button,shown){
@@ -406,8 +409,7 @@ for(const [panel,button,defaultOn] of [[ribbon,$('scores'),innerHeight>=480&&inn
     save(panel.id,!panel.hidden);
   };
 }
-let showPlaying=false,opener=list;
-window.pauseForShow=()=>{showPlaying=true;pause()};
+let opener=list;
 function browse(shows){
   $('schedule').hidden=shows;
   $('shows').hidden=!shows;
@@ -418,7 +420,6 @@ function browse(shows){
   if(shows)window.PocketShows.open();
   else{
     window.PocketShows.close();
-    showPlaying=false;
     drawRows();
   }
 }
@@ -431,7 +432,6 @@ function drawer(on,returnFocus=opener,shows=false){
     browse(shows);
   }else{
     window.PocketShows.close();
-    showPlaying=false;
     queue.close();
     queue.hidden=true;
     list.setAttribute('aria-expanded','false');
@@ -445,7 +445,7 @@ $('gamesTab').onclick=()=>browse(false);
 $('showsTab').onclick=()=>{if($('shows').hidden)browse(true)};
 queue.oncancel=e=>{e.preventDefault();drawer(false)};
 queue.onclick=e=>{if(e.target===queue)drawer(false)};
-desk.addEventListener('close',reveal,true);
+desk.addEventListener('close',()=>{tickClock();reveal()},true);
 let loudness=Math.min(100,Math.max(1,Number(preference('volume',100))||100));
 function audioUI(){
   const value=v.muted?0:Math.round(v.volume*100);
@@ -462,6 +462,7 @@ function setAudio(value){
   // Zero mutes without discarding the last audible level.
   if(value>0){loudness=value;v.volume=value/100;save('volume',value)}
   v.muted=!value;
+  stage()?.setAudio(v.volume,v.muted);
   audioUI();reveal();
 }
 v.volume=loudness/100;
@@ -470,22 +471,47 @@ audioUI();
 $('mute').onclick=()=>setAudio(v.muted?loudness:0);
 volume.oninput=()=>setAudio(+volume.value);
 function ui(){
-  const playing=!v.paused;
+  const show=stage(),playing=!paused();
   $('play').innerHTML=icon(playing?'<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>':playMark);
-  const label=games.length?(playing?'Pause':'Play'):'Browse games';
+  const label=show||games.length?(playing?'Pause':'Play'):'Browse games';
   $('play').title=label+' (Space)';
   $('play').setAttribute('aria-label',label);
-  $('prev').disabled=$('next').disabled=!games.length;
+  $('prev').disabled=show?!show.hasPrevious:!games.length;
+  $('next').disabled=show?!show.hasNext:!games.length;
+  for(const [id,prefix,key] of [['prev','Previous','←'],['next','Next','→']]){
+    const text=prefix+(show?' show':' game');
+    $(id).setAttribute('aria-label',text);
+    $(id).title=text+' ('+key+')';
+  }
   reveal();
 }
 function clock(){
-  const total=Number.isFinite(v.duration)?v.duration:games[pos]?.time||0;
-  const t=v.currentTime||0;
-  const seekable=v.seekable;
-  range.disabled=!total||!seekable.length||seekable.end(seekable.length-1)<=0;
-  range.setAttribute('aria-valuetext',duration(t)+' of '+duration(total));
-  range.max=total||1;range.value=t;range.style.setProperty('--percent',Math.min(100,t/(total||1)*100)+'%');
-  $('at').textContent=duration(t);$('end').textContent=duration(total);
+  const show=stage();
+  const total=show?show.duration:Number.isFinite(v.duration)?v.duration:games[pos]?.time||0;
+  const t=show?show.time:v.currentTime||0;
+  const seekable=show?null:v.seekable;
+  range.disabled=!total||(show?!show.seekable:!seekable.length||seekable.end(seekable.length-1)<=0);
+  if(+range.max!==(total||1))range.max=total||1;
+  const at=duration(t),end=duration(total);
+  if($('at').textContent!==at||$('end').textContent!==end||!range.hasAttribute('aria-valuetext')){
+    range.setAttribute('aria-valuetext',at+' of '+end);
+    $('at').textContent=at;$('end').textContent=end;
+  }
+  range.value=t;
+  range.style.setProperty('--percent',Math.min(100,t/(total||1)*100)+'%');
+}
+// Skip repainting a hidden seek bar. reveal() synchronizes it before display.
+function tickClock(){
+  if(!document.hidden&&!desk.classList.contains('clean')&&!desk.querySelector('dialog[open]'))clock();
+}
+// A delayed timer can run before a queued 'playing' event after heavy load.
+// Only time out a stream that still has no frames or progress to play.
+function watchBuffer(video,stalled){
+  const at=video.currentTime;
+  return setTimeout(()=>{
+    if(video.ended||video.paused||video.readyState>=3||video.currentTime>at+.1)return;
+    stalled();
+  },20000);
 }
 function fail(){
   clearTimeout(watchdog);loading=false;v.pause();ui();
@@ -498,7 +524,7 @@ function play(){
   if(!v.hasAttribute('src')||v.error)v.src=games[pos].url;
   loading=true;$('notice').textContent='Loading recap…';
   clearTimeout(watchdog);
-  watchdog=setTimeout(()=>{if(own===serial&&loading)fail()},20000);
+  watchdog=watchBuffer(v,()=>{if(own===serial&&loading&&!stage())fail()});
   v.play().catch(err=>{
     if(own!==serial||err.name==='AbortError')return;
     if(err.name==='NotAllowedError'){pause();$('notice').textContent='Press Play to start.'}
@@ -509,13 +535,18 @@ function pause(){
   cancelBoundary();
   serial++;clearTimeout(watchdog);loading=false;v.pause();$('notice').textContent='';ui();
 }
-function toggle(){if(v.paused)play();else pause()}
+function toggle(){if(stage())stage().toggle();else if(v.paused)play();else pause()}
 function select(n,start=true){
   if(!games.length)return;
+  stage()?.leave();
   pos=(n+games.length)%games.length;
   const g=games[pos];pause();v.removeAttribute('src');v.load();
   $('cover').style.opacity=1;
   if(g.img)$('cover').src=g.img;else $('cover').removeAttribute('src');
+  paintGame(g);
+  clock();if(start)play();
+}
+function paintGame(g){
   $('title').replaceChildren(document.createTextNode(g.away+' '),make('span','at'),document.createTextNode(' '+g.home));
   const date=make('time',pretty(g.date));
   date.dateTime=g.date;
@@ -523,7 +554,6 @@ function select(n,start=true){
   $('count').textContent=(pos+1)+' of '+games.length;
   $('stats').hidden=false;
   markCurrent(true);
-  clock();if(start)play();
 }
 function fullscreen(){
   if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
@@ -539,16 +569,17 @@ document.onfullscreenchange=()=>{
   $('full').innerHTML=icon(full?'<path d="M9 3v6H3m12-6v6h6M9 21v-6H3m12 6v-6h6"/>':'<path d="M3 9V3H9M15 3h6v6M21 15v6H15M3 15v6H9"/>');
 };
 v.onplaying=()=>{
+  if(stage()){v.pause();return}
   clearTimeout(watchdog);loading=false;$('cover').style.opacity=0;$('notice').textContent='';ui();
 };
 v.onwaiting=()=>{
-  if(!v.paused){
+  if(!stage()&&!v.paused){
     loading=true;$('notice').textContent='Buffering…';reveal();
-    clearTimeout(watchdog);watchdog=setTimeout(()=>{if(loading)fail()},20000);
+    clearTimeout(watchdog);watchdog=watchBuffer(v,()=>{if(loading&&!stage())fail()});
   }
 };
 v.onpause=()=>{clock();ui()};
-v.onplay=ui;v.ontimeupdate=clock;v.onloadedmetadata=clock;v.oncanplay=clock;
+v.onplay=ui;v.ontimeupdate=tickClock;v.onloadedmetadata=clock;v.oncanplay=clock;
 // Browsing scores does not change what Next means. Commit a new play queue
 // only after the next date has a verified recap in the selected league.
 let boundary=null;
@@ -558,6 +589,7 @@ function cancelBoundary(){
   $('finish').hidden=true;
 }
 function step(direction){
+  if(stage()){stage().step(direction);return}
   if(!games.length||boundary)return;
   let n=pos+direction;
   // Previous and explicit score selections are intentional replays.
@@ -652,11 +684,11 @@ async function changePlaybackDay(direction,browseOnly=false){
 $('older').onclick=()=>changePlaybackDay(-1,true);
 v.onended=()=>{
   const current=games[pos];
-  if(!current||!v.ended||v.currentSrc!==current.url)return;
+  if(stage()||!current||!v.ended||v.currentSrc!==current.url)return;
   setWatched(current.date,[current],true);
   step(1);
 };
-v.onerror=()=>{if(v.hasAttribute('src')&&v.error)fail()};
+v.onerror=()=>{if(!stage()&&v.hasAttribute('src')&&v.error)fail()};
 $('cover').onerror=()=>{$('cover').style.opacity=0};
 $('list').onclick=()=>drawer(true);$('close').onclick=()=>drawer(false);
 $('next').onclick=()=>step(1);$('prev').onclick=()=>step(-1);$('play').onclick=toggle;
@@ -668,8 +700,9 @@ $('today').onclick=()=>loadDay(day());$('yesterday').onclick=()=>loadDay(day(-1)
 $('retry').onclick=()=>loadDay(rowsDate||day());
 for(const button of document.querySelectorAll('[data-days]'))
   button.onclick=()=>loadDay(shiftDay(rowsDate||day(),Number(button.dataset.days)));
-document.onvisibilitychange=syncCalendar;
+document.onvisibilitychange=()=>{syncCalendar();if(!document.hidden)tickClock()};
 range.oninput=()=>{
+  if(stage()){stage().seek(+range.value);reveal();return}
   if(boundary||!$('finish').hidden){cancelBoundary();$('notice').textContent=''}
   if(v.readyState)v.currentTime=+range.value;
   reveal();
@@ -712,4 +745,31 @@ document.onkeydown=e=>{
     KeyM:()=>$('mute').click(),KeyG:()=>drawer(true),KeyF:fullscreen}[e.code];
   if(action){e.preventDefault();action();reveal()}
 };
+// Measure the last interval while a different app had focus. Browser counters
+// are per video source. Discard samples across clip changes or a hidden window.
+let awaySample=null;
+function nativeVideo(){return stage()?stage().video:v}
+function sampleAway(){
+  scheduleRefresh();
+  awaySample=null;
+  const video=nativeVideo();
+  if(document.hidden||!video||video.paused||!video.getVideoPlaybackQuality)return;
+  awaySample={video,src:video.currentSrc,quality:video.getVideoPlaybackQuality()};
+}
+function sampleReturn(){
+  scheduleRefresh();
+  const sample=awaySample;
+  awaySample=null;
+  if(!sample||sample.video!==nativeVideo()||sample.src!==sample.video.currentSrc)return;
+  const quality=sample.video.getVideoPlaybackQuality();
+  const frames=quality.totalVideoFrames-sample.quality.totalVideoFrames;
+  const dropped=quality.droppedVideoFrames-sample.quality.droppedVideoFrames;
+  if(frames<100||dropped<0||dropped>frames)return;
+  const report=$('performance');
+  report.textContent='Last background sample · '+dropped+' of '+frames+' frames dropped ('+(100*dropped/frames).toFixed(1)+'%)';
+  report.hidden=false;
+}
+window.addEventListener('blur',sampleAway);
+window.addEventListener('focus',sampleReturn);
+document.addEventListener('visibilitychange',()=>{awaySample=null});
 ui();clock();void loadDay(day(),true);syncCalendar();

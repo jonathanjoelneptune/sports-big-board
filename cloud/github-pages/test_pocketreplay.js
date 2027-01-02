@@ -13,6 +13,38 @@ const fixture=seconds=>execFileSync('ffmpeg',['-loglevel','error','-f','lavfi','
 
 const media=fixture(50),short=fixture(1);
 
+// Keep the real player adapter and iframe. Only YouTube's network boundary
+// is mocked. Drive the clock explicitly to exercise native seeks and endings.
+const iframeApi=`
+window.players=[];
+window.YT={Player:class {
+  constructor(frame,{events}){
+    const url=new URL(frame.src);
+    this.id=url.pathname.split('/').pop();
+    this.time=Number(url.searchParams.get('start'));
+    this.events=events;this.state=-1;
+    players.push(this);
+    queueMicrotask(()=>events.onReady({target:this}));
+  }
+  change(data){this.state=data;this.events.onStateChange({target:this,data})}
+  playVideo(){
+    if(this.id.startsWith('failed'))this.events.onError({target:this,data:101});
+    else this.change(1);
+  }
+  pauseVideo(){this.change(2)}
+  getPlayerState(){return this.state}
+  getCurrentTime(){return this.time}
+  getDuration(){return 120}
+  seekTo(t){this.time=t}
+  setVolume(v){this.volume=v}
+  getVolume(){return this.volume}
+  mute(){this.muted=true}
+  unMute(){this.muted=false}
+  isMuted(){return this.muted}
+  destroy(){this.closed=true;this.change(0)}
+}};
+window.onYouTubeIframeAPIReady();`;
+
 function slate(date){
   const scoreRowsByLeague={},eventPlans={};
   const add=(league,id,away,home,state,playable)=>{
@@ -56,6 +88,8 @@ function slate(date){
         return route.abort();
       }
       const json=data=>route.fulfill({json:data,headers});
+      if(url.href==='https://www.youtube.com/iframe_api')return route.fulfill({contentType:'application/javascript',body:iframeApi});
+      if(url.hostname==='www.youtube.com'&&p.startsWith('/embed/'))return route.fulfill({contentType:'text/html',body:'<body>Player</body>'});
       if(url.hostname==='video.test')return route.fulfill({headers,contentType:'video/webm',body:quickEnd?short:media});
       if(!p.startsWith('/api/'))return route.abort();
       requests.push(p);
@@ -69,11 +103,23 @@ function slate(date){
       }
       if(p==='/api/ribbon-snapshot/bundle')return json({ok:true,snapshots:{}});
       if(p==='/api/hosted-roundups'){
-        const day='2026-12-31',verifiedUntil='2099-01-01T00:00:00Z';
-        const episode={date:day,period:'day',league:'NBA',youtubeId:'abcdefghijk',title:'Studio recap',
-          verifiedPlayable:true,verifiedUntil,chapters:[{date:day,league:'NBA',eventId:'1',canonicalEventKey:'NBA:1',
-            away:'Denver',home:'Chicago',startSeconds:5,endSeconds:25,verifiedPlayable:true,narrationVerified:true,verifiedUntil}]};
-        return json({ok:true,ready:true,episodes:[episode,{...episode,youtubeId:'unavailable',title:'External only',verifiedPlayable:false,chapters:[]}]});
+        const playback={status:'eligible',reason:'publisher_allows_embed',
+          checkedAt:new Date(Date.now()-60000).toISOString(),expiresAt:new Date(Date.now()+3600000).toISOString()};
+        const episode={date:'2026-12-31',period:'day',league:'NBA',verifiedPlayable:false,playback,chapters:[]};
+        const clip={date:episode.date,league:'NBA',eventId:'1',canonicalEventKey:'NBA:1',away:'Spurs',home:'Nuggets',
+          verifiedPlayable:true,narrationVerified:true,verifiedUntil:playback.expiresAt,playback};
+        return json({ok:true,ready:true,episodes:[
+          {...episode,youtubeId:'abcdefghijk',title:'Studio recap',program:'Recap desk'},
+          {...episode,youtubeId:'unavailable',title:'Blocked studio',program:'Blocked desk',
+            playback:{...playback,status:'blocked',reason:'embedding_disabled'}},
+          {...episode,youtubeId:'failed00001',title:'Failed studio',program:'Failed desk'},
+          {...episode,youtubeId:'failedchap1',title:'First program',program:'First network',
+            chapters:[{...clip,startSeconds:5,endSeconds:25}]},
+          {...episode,youtubeId:'anothergame',title:'Unrelated',program:'Same league',
+            chapters:[{...clip,eventId:'2',canonicalEventKey:'NBA:2',away:'Celtics',home:'Bulls',startSeconds:3,endSeconds:23}]},
+          {...episode,youtubeId:'reserve0001',title:'Other program',program:'Other network',
+            chapters:[{...clip,startSeconds:15,endSeconds:35}]}
+        ]});
       }
       if(p==='/api/history/roundups'){
         const top={verifiedPlayable:true,mediaScope:'DAY_LEAGUE',collectionPeriodKey:date,collectionKind:'TOP_PLAYS',
@@ -110,6 +156,25 @@ function slate(date){
     assert(!requests.some(p=>p.includes('game-center')));
     await page.waitForFunction(()=>desk.classList.contains('clean')&&getComputedStyle(document.querySelector('.chrome')).opacity==='0',null,{timeout:2100});
     await shot('clean');
+    // Simulate the window focus events, including browser-reported frame
+    // deltas. This tests our handling without simulating a real GPU workload.
+    const sample=await page.evaluate(async()=>{
+      const saved=v.getVideoPlaybackQuality;
+      let totalVideoFrames=20,droppedVideoFrames=1;
+      v.getVideoPlaybackQuality=()=>({totalVideoFrames,droppedVideoFrames});
+      let changes=0;
+      const observer=new MutationObserver(records=>changes+=records.length);
+      observer.observe(document.querySelector('.chrome'),{attributes:true,childList:true,subtree:true});
+      window.dispatchEvent(new Event('blur'));
+      v.dispatchEvent(new Event('timeupdate'));
+      await Promise.resolve();
+      observer.disconnect();
+      totalVideoFrames=220;droppedVideoFrames=3;
+      window.dispatchEvent(new Event('focus'));
+      v.getVideoPlaybackQuality=saved;
+      return [changes,v.paused,$('performance').textContent,SBB_SPORTS_TICKER.snapshot().paused];
+    });
+    assert.deepEqual(sample,[0,false,'Last background sample · 2 of 200 frames dropped (1.0%)',false]);
     await click('#tickerMotion');
     assert.equal(await $('#tickerMotion').getAttribute('data-paused'),'true');
     await page.mouse.move(230,280);
@@ -147,7 +212,7 @@ function slate(date){
     await click('.match[data-key="NFL:4"] .score-action');
     await playing();
     assert.equal(await $('#count').textContent(),'1 of 10');
-    assert.equal(await $('video').getAttribute('src'),'https://video.test/4.webm');
+    assert.equal(await $('#desk > video').getAttribute('src'),'https://video.test/4.webm');
     assert.deepEqual(await level(),[false,.37]);
     await click('.score-card[data-key="NFL:5"] .score-action');
     await playing();
@@ -237,28 +302,108 @@ function slate(date){
     await page.emulateMedia({reducedMotion:'no-preference'});
 
     assert(!requests.includes('/api/hosted-roundups'),'shows are fetched on demand');
-    await page.mouse.move(510,245);
-    await click('#programs');
-    await $('#show-list .show-play').waitFor();
-    assert.equal(await $('#show-list .show-external').count(),1);
+    const openShows=async()=>{
+      await page.mouse.move(510,245);
+      await click('#programs');
+      await $('#show-list .show-play').first().waitFor();
+    };
+    const showRow=text=>$('#show-list .show-play').filter({hasText:text});
+    const returnGame=async()=>{
+      await click('#returnGame');
+      await playing();
+      assert.equal(await $('#desk.showing,#tube iframe').count(),0);
+      assert.equal(await $('#desk > video').getAttribute('src'),'https://video.test/1.webm');
+    };
+    await openShows();
     assert.equal(await page.evaluate(()=>v.paused),false);
+    assert.equal(await $('#show-list a').count(),0,'no direct handoff from a show row');
     await shot('shows');
-    await click('[data-show-kind="commentary"]');
-    await click('#show-list .show-play');
-    assert(await page.evaluate(()=>v.paused));
-    const embed=new URL(await $('#shows iframe').getAttribute('src'));
-    assert.equal(embed.pathname,'/embed/abcdefghijk');
-    assert.equal(embed.searchParams.get('start'),'5');
-    assert.equal(embed.searchParams.get('end'),'25');
-    await click('#show-back');
-    await click('[data-show-kind="top"]');
-    await click('#show-list .show-play');
-    await page.waitForFunction(()=>!document.querySelector('#shows video')?.paused);
-    assert.equal(await $('#shows video').getAttribute('src'),'https://video.test/top.webm');
-    await click('#gamesTab');
-    assert.equal(await $('#shows :is(video,iframe)').count(),0);
-    assert.equal(await $('#desk > video').getAttribute('src'),'https://video.test/1.webm');
+
+    await showRow('Blocked studio').click();
+    await $('#showActions a').waitFor();
+    assert.match(await $('#showActions a').getAttribute('href'),/v=unavailable/);
+    assert.equal(await $('#tube iframe').count(),0);
+    assert(await page.evaluate(()=>!window.players),'browsing and blocked items never load the YouTube API');
+    await returnGame();
+    await openShows();
+    await showRow('Studio recap').click();
+    await page.waitForFunction(()=>window.players?.at(-1)?.state===1);
+    assert(await $('#desk.showing #tube iframe').isVisible(),'an eligible full show plays without Gold');
+    assert(await page.evaluate(()=>v.paused&&!queue.open));
+    const held=await page.evaluate(()=>v.currentTime);
+    const studio=new URL(await $('#tube iframe').getAttribute('src'));
+    assert.equal(studio.pathname,'/embed/abcdefghijk');
+    assert.equal(studio.searchParams.get('origin'),new URL(base).origin);
+    assert.equal(studio.searchParams.get('controls'),'1');
+    await shot('studio');
+    for(const [width,height] of [[1280,635],[1024,520],[640,360],[390,844],[320,480]]){
+      await page.setViewportSize({width,height});
+      const fits=await page.evaluate(()=>{
+        const rect=selector=>document.querySelector(selector).getBoundingClientRect();
+        const frame=rect('#tube iframe');
+        return frame.height>=200&&frame.width>=200&&frame.bottom<=rect('.chrome').top+1&&
+          frame.top>=rect('#ribbon').bottom-1&&frame.right<=innerWidth+1&&
+          rect('.chrome').bottom<=rect('#ticker').top+1;
+      });
+      assert(fits,'unobstructed provider player at '+width+' × '+height);
+    }
+    await page.setViewportSize({width:1280,height:635});
+    await click('#list');
+    await page.waitForFunction(()=>players.at(-1).state===2);
+    assert(await $('#tube iframe').isHidden());
     await click('#close');
+    await page.waitForFunction(()=>players.at(-1).state===1);
+    await returnGame();
+    assert(await page.evaluate(t=>v.currentTime>=t-.05&&v.currentTime<t+1,held),'return resumes the original game in place');
+
+    await openShows();
+    await showRow('Failed studio').click();
+    await $('#retryShow').waitFor();
+    assert.match(await $('#showActions a').getAttribute('href'),/v=failed00001/);
+    assert(await page.evaluate(()=>players.at(-1).id==='failed00001'&&players.at(-1).closed));
+    await returnGame();
+
+    // A provider refusal must pick only another chapter for this matchup,
+    // applying the replacement's own bounds to both sets of controls.
+    await openShows();
+    await click('[data-show-kind="commentary"]');
+    await showRow('First network').click();
+    await page.waitForFunction(()=>players.at(-1).id==='reserve0001'&&players.at(-1).state===1);
+    assert.equal(await page.evaluate(()=>players.at(-2).id),'failedchap1');
+    const embed=new URL(await $('#tube iframe').getAttribute('src'));
+    assert.equal(embed.searchParams.get('start'),'15');
+    assert.equal(embed.searchParams.get('end'),'35');
+    await page.waitForFunction(()=>document.getElementById('scrub').max==='20');
+    await $('#scrub').fill('6');
+    assert.equal(await page.evaluate(()=>players.at(-1).time),21);
+    await page.evaluate(()=>{players.at(-1).time=1});
+    await page.waitForFunction(()=>players.at(-1).time===15);
+    await page.evaluate(()=>{players.at(-1).time=22});
+    await page.waitForFunction(()=>$('show-stage').dataset.playback==='playing');
+    await page.evaluate(()=>{players.at(-1).time=35});
+    await page.waitForFunction(()=>players.find(p=>p.id==='reserve0001').closed);
+    await returnGame();
+
+    await openShows();
+    await click('[data-show-kind="top"]');
+    await showRow('Top plays').last().click();
+    await page.waitForFunction(()=>!$('showVideo').paused&&$('showVideo').currentTime>.1);
+    assert.equal(await $('#desk.showing #showVideo').getAttribute('src'),'https://video.test/top.webm');
+    await click('#play');
+    assert(await page.evaluate(()=>v.paused&&$('showVideo').paused));
+    await $('#volume').fill('43');
+    assert(await page.evaluate(()=>$('showVideo').volume===.43&&!$('showVideo').muted));
+    await page.evaluate(()=>{
+      $('showVideo').playbackRate=16;
+      $('showVideo').addEventListener('ended',()=>window.topEnded=true,{once:true});
+    });
+    await click('#play');
+    await page.waitForFunction(()=>window.topEnded);
+    await openShows();
+    await click('[data-show-kind="top"]');
+    await showRow('Top plays').filter({hasText:/Watched/i}).first().waitFor();
+    await click('#close');
+    await returnGame();
 
     // Simulate Dec 31 -> Jan 1 local time without waiting for midnight.
     await page.clock.setFixedTime(new Date('2027-01-01T07:59:55Z'));

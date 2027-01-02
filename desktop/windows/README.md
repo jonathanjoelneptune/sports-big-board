@@ -24,12 +24,26 @@ The launcher uses Windows PowerShell to measure the visible frame at the display
 
 **Scores** and **Ticker** switch independently. Hide both for the largest picture. In **Scores** or **Games**, choose a league and select a playable matchup to start a queue for that league and date. Changing the filter or date alone keeps the current video playing.
 
-Use the bar chart beside any game to open its box score, player and team stats, and plays. Games without a direct recap open stats when selected. Coverage varies by provider. Open the full board from the Games drawer for embedded videos and commentary.
+Use the bar chart beside any game to open its box score, player and team stats, and plays. Games without a direct recap open stats when selected. Coverage varies by provider. **Shows** opens studio programs, commentary and top plays in PocketReplay. Select **Return to game** to resume the paused recap. The player skips watched items automatically. Select a watched item to replay it. Gold marks reviewed commentary. Other programs can still play when the publisher allows it.
+
+If a publisher refuses playback, PocketReplay looks for another approved source for the same program or game. A regular game recap or daily roundup is a separate choice. Opening YouTube always takes an explicit click.
+
+## Watching while gaming
+
+The launcher tries Edge first and uses Chrome if Edge is unavailable. Browser profiles keep their own volume and watch history. For a quick comparison, leave PocketReplay visible on the second screen and put the game in focus for 15–30 seconds during one recap. Come back and open **Games**. The last background sample reports how many frames the browser dropped. The sample needs at least 100 frames of the same direct video. Embedded players keep their own counters private.
+
+If playback slows down while gaming, try turning off [PC gaming boost](https://www.microsoft.com/en-us/edge/features/pc-gaming-boost) in the launcher's separate Edge profile. Press **Windows + R** and run the following command.
+
+```text
+msedge.exe --user-data-dir="%LOCALAPPDATA%\PocketReplay\msedge" edge://settings/system
+```
+
+In **System and performance → Performance**, turn off **Enable PC gaming boost** if available. Compare the same recap under the same game conditions. Restore the setting if it doesn't help. The launcher leaves these settings alone.
 
 | Key | Action |
 | --- | --- |
 | Space | Play or pause |
-| Left / Right | Previous or next game |
+| Left / Right | Previous or next game or show |
 | Up / Down | Change volume by 5 percentage points |
 | M | Mute or restore the previous level |
 | S | Toggle score ribbon |
