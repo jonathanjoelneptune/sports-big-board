@@ -72,7 +72,12 @@ public static class PocketWindow {
     const int MaxBytes = 128 * 1024;
     const string Marker = "::WindowHelper\n";
     const string EndMarker = "// End Sports Big Board launcher";
-    static readonly string[] References = { "System.dll", "System.Management.dll", "System.Net.Http.dll", "System.Web.Extensions.dll" };
+    // CodeDOM's default search path differs from Windows PowerShell's.
+    // Use the exact framework assemblies that compiled the installed copy.
+    static readonly string[] References = {
+        typeof(Uri).Assembly.Location, typeof(ManagementObject).Assembly.Location,
+        typeof(HttpClient).Assembly.Location, typeof(JavaScriptSerializer).Assembly.Location
+    };
 
     // This is the only network request. No credentials, redirects or secondary URLs.
     static string ReadGitHub() {
@@ -118,7 +123,7 @@ public static class PocketWindow {
         using (var compiler = new Microsoft.CSharp.CSharpCodeProvider()) {
             var options = new CompilerParameters(References) { GenerateInMemory = true };
             var result = compiler.CompileAssemblyFromSource(options, source);
-            if (result.Errors.HasErrors) throw new InvalidDataException("Launcher failed compilation");
+            if (result.Errors.HasErrors) throw new InvalidDataException("Launcher failed compilation: " + result.Errors[0].ErrorText);
             var type = result.CompiledAssembly.GetType("PocketWindow", true);
             version = new Version((string)type.GetField("Release").GetRawConstantValue());
             return (Action<string,string,string,string>)Delegate.CreateDelegate(

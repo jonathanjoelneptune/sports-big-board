@@ -15,6 +15,24 @@ jobs:
           sparse-checkout: |
             desktop/windows
             cloud/github-pages
+      - name: Compile unchanged launcher and check the live public file without executing downloaded code
+        shell: powershell
+        run: |
+          $file = [IO.File]::ReadAllText((Resolve-Path 'desktop/windows/Start Sports Big Board.cmd'))
+          $source = ($file -split '(?m)^::WindowHelper\r? on Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          python cloud/github-pages/test_windows_launcher.py
+,2)[1]
+          Add-Type -TypeDefinition $source -ReferencedAssemblies 'System.dll','System.Management.dll','System.Net.Http.dll','System.Web.Extensions.dll'
+          $flags = [Reflection.BindingFlags]'NonPublic,Static'
+          $json = [PocketWindow].GetMethod('ReadGitHub',$flags).Invoke($null,$null)
+          $text = [PocketWindow].GetMethod('CheckResponse',$flags).Invoke($null,@($json))
+          if (!$text.StartsWith('@echo off') -or !$text.Contains('::WindowHelper')) {throw 'Invalid file'}
+          $values = [object[]]@($source,$null)
+          $launch = [PocketWindow].GetMethod('Compile',$flags).Invoke($null,$values)
+          if ($values[1].ToString() -ne [PocketWindow]::Release) {throw 'Invalid version'}
+          Write-Host 'PASS GitHub contents API, blob verification and production recompilation'
       - name: Verify the launcher on Windows PowerShell 5.1
         shell: powershell
         run: |
