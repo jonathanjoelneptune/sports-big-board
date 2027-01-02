@@ -5,6 +5,16 @@ from pathlib import Path
 import stat
 import time
 
+# Stable diagnostic codes only. Never return free-form operator messages.
+_PUBLIC_ALERTS = frozenset({
+    "CPU_HIGH", "MEMORY_LOW", "RESOURCE_METRICS_MISSING", "GUARD_STATE_INVALID",
+    "BACKUP_UNHEALTHY", "AUDIT_BROWSER_ERROR", "AUDIT_STORAGE_ERROR",
+    "MAIN_UNAVAILABLE", "AUDIT_UNAVAILABLE", "RECOVERY_LIMITED",
+    "GUARD_STATE_WRITE_FAILED", "SENTINEL_WRITE_FAILED", "REPORT_WRITE_FAILED",
+    "RECOVERY_COMMAND_FAILED",
+} | {disk+"_"+suffix for disk in ("CACHE","STATE","ROOT")
+     for suffix in ("RESERVE_WITHIN_7D","STORAGE_PRESSURE","MOUNT_MISSING")})
+
 
 def readiness(state, *, now=None, fallback=Path("/run/sbb-health-guard")):
     now = time.time() if now is None else now
@@ -33,7 +43,10 @@ def readiness(state, *, now=None, fallback=Path("/run/sbb-health-guard")):
         row = services.get(name)
         return isinstance(row, dict) and row.get("ok") is True
     ready = good("main") and newest.get("status") != "critical"
+    alerts = newest.get("alerts")
+    codes = sorted({s for s in alerts if isinstance(s, str) and s in _PUBLIC_ALERTS}) if isinstance(alerts,list) else []
     return {"ok": ready, "monitor": newest["status"], "checkedAt": stamp,
+            "reasons": codes, "resourcePressure": newest.get("resourcePressure") is True,
             "auditReady": good("audit"), "backupHealthy": backup.get("ok") is True,
             "offsiteVerified": backup.get("ok") is True and (backup.get("offsiteVerified") is True or backup.get("status") == "verified"),
             "storagePressure": bool(newest.get("storagePressure"))}, 200 if ready else 503

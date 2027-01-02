@@ -33,9 +33,12 @@
     const proof=item?.[issued];
     return !!key(item)&&approved(proof.episode,proof.chapter)&&!(blocked.get(item.youtubeId)>Date.now());
   }
-  function reject(item){
+  function reject(item,reason=''){
     if(!key(item))return;
-    blocked.set(item.youtubeId,Date.now()+300000);
+    // A temporary startup problem need not suppress every other chapter
+    // from the same show for the full publisher-refusal cooldown.
+    const temporary = /autoplay blocked|error 5\b|startup|first frame|timed? ?out/i.test(reason);
+    blocked.set(item.youtubeId,Date.now()+(temporary?30000:300000));
     for(const [id,until] of blocked)if(until<=Date.now())blocked.delete(id);
   }
   function build(e,c=null,match=null){

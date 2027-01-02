@@ -942,7 +942,10 @@ async function primeLaunchProgram(){
   };
   // Join the foreground read. If it stalls, allow yesterday to finish first.
   const current=read(today);
-  await Promise.race([current,new Promise(resolve=>setTimeout(resolve,1500))]);
+  // A fresh tab snapshot is free to consult. On a cold launch give today's
+  // games a brief head start, but let a slow date race a second exact slate.
+  const delay=ribbon.peekSnapshot(previous)?150:650;
+  await Promise.race([current,new Promise(resolve=>setTimeout(resolve,delay))]);
   if(wanted())await read(previous);
   await current;
   // A pending snapshot (202) can become available in the adjacent-day bundle.
@@ -957,7 +960,9 @@ function safeStartLiveData(){
   if(liveDataInitStarted) return;
   liveDataInitStarted=true;
   bindNativePlayers();
-  setTimeout(()=>primeLaunchProgram().catch(err=>console.warn('Launch catalog unavailable',err)),0);
+  // Join the ribbon read before the optional league and diagnostics requests.
+  const launch=()=>primeLaunchProgram().catch(err=>console.warn('Launch catalog unavailable',err));
+  if(window.SBB_VIRTUAL_RIBBON)launch();else setTimeout(launch,0);
   // Scoreboard refresh is independent of the baseball provider and its quota.
   const refreshLeagues=first=>refreshOtherSports(first).catch(err=>console.warn('Scoreboard refresh failed',err));
   setTimeout(()=>{
@@ -1648,11 +1653,21 @@ function cancelPreparedWarmersForPlaybackPressure(){
   clearTimeout(scoreServerWarmTimer);
 }
 function deferStandbyWithoutPenalty(slot,index,delay=900){
-  if(slot===activeSlot)return false;
+  if(slot===activeSlot||slotAssignment[slot]?.role==='score-probe')return false;
   clearStandbyProbe(slot);if(warmTimer[slot]){clearTimeout(warmTimer[slot]);warmTimer[slot]=null;}
   try{pauseSlot(slot);}catch(_){}warming[slot]=false;videoReady[slot]=false;
   if(standbyDeferredTimer[slot])clearTimeout(standbyDeferredTimer[slot]);
-  standbyDeferredTimer[slot]=setTimeout(()=>{standbyDeferredTimer[slot]=null;if(slot!==activeSlot&&backgroundWarmAllowed())prepareStandby(slot,index);else if(slot!==activeSlot)deferStandbyWithoutPenalty(slot,index,900);},delay);
+  const token=playbackSelectionToken;
+  standbyDeferredTimer[slot]=setTimeout(()=>{
+    standbyDeferredTimer[slot]=null;
+    if(slot===activeSlot||token!==playbackSelectionToken||slotAssignment[slot]?.role==='score-probe')return;
+    // A refresh may reorder the queue during the delay. Re-resolve the next
+    // visible item rather than loading a stale index (possibly the active one).
+    const next=nextVisibleQueueIndex();
+    if(next<0||next===currentIndex)return;
+    if(backgroundWarmAllowed())prepareStandby(slot,next);
+    else deferStandbyWithoutPenalty(slot,next,900);
+  },delay);
   return true;
 }
 let warmPressureActive=false,warmPressureResumeTimer=null;
@@ -1680,7 +1695,9 @@ function noteHotStandbyReady(slot,item,startedAt=0){
   videoReady[slot]=true;warming[slot]=false;clearStandbyProbe(slot);ultimatePlaybackMetrics.warmReady++;
   const ms=Math.max(0,Math.round(performance.now()-Number(startedAt||performance.now())));
   try{window.SBB_PLAYBACK_READINESS?.noteHotReady?.(item,ms);}catch(_){}
-  setPlaybackDiag({lastAction:`hot standby ${slot} ready in ${ms} ms`});updateDiagnostics();return true;
+  setPlaybackDiag({lastAction:`hot standby ${slot} ready in ${ms} ms`});updateDiagnostics();
+  if(slotAssignment[slot]?.programIndex!=null)preflightUpcomingProgram();
+  return true;
 }
 function nextReadinessCandidateIndex(afterIndex,{preferHot=false}={}){
   if(!PROGRAM?.length)return-1;let fallback=-1;
@@ -1701,7 +1718,9 @@ function standbyWarmFailed(slot,item,epoch,index,reason='standby warm failed'){
   try{pauseSlot(slot);}catch(_){}
   setPlaybackDiag({lastAction:`standby rejected: ${reason}`});updateDiagnostics();
   const next=nextReadinessCandidateIndex(index);
-  if(next>=0&&next!==index)setTimeout(()=>{if(slot!==activeSlot)prepareStandby(slot,next);},80);
+  if(next>=0&&next!==index)setTimeout(()=>{
+    if(slot!==activeSlot&&slotClaimIsCurrent(slot,epoch,item)&&!manualPauseRequested)prepareStandby(slot,next);
+  },80);
   return true;
 }
 function armStandbyDeadline(slot,item,epoch,index,{transitionCritical=false}={}){
@@ -1735,15 +1754,44 @@ function recordPlaybackPromotion(item,hotPrepared,reason=''){
   // proof cannot inflate the asset's reliability score twice.
 }
 
+// The A/B standby proves the first upcoming clip. Stage just the prefix of
+// the one after that on the server, never an extra decoder or full download.
+const nextProgramStage={busy:false,lastAt:0,recent:new Map()};
 function preflightUpcomingProgram(fromIndex=currentIndex){
-  if(!sportsBigBoardStarted||!PROGRAM?.length||!backgroundWarmAllowed())return;
-  const browserLimit=scorePreparedLimit();
-  let prepared=0;
-  for(let step=1;step<=Math.min(PROGRAM.length,5);step++){
-    const idx=(Number(fromIndex||0)+step+PROGRAM.length)%PROGRAM.length,item=PROGRAM[idx];
-    if(!item||idx===currentIndex||!runtimeMediaUsable(item)||standbyRejected(item))continue;
-    try{window.SBB_PLAYBACK_READINESS?.state?.(item);}catch(_){}
-    if(browserLimit>0&&isNativeItem(item)&&prepared<browserLimit){primeScoreMediaItem(item,{priority:true,rank:50000-step*1000});prepared++;}
+  if(!sportsBigBoardStarted||PROGRAM.length<3||fromIndex!==currentIndex||manualPauseRequested||
+     document.hidden||navigator.connection?.saveData||nextProgramStage.busy||!backgroundWarmAllowed()||
+     window.SBB_PLAYBACK_SESSION?.snapshot?.().state!=='playing'||
+     activePlaybackRunwaySeconds()<STANDBY_ACTIVE_RUNWAY_SECONDS)return;
+  const slot=otherSlot(activeSlot),claim=slotAssignment[slot],first=nextVisibleQueueIndex();
+  if(first<0||first===currentIndex||!videoReady[slot]||claim?.role!=='standby'||
+     claim.key!==playbackItemKey(PROGRAM[first]))return;
+  const now=Date.now();
+  if(now-nextProgramStage.lastAt<4000)return;
+  const current=PROGRAM[currentIndex],next=PROGRAM[first];
+  const limit=Math.min(32,PROGRAM.length-1);
+  for(let step=1;step<=limit;step++){
+    const idx=(first+step)%PROGRAM.length,item=PROGRAM[idx];
+    if(idx===currentIndex||!item||isGamePlayed(item)||!runtimeMediaUsable(item)||standbyRejected(item)||
+       (isFullRecapCandidate(next)&&sameGameProgramItem(next,item))||
+       (isFullRecapCandidate(current)&&sameGameProgramItem(current,item)))continue;
+    // Do not cross a hosted, unverified or editorial item to speculate on
+    // another game. The selection controller owns non-native transports.
+    if(!isNativeItem(item)||!item.verifiedPlayable||item.externalOnly||item.hostedChapter||item.hostedEpisode||
+       item.__sbbCuratedOverride||window.SBB_PLAYBACK_READINESS?.eligible?.(item)===false)return;
+    const url=rawNativeMediaUrl(item);
+    if(!url||url===rawNativeMediaUrl(current)||url===rawNativeMediaUrl(next)||
+       nextProgramStage.recent.get(url)>now)return;
+    nextProgramStage.lastAt=now;
+    nextProgramStage.busy=true;
+    nextProgramStage.recent.delete(url);
+    nextProgramStage.recent.set(url,now+60000);
+    if(nextProgramStage.recent.size>32)nextProgramStage.recent.delete(nextProgramStage.recent.keys().next().value);
+    const row={url,eventId:item.eventId||item.matchId||item.gamePk||'',date:scoreEventDate(item),
+      priority:1,priorityClass:'NEXT_PROGRAM'};
+    fetch('/api/media/prepare',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({items:[row]}),cache:'no-store',priority:'low',signal:AbortSignal.timeout(5000)})
+      .catch(()=>{}).finally(()=>{nextProgramStage.busy=false;});
+    return;
   }
 }
 
@@ -2213,7 +2261,9 @@ function bindNativeVideoElement(slot,v){
   v.addEventListener('pause',()=>{
     if(!current()) return;
     try{window.SBB_PLAYBACK_SESSION?.setAudible?.('video',slot,false);}catch(_){}
-    if(slot===activeSlot && !transitionInFlight && document.visibilityState==='visible'){
+    // Media errors and natural ends can emit pause before error/ended.
+    // Neither is an instruction from the viewer to suppress failover.
+    if(slot===activeSlot && !v.error && !v.ended && !transitionInFlight && document.visibilityState==='visible'){
       manualPauseRequested=true;
       setPlaybackUi('paused');
     }
@@ -2248,9 +2298,10 @@ function bindNativeVideoElement(slot,v){
     updateNativeDiag(slot,'media error');
     console.warn('[SBB playback] Native video error',slot,{error:v.error,src:v.currentSrc,readyState:v.readyState,networkState:v.networkState});
     if(slot===activeSlot) handlePlaybackFailure(slot,new Error(nativeErrorText(v)),false);
-    else if(slotAssignment[slot]?.role!=='score-probe'){
-      const next=nextVisibleQueueIndex();
-      if(next>=0) prepareStandby(slot,next);
+    else if(slotAssignment[slot]?.role==='standby'){
+      const {programIndex,epoch}=slotAssignment[slot];
+      const failed=Number.isInteger(programIndex)&&clip(programIndex);
+      if(failed)standbyWarmFailed(slot,failed,epoch,programIndex,`native standby error: ${nativeErrorText(v)}`);
     }
   });
 }
@@ -2500,7 +2551,7 @@ function handleHostedFailure(slot,reason){
   window.SBB_PLAYBACK_SESSION?.setAudible?.('video',slot,false);
   // An expired or undone chapter is already ineligible. Do not quarantine
   // unrelated, approved chapters from the same episode in that case.
-  if(window.SBB_HOSTED_PLAYER?.eligible?.(item))window.SBB_HOSTED_PLAYER.reject(item);
+  if(window.SBB_HOSTED_PLAYER?.eligible?.(item))window.SBB_HOSTED_PLAYER.reject(item,reason);
   // Neither a blocked embed nor an autoplay refusal invalidates the ordinary
   // recap or the historical full-program asset.
   const score=item.hostedChapter&&userPlaybackSession?.source==='score'&&
@@ -2715,7 +2766,6 @@ function prepareStandby(slot, index,{transitionCritical=false}={}){
         v.addEventListener('loadeddata',prove,{once:true});
         v.addEventListener('canplay',prove,{once:true});
       }
-      v.addEventListener('error',()=>standbyWarmFailed(slot,item,epoch,index,`native standby error: ${nativeErrorText(v)}`),{once:true});
       // configureSlotForItem already issued the load. A second call here
       // would also discard any buffered data before the first probe.
     }else standbyWarmFailed(slot,item,epoch,index,'native standby element unavailable');
@@ -3205,9 +3255,15 @@ const PlaybackController={
     const wantedKey=playbackItemKey(item);
     const standbyClaim=slotAssignment[standby];
     const standbyExact=!!(standbyClaim && standbyClaim.key===wantedKey && videoReady[standby]);
-    const preparedEntry=(!standbyExact && isNativeItem(item)) ? takePreparedNativeEntry(item,{allowUsable:userInitiated}) : null;
+    // Pressing Next while the exact standby is still downloading should
+    // adopt that request. Never promote it as a proven hot standby.
+    const pending=(!standbyExact && userInitiated && !userPlaybackSession && isNativeItem(item) &&
+      standbyClaim?.role==='standby' && standbyClaim.key===wantedKey && warming[standby] && nativeEl(standby));
+    const adoptPending=pending && !pending.error && !pending.ended && pending.networkState===2 &&
+      pending.currentTime===0 && pending.getAttribute('src')===nativePlaybackUrl(item);
+    const preparedEntry=(!standbyExact && !adoptPending && isNativeItem(item)) ? takePreparedNativeEntry(item,{allowUsable:userInitiated}) : null;
     const preparedWasHot=!!preparedEntry?.ready;
-    let targetSlot=(standbyExact || preparedEntry) ? standby : previousActive;
+    let targetSlot=(standbyExact || adoptPending || preparedEntry) ? standby : previousActive;
     let hotPrepared=standbyExact||preparedWasHot;
 
     // If the visible YouTube API has not initialized yet, retain the established
@@ -3237,7 +3293,8 @@ const PlaybackController={
       const launchVideo=reason==='launch screen play'&&isNativeItem(item)&&targetSlot===previousActive&&nativeEl(targetSlot);
       const launchExact=launchVideo&&slotAssignment[targetSlot]?.key===wantedKey&&
         launchVideo.getAttribute('src')===nativePlaybackUrl(item)&&!launchVideo.error&&launchVideo.currentTime===0;
-      if(standbyExact||launchExact) epoch=promoteSlotClaim(targetSlot,item);
+      if(adoptPending)clearStandbyProbe(targetSlot);
+      if(standbyExact||launchExact||adoptPending) epoch=promoteSlotClaim(targetSlot,item);
       else epoch=configureSlotForItem(targetSlot,item,true);
     }
     slotAssignment[targetSlot].programFallback=programFallback;
@@ -3302,7 +3359,11 @@ const PlaybackController={
       const nextIndex=nextVisibleQueueIndex();
       if(nextIndex>=0){
         const nextStandby=otherSlot(targetSlot);
-        setTimeout(()=>{ if(token===playbackSelectionToken && nextStandby!==activeSlot) prepareStandby(nextStandby,nextIndex); },450);
+        setTimeout(()=>{
+          if(token!==playbackSelectionToken||nextStandby===activeSlot||manualPauseRequested)return;
+          const upcoming=nextVisibleQueueIndex();
+          if(upcoming>=0&&upcoming!==currentIndex)prepareStandby(nextStandby,upcoming);
+        },180);
       }
       preflightUpcomingProgram(currentIndex);
     }).catch(err=>{ if(token===playbackSelectionToken && slotClaimIsCurrent(targetSlot,epoch,item)) handlePlaybackFailure(targetSlot,err,userInitiated); });
@@ -3713,7 +3774,12 @@ function programAlternate(item){
 function tryProgramAlternate(slot,err,userInitiated){
   const claim=slotAssignment[slot],index=currentIndex,failed=clip(index);
   const session=window.SBB_PLAYBACK_SESSION?.snapshot?.();
-  if(!sportsBigBoardStarted||claim.programFallback||session?.firstFrameAt||err?.name==='NotAllowedError')return false;
+  if(!sportsBigBoardStarted||claim.programFallback||err?.name==='NotAllowedError')return false;
+  // An expired link or a confirmed mid-stream stall can invalidate an
+  // earlier successful start. Never replay the original or seek blindly.
+  const media=nativeEl(slot),resumeAt=Number(media?.currentTime||0);
+  const midstream=!!session?.firstFrameAt;
+  if(midstream&&!media?.error&&session.state!=='buffering')return false;
   const candidate=programAlternate(failed);
   if(!candidate)return false;
   const selection=playbackSelectionToken,tx=window.SBB_PLAYBACK_ORCHESTRATOR?.snapshot?.().transactionId;
@@ -3729,7 +3795,10 @@ function tryProgramAlternate(slot,err,userInitiated){
     if(manualPauseRequested||!sportsBigBoardStarted||userPlaybackSession||
        selection!==playbackSelectionToken||slot!==activeSlot||slotAssignment[slot]!==claim||
        index!==currentIndex||!activeAssignmentMatchesCurrent()||!scoreIntentCurrent(tx)||
-       session?.selectionId!==latest?.selectionId||latest?.firstFrameAt||currentSlotPlaying())return;
+       session?.selectionId!==latest?.selectionId)return;
+    if(midstream){
+      if(!media?.error && (latest?.state!=='buffering'||media.currentTime>resumeAt+.1))return;
+    }else if(latest?.firstFrameAt||currentSlotPlaying())return;
     if(!proof?.ok||proof.stale||!scoreMediaAirReady(candidate)){
       handlePlaybackFailure(slot,err,userInitiated);
       return;
@@ -3740,7 +3809,7 @@ function tryProgramAlternate(slot,err,userInitiated){
     markRuntimeMediaFailed(failed,playbackFailureIsAssetSpecific(reason)?reason:`LOCAL_NO_PROGRESS: ${reason}`);
     clearPlaybackRecovery();
     PROGRAM[index]={...candidate,__sbbCatalogExact:true};
-    tuneProgramIndexV5(index,{userInitiated:false,reason:'same-game startup fallback',programFallback:true});
+    tuneProgramIndexV5(index,{userInitiated:false,reason:midstream?'same-game stream fallback':'same-game startup fallback',programFallback:true});
   });
   return true;
 }

@@ -92,7 +92,7 @@
     if (device.has(id)) updateDevice(id,null);
     return window.SBB_HOSTED_CATALOG.warm(c.date,true);
   }
-  function open(e,c,range,reload) {
+  function open(e,c,range,reload,otherVersion) {
     if (!eligible(e,c) || document.getElementById('sbbChapterReview')) return;
     const dialog = document.createElement('dialog');
     dialog.id = 'sbbChapterReview';
@@ -102,6 +102,11 @@
       <p data-show></p>
       <div data-video></div>
       <p data-status role="status"></p>
+      <div data-choices hidden>
+        <a data-publisher target="_blank" rel="noopener noreferrer"></a>
+        <button type="button" data-alternate hidden></button>
+        <small data-limit></small>
+      </div>
       <label hidden><input type="checkbox"> I heard a presenter explain the plays over game footage and cover the result.</label>
       <footer><button type="button" data-retry hidden>Replay segment</button>
       <button type="button" data-save disabled>Use Gold in this tab</button>
@@ -113,6 +118,13 @@
     const box = get('[data-video]'), status = get('[data-status]');
     const check = get('input'), save = get('[data-save]'), retry = get('[data-retry]');
     const persist = get('[data-device]'), privacy = get('[data-privacy]');
+    const choices = get('[data-choices]'), publisher = get('[data-publisher]'), alternate = get('[data-alternate]');
+    const clock = seconds => [Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60]
+      .slice(seconds<3600?1:0).map((v,i)=>i?String(v).padStart(2,'0'):v).join(':');
+    publisher.href = 'https://www.youtube.com/watch?v=' + e.youtubeId + '&t=' + c.startSeconds + 's';
+    publisher.textContent = 'Open YouTube at ' + clock(c.startSeconds) + ' ↗';
+    get('[data-limit]').textContent = e.standalone ? 'Opens in a new tab. Only a board preview can confirm Gold.' :
+      'YouTube opens in a new tab and continues past ' + clock(c.endSeconds) + '. Only a board preview can confirm Gold.';
     document.body.append(dialog);
     dialog.showModal();
     dialog.addEventListener('keydown',event => event.stopPropagation());
@@ -126,6 +138,23 @@
     const slot = typeof activeSlot === 'undefined' ? null : activeSlot;
     const selection = typeof playbackSelectionToken === 'undefined' ? null : playbackSelectionToken;
     let player, timer, generation = 0, finished = false, deadline = 0;
+    let requested = 0;
+    function record(result, since=requested) {
+      try { window.SBB_PLAYBACK_METRICS?.record('youtube', result, Math.round(performance.now()-since), 'preview'); }
+      catch (_) {} // Observation must not affect playback or approval.
+    }
+    function showChoices() {
+      choices.hidden = false;
+      const other = otherVersion?.();
+      alternate.hidden = !other;
+      if (other) {
+        alternate.textContent = 'Show ' + other.title;
+        alternate.onclick = () => {
+          dialog.addEventListener('close',other.focus,{once:true});
+          dialog.close();
+        };
+      }
+    }
     function stop() {
       generation++;
       clearInterval(timer);
@@ -135,6 +164,7 @@
     }
     function finish(ok,message) {
       stop();
+      choices.hidden = true;
       finished = ok;
       status.textContent = message;
       get('label').hidden = persist.hidden = privacy.hidden = !ok;
@@ -145,13 +175,24 @@
       }
       retry.hidden = false;
     }
-    function start(reconnecting=false) {
+    publisher.addEventListener('click',()=>{
+      finish(false,'Publisher playback opens separately. Replay here to review this segment.');
+    });
+    function start(reconnecting=false,waitingForApi=false) {
       stop();
+      if (!reconnecting && !waitingForApi) requested = performance.now();
       finished = false;
       check.checked = false;
+      choices.hidden = true;
       get('label').hidden = retry.hidden = save.disabled = persist.hidden = persist.disabled = privacy.hidden = true;
       const id = generation;
-      const blocked = () => finish(false,'Playback unavailable here. Retry the segment or close to choose another game.');
+      let needsGesture = false, stalled = false, advancing = false, ready = false;
+      const unavailable = (message='Playback unavailable here. Try the publisher or replay this segment.',result='failed') => {
+        if (id !== generation) return;
+        record(advancing?'interrupted':result);
+        finish(false,message);
+        showChoices();
+      };
       const invalid = () => finish(false,'Replay the full segment at normal speed with sound. Keep this tab visible and avoid skipping.');
       const expired = () => finish(false,'This review expired. Close and refresh the show to try again.');
       if (!eligible(e,c)) return expired();
@@ -160,8 +201,9 @@
         const deadline = performance.now() + 12000;
         timer = setInterval(() => {
           if (id !== generation || !dialog.open) return;
-          if (window.YT?.Player) start(reconnecting);
-          else if (performance.now() >= deadline) blocked();
+          if (window.YT?.Player) start(reconnecting,true);
+          else if (performance.now() >= deadline) unavailable('The YouTube player could not connect.');
+          else if (performance.now()-requested>4000 && choices.hidden) showChoices();
         },200);
         return;
       }
@@ -169,13 +211,12 @@
       box.append(host);
       status.textContent = reconnecting ? 'Reconnecting to YouTube…' : 'Watch this segment with sound. Press play if needed.';
       const first = c.startSeconds, end = c.endSeconds;
-      let needsGesture = false;
       let previous = first, lastAt = performance.now(), lastProgress = lastAt, started = 0;
       // One fresh iframe for a transient player failure before playback. A
       // gesture restriction, pause or embed denial must never trigger a loop.
       const recover = () => {
         if (id !== generation || !dialog.open) return;
-        if (reconnecting || started || needsGesture || document.hidden) return blocked();
+        if (reconnecting || started || needsGesture || document.hidden) return unavailable();
         start(true);
       };
       const observe = (ended=false) => {
@@ -183,12 +224,30 @@
         if (!eligible(e,c)) return expired();
         if (!dialog.open || document.hidden) return invalid();
         const now = performance.now();
-        if (!started && !needsGesture && now - lastProgress > 14000) return recover();
-        if (!started && now - lastProgress > 6000 && !status.textContent.startsWith('Press play'))
-          status.textContent = 'Waiting for YouTube. If a play button appears, press it to begin.';
-        if (now - lastProgress > 30000) return blocked();
         try {
-          if (!ended && player.getPlayerState?.() !== 1) return;
+          const state = player.getPlayerState?.();
+          const delay = now - lastProgress;
+          // Do not destroy a buffering player and throw away bytes it already
+          // has. Retry a failed bootstrap once. A pause needs a user gesture.
+          if (delay > 4000 && choices.hidden) showChoices();
+          if (!ended && state !== 1) {
+            if (needsGesture || state === 2 || state === 5) {
+              needsGesture = true;
+              if (delay > 4000 && !status.textContent.startsWith('Press play'))
+                status.textContent = 'Press play in the video to continue.';
+              return;
+            }
+            if (!ready && delay > 9000) return recover();
+            if (delay > 20000) return unavailable();
+            if (!started && delay > 4000 && !status.textContent.startsWith('Waiting'))
+              status.textContent = 'Waiting for YouTube to start…';
+          }
+          if (started && delay > 4000 && !stalled) {
+            stalled = true;
+            record('stalled',lastProgress);
+            status.textContent = 'Waiting for YouTube to resume…';
+          }
+          if (!ended && state !== 1) return;
           const t = player.getCurrentTime(), dt = (now - lastAt) / 1000;
           if (!Number.isFinite(t) || player.getVideoData()?.video_id !== e.youtubeId ||
               player.isMuted() || !(player.getVolume() > 0) || player.getPlaybackRate() !== 1 ||
@@ -198,14 +257,25 @@
             started = now;
             status.textContent = 'Watch with sound until this game segment ends.';
           }
-          if (t > previous) lastProgress = now;
+          if (t > previous) {
+            if (!advancing) {
+              advancing = true;
+              record('started');
+              if (reconnecting) record('recovered');
+            }
+            if (stalled) record('recovered',lastProgress);
+            if (stalled || !choices.hidden) status.textContent = 'Watch with sound until this game segment ends.';
+            choices.hidden = true;
+            stalled = false;
+            lastProgress = now;
+          } else if (!ended && delay > 20000) return unavailable();
           previous = t;
           lastAt = now;
           if (ended || t >= end - 0.1) {
             if (t < end - 0.5 || now - started < (end - first - 1) * 1000) return invalid();
             finish(true,'Segment complete. Confirm only if all three details were present.');
           }
-        } catch (_) { blocked(); }
+        } catch (_) { unavailable(); }
       };
       try {
         player = new YT.Player(host, {
@@ -213,12 +283,21 @@
           playerVars:{origin:location.origin,playsinline:1,rel:0,disablekb:1},
           events:{
             onReady:ev => {
-              if (id !== generation) return;
+              if (id !== generation || ready || !dialog.open) return;
+              if (!eligible(e,c)) return expired();
+              ready = true;
+              lastProgress = performance.now();
               try { ev.target.loadVideoById({videoId:e.youtubeId,startSeconds:first,endSeconds:end}); }
-              catch (_) { blocked(); }
+              catch (_) { recover(); }
             },
             onStateChange:ev => {
+              if (id !== generation) return;
               if (ev.data === 2) needsGesture = true;
+              if (ev.data === 1 && needsGesture) {
+                // An intentional pause is not a delivery stall.
+                needsGesture = false;
+                lastProgress = performance.now();
+              }
               if (ev.data === 0 || ev.data === 1) observe(ev.data === 0);
             },
             onAutoplayBlocked:() => {
@@ -227,14 +306,16 @@
             },
             onError:ev => {
               if (id !== generation) return;
-              if ([101,150].includes(ev.data)) finish(false,'Playback unavailable on the board. YouTube declined this embed. Close to use the publisher link.');
+              if ([101,150].includes(ev.data)) unavailable('Playback unavailable on the board. YouTube declined this embed.','blocked');
+              else if (ev.data === 153) unavailable('YouTube could not verify the board as the playback source.','blocked');
+              else if (ev.data === 100) unavailable('YouTube reports that this video is private or unavailable.','blocked');
               else if (ev.data === 5) recover();
-              else blocked();
+              else unavailable();
             }
           }
         });
         timer = setInterval(observe,120);
-      } catch (_) { blocked(); }
+      } catch (_) { unavailable(); }
     }
     const hide = () => { if (document.hidden && player) finish(false,'Replay the segment with this tab visible.'); };
     document.addEventListener('visibilitychange',hide);

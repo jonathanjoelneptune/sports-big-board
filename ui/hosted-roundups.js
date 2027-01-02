@@ -143,6 +143,27 @@
       }
     }
 
+    // A failed preview may have another publisher for exactly the same game.
+    // Reveal that choice even when a search hides it. Never autoplay it.
+    function otherVersion(episode,chapter) {
+      if (period !== 'commentary') return null;
+      const other = segments.find(({e,c})=>e.youtubeId !== episode.youtubeId &&
+        c.canonicalEventKey === chapter.canonicalEventKey && c.date === chapter.date &&
+        c.league === chapter.league && (gold(e,c) || canReview(e,c)));
+      if (!other) return null;
+      const {e,c} = other;
+      return {title:e.program || e.source, focus:()=>{
+        if (!panel.open || period !== 'commentary') return;
+        search.value = '';
+        if (e.standalone) packages.setAttribute('aria-pressed','true');
+        renderSegments();
+        const row = [...results.querySelectorAll('[data-clip-key]')].find(n=>n.dataset.clipKey===clipKey(e,c));
+        if (!row) return focus(search);
+        row.scrollIntoView({block:'center'});
+        focus(row.querySelector('button,a'));
+      }};
+    }
+
     function controls(episode, chapter, url) {
       const row = make('div', chapter ? 'ru-chapter' : 'ru-actions');
       const name = chapter ? chapter.away + ' vs ' + chapter.home : episode.title;
@@ -178,7 +199,7 @@
         if (target === external && review?.eligible(episode,chapter) && !verified) {
           target = action('', () => {
             if (!canReview(episode,chapter) || gold(episode,chapter)) return reload();
-            review.open(episode,chapter,range,reload);
+            review.open(episode,chapter,range,reload,()=>otherVersion(episode,chapter));
           },'ru-review');
           target.setAttribute('aria-label', 'Review ' + name + ' for Gold');
           row.append(target);

@@ -8109,13 +8109,49 @@ def _schedule_media_cache_full(media_url,total):
         MEDIA_FILE_CACHE_FULL_JOBS[key]=fut
     return True
 
-def _media_cache_prepare(media_url,event_id="",media_date="",priority=0):
+def _stage_program_head(media_url, paths, meta):
+    """One speculative prefix, with no tail, continuation or full-file request."""
+    if (_media_foreground_busy() or paths["full"].exists() or paths["head"].exists()
+            or not MEDIA_STORAGE.writable()):
+        return
+    cap=min(2*1024*1024, MEDIA_FILE_CACHE_HEAD_BYTES)
+    req=Request(media_url, headers=_media_request_headers(f"bytes=0-{cap-1}", media_url))
+    with urlopen(req, timeout=6) as resp:
+        cr=_parse_content_range(resp.headers.get("Content-Range"))
+        if (resp.status!=206 or not cr or cr[0]!=0 or not cr[2] or
+                cr[1]+1!=min(cap,cr[2]) or not resp.headers.get("Content-Type","").lower().startswith("video/")):
+            return  # Never download an entire video when a host ignores Range.
+        prefix=bytearray()
+        while len(prefix)<cr[1]+1:
+            if _media_foreground_busy(): return
+            block=resp.read(min(131072, cr[1]+1-len(prefix)))
+            if not block: return
+            prefix.extend(block)
+        media_type=resp.headers.get("Content-Type")
+    tmp=paths["head"].with_suffix(".preview.tmp")
+    with MEDIA_FILE_CACHE_LOCK:
+        if (_media_foreground_busy() or paths["full"].exists() or paths["head"].exists()
+                or paths["key"] in MEDIA_FILE_CACHE_FULL_JOBS):
+            return
+        with MEDIA_STORAGE.open_temp(tmp) as out:
+            out.write(prefix)
+        MEDIA_STORAGE.publish(tmp,paths["head"])
+        # Keep preparedAt for a full stage only, so real user intent can
+        # upgrade this shorter prefix through the ordinary preparation path.
+        meta.update(total=cr[2], headStart=0, headEnd=cr[1], headSize=len(prefix),
+                    contentType=media_type, prefixAt=time.time(), preparedAt=0, lastAccess=time.time())
+        _media_cache_save(meta)
+        MEDIA_FILE_CACHE_STATS["prepared"]+=1
+
+def _media_cache_prepare(media_url,event_id="",media_date="",priority=0,prefix_only=False):
     if not _media_host_allowed(media_url): return
     paths=_media_cache_paths(media_url)
     try:
         if not MEDIA_STORAGE.writable(): return
         meta=_media_cache_meta(media_url)
         meta.update({"eventId":str(event_id or meta.get("eventId") or meta.get("gamePk") or ""),"gamePk":str(meta.get("gamePk") or (event_id if str(event_id).isdigit() else "")),"date":str(media_date or meta.get("date") or ""),"lastWantedAt":time.time(),"priority":priority})
+        if prefix_only:
+            return _stage_program_head(media_url,paths,meta)
         # Stage the first 16 MB. This is intentionally large enough to leave the
         # browser several seconds of local runway while the full cache fills.
         head_ok=paths["head"].exists() and paths["head"].stat().st_size>=min(MEDIA_FILE_CACHE_HEAD_BYTES,int(meta.get("total") or MEDIA_FILE_CACHE_HEAD_BYTES))
@@ -8162,11 +8198,15 @@ def schedule_media_cache_prepare(media_url,event_id="",media_date="",priority=0,
     if _history_playback_suspended() or not MEDIA_STORAGE.writable():
         return False
     priority_class=str(priority_class or "").upper()
+    prefix_only=priority_class=="NEXT_PROGRAM"
     if not _media_host_allowed(media_url): return False
     paths=_media_cache_paths(media_url); key=paths["key"]
     meta=_media_cache_meta(media_url)
     now=time.time()
     full_ok=paths["full"].exists() and bool(meta.get("fullReady"))
+    if prefix_only:
+        if full_ok or paths["head"].exists(): return True
+        if _media_foreground_busy(): return False
     staged_ok=paths["head"].exists() and (now-float(meta.get("preparedAt") or 0)<MEDIA_FILE_CACHE_TTL)
     if full_ok or staged_ok:
         meta["lastWantedAt"]=now; meta["lastAccess"]=now; _media_cache_save(meta)
@@ -8176,7 +8216,7 @@ def schedule_media_cache_prepare(media_url,event_id="",media_date="",priority=0,
         if key in MEDIA_FILE_CACHE_ACTIVE_STREAMS: return True
         if key in MEDIA_FILE_CACHE_JOBS: return True
         work_priority=MEDIA_PRIORITY.get(priority_class) or (MEDIA_PRIORITY["VISIBLE_SCORE"] if int(priority or 0)>=3 else (MEDIA_PRIORITY["NEARBY_SCORE"] if int(priority or 0)>=1 else MEDIA_PRIORITY["RECENT_FINAL"]))
-        fut=MEDIA_WORK_SCHEDULER.submit(f"stage:{key}",work_priority,_media_cache_prepare,media_url,event_id,media_date,priority)
+        fut=MEDIA_WORK_SCHEDULER.submit(f"stage:{key}",work_priority,_media_cache_prepare,media_url,event_id,media_date,priority,prefix_only)
         MEDIA_FILE_CACHE_JOBS[key]=fut
     return True
 

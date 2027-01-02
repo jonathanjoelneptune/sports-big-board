@@ -249,6 +249,9 @@ html[data-sbb-theme=light] :is(#sbbRoundupsDialog,#sbbChapterReview) {
 #sbbChapterReview label {line-height:1.5; cursor:pointer}
 #sbbChapterReview label input {height:22px; width:22px; margin:0 6px 0 0}
 #sbbChapterReview [data-video]:empty {display:none}
+#sbbChapterReview [data-choices] {display:flex; align-items:center; flex-wrap:wrap; gap:6px 16px}
+#sbbChapterReview [data-choices] small {flex-basis:100%; color:var(--ru-muted)}
+#sbbChapterReview [data-publisher] {display:flex; align-items:center; min-height:44px; color:var(--ru-accent); font-weight:650}
 #app-shell #recapCommentaryBtn.target-gold {background:#ffcf70!important; color:#18130c!important; border:0!important}
 #app-shell .now-playing-meta-row #currentLeague.gold-recap-badge {color:#ffcf70!important}
 html[data-sbb-theme="light"] #app-shell .now-playing-meta-row #currentLeague.gold-recap-badge {color:#835600!important}

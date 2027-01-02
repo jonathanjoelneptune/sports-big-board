@@ -97,5 +97,48 @@ function fixture(){
   }
   r.fail();r.env.manualPauseRequested=true;await flush();
   assert.deepEqual(r.tunes,[],'a pause cancels a queued skip');
+  const stalled=fixture();
+  Object.assign(stalled.session,{firstFrameAt:111,state:'buffering'});
+  stalled.fail();await stalled.finish();
+  assert.deepEqual(stalled.starts,['recap'],'confirmed midstream stall can use another proven asset');
+  const expired=fixture();
+  Object.assign(expired.session,{firstFrameAt:111,state:'playing'});
+  expired.env.nativeEl('A').error={code:4};
+  expired.fail();await expired.finish();
+  assert.deepEqual(expired.starts,['recap'],'an expired stream can fail after first frame');
+  for(const change of [s=>s.session.state='playing',s=>s.env.nativeEl('A').currentTime=3,s=>s.env.manualPauseRequested=true]){
+    const s=fixture();
+    Object.assign(s.session,{firstFrameAt:111,state:'buffering'});
+    s.fail();change(s);await s.finish();
+    assert.deepEqual(s.starts,[]);assert.deepEqual(s.marks,[],'cancel stale midstream recovery');
+  }
+  const pending=fixture(),env=pending.env;
+  env.configureSlotForItem('B',env.PROGRAM[1],false);
+  env.warming.B=true;
+  await env.SBB_PLAYBACK_CONTROLLER.tuneProgramIndex(1,{userInitiated:true});
+  assert.equal(env.activeSlot,'B');
+  assert.deepEqual(pending.loads,['other-game'],'adopt the exact pending request once');
+
+  const g=fixture(),e=g.env,stages=[];
+  Object.assign(e,{navigator:{connection:{}},backgroundWarmAllowed:()=>true,activePlaybackRunwaySeconds:()=>7,
+    STANDBY_ACTIVE_RUNWAY_SECONDS:5,standbyRejected:()=>false,isGamePlayed:()=>false,
+    sameGameProgramItem:(a,b)=>a.eventId===b.eventId,rawNativeMediaUrl:x=>x.mediaUrl,AbortSignal,
+    fetch:async(url,opts)=>stages.push({url,body:JSON.parse(opts.body)})});
+  g.session.state='playing';
+  e.PROGRAM.push({...primary,id:'later',mediaUrl:'later',eventId:'3',canonicalEventKey:'NHL:3'});
+  e.claimSlot('B',e.PROGRAM[1],'standby');
+  vm.runInContext(app.slice(app.indexOf('const nextProgramStage='),app.indexOf('function playbackFailureIsAssetSpecific')),e);
+  e.preflightUpcomingProgram();
+  e.videoReady.B=true;e.navigator.connection.saveData=true;e.preflightUpcomingProgram();
+  e.navigator.connection.saveData=false;e.activePlaybackRunwaySeconds=()=>1;e.preflightUpcomingProgram();
+  assert.equal(stages.length,0,'wait for exact proof, healthy active playback and unrestricted data');
+  e.activePlaybackRunwaySeconds=()=>7;
+  e.preflightUpcomingProgram();await flush();e.preflightUpcomingProgram();
+  assert.equal(stages.length,1);
+  assert.equal(stages[0].url,'/api/media/prepare');
+  assert.equal(stages[0].body.items.length,1);
+  assert.equal(stages[0].body.items[0].priorityClass,'NEXT_PROGRAM');
+  assert.equal(stages[0].body.items[0].url,'later');
+  assert.deepEqual(g.loads,[],'the second upcoming clip never creates another local decoder');
   console.log('PASS one exact-game fallback, muted proof, decoder reuse, no duplicate or stale recovery');
 })().catch(e=>{console.error(e);process.exitCode=1;});

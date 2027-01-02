@@ -7,7 +7,7 @@ fi
 
 echo "Sports Big Board v6.1.0 Canonical Slate Certification Shadow preflight"
 python3 tools/check_release_version.py
-for test in tests/test_*_v6119.py tests/test_*_v612[0-9].py tests/test_*_v613[01234567].py; do python3 "$test"; done
+for test in tests/test_*_v6119.py tests/test_*_v612[0-9].py tests/test_*_v613[012345678].py; do python3 "$test"; done
 python3 tests/test_gold_chapters.py
 python3 -m py_compile tools/certify_board.py
 node --check app.js
@@ -17,6 +17,7 @@ node --check ui/hosted-roundups.js
 node --check ui/chapter-review.js
 node tests/test_hosted_segments_v6136.js
 node cloud/github-pages/test_program_alternate.js
+node tests/test_playback_metrics_v6138.js
 node tests/test_architecture.js
 node tests/test_hosted_catalog_v6135.js
 node tests/test_hosted_playback_v6134.js
