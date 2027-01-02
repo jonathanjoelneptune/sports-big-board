@@ -258,6 +258,13 @@
     function fail(code){
       if(!live())return;
       PocketShows.rememberFailure(item,code);
+      // An on-device eligibility check can turn into an explicit refusal.
+      // Auto keeps that exact episode in this window. A manual embed test
+      // must still report the refusal rather than silently changing modes.
+      if(desktop&&item.id&&[101,150].includes(code)&&$('desktopMethod').value==='auto'){
+        showWindow(item);
+        return;
+      }
       release();
       if(item.id&&![100,101,150].includes(code)){
         unavailable(request,item,code,true);
