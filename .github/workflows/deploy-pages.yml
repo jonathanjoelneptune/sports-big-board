@@ -8,6 +8,9 @@ on:
     paths-ignore:
       # Desktop-only builds publish Windows ZIPs through their own workflow.
       - '.github/workflows/pocketreplay-desktop.yml'
+      - '.github/workflows/pocketreplay-launcher.yml'
+      - 'Start-PocketReplay.cmd'
+      - 'desktop/windows/sync_launcher.py'
       - 'desktop/windows/PocketReplay.Desktop/**'
       - 'desktop/windows/README.md'
       # Workflow-only maintenance must not re-run an active VM migration.

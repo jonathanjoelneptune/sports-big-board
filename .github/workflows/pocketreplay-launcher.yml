@@ -1,0 +1,92 @@
+name: PocketReplay Windows launcher
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Start-PocketReplay.cmd'
+      - 'desktop/windows/sync_launcher.py'
+      - 'desktop/windows/PocketReplay.Desktop/Updates.cs'
+      - '.github/workflows/pocketreplay-launcher.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  launch:
+    runs-on: windows-2025
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /Start-PocketReplay.cmd
+            /desktop/windows/sync_launcher.py
+            /desktop/windows/PocketReplay.Desktop/Updates.cs
+      - name: Verify the launcher matches the Desktop updater
+        shell: pwsh
+        run: python desktop/windows/sync_launcher.py --check
+      - name: Install and open the public Desktop release using only the launcher
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP "PocketReplay smoke $([guid]::NewGuid())"
+          $folder = New-Item -ItemType Directory -Path "$root\Copied Files" -Force
+          $env:POCKETREPLAY_NO_PAUSE = '1'
+          $env:LOCALAPPDATA = "$root\Local Data"
+          $env:WEBVIEW2_USER_DATA_FOLDER = "$root\WebView"
+          $updates = "$env:LOCALAPPDATA\PocketReplay\Desktop-0.7\Updates"
+          $cmd = (Copy-Item Start-PocketReplay.cmd $folder.FullName -PassThru).FullName
+          $launcher = Start-Process $env:ComSpec -ArgumentList ('/d /c call "' + $cmd + '" free') -WorkingDirectory $root -NoNewWindow -PassThru
+          if (!$launcher.WaitForExit(60000)) { $launcher.Kill($true); throw 'Launcher timed out' }
+          if ($launcher.ExitCode -ne 0) { throw "Launcher exited $($launcher.ExitCode)" }
+          $receipt = Get-Content -LiteralPath "$updates\active.txt"
+          if ($receipt[0] -notmatch '^([0-9]+\.[0-9]+\.[0-9]+)-[a-f0-9]{32}$') { throw 'Invalid release folder' }
+          $version = $Matches[1]
+          $install = Join-Path $updates $receipt[0]
+          $exe = Join-Path $install 'PocketReplay.exe'
+          $sha = (Get-FileHash "$install\package.zip" -Algorithm SHA256).Hash
+          if ($sha -ne $receipt[1] -or (Get-Item $exe).VersionInfo.FileVersion -ne "$version.0") { throw 'Installed package mismatch' }
+          Write-Host "PASS installed PocketReplay Desktop $version (SHA-256 $sha)"
+          $deadline = [DateTime]::UtcNow.AddSeconds(15)
+          do {
+            $player = Get-Process PocketReplay -ErrorAction SilentlyContinue |
+              Where-Object { $_.Path -eq $exe -and $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -like "PocketReplay Desktop*$version" } |
+              Select-Object -First 1
+            if ($player) { break }
+            Start-Sleep -Milliseconds 250
+          } while ([DateTime]::UtcNow -lt $deadline)
+          if (!$player) { throw 'The installed player did not open a window' }
+          Write-Host "PASS opened $($player.MainWindowTitle) from a path with spaces"
+          if (!$player.CloseMainWindow() -or !$player.WaitForExit(8000)) { $player.Kill($true); throw 'Player did not close cleanly' }
+      - name: Open the previously installed Desktop build with GitHub offline
+        shell: powershell
+        run: |
+          $root = Get-ChildItem -LiteralPath $env:RUNNER_TEMP -Directory -Filter 'PocketReplay smoke *' | Select-Object -First 1
+          $updates = Join-Path $root.FullName 'Local Data\PocketReplay\Desktop-0.7\Updates'
+          $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $root.FullName 'OfflineProfile'
+          $cmd = Join-Path $root.FullName 'Copied Files\Start-PocketReplay.cmd'
+          $release = (Get-Content -LiteralPath "$updates\active.txt")[0]
+          $exe = Join-Path $updates "$release\PocketReplay.exe"
+          # Use the same code and the verified live install, but an offline
+          # transport for this test only. The shipped launcher has no test switch.
+          $src = ([IO.File]::ReadAllText($cmd) -split '(?m)^::DesktopSource\r?$',2)[1]
+          $src += @'
+          namespace PocketReplay.Desktop {
+              public static class OfflineTest {
+                  public static void Run(string root) {
+                      Launcher.Start(root, "free", true, (uri,limit,token) => {
+                          throw new System.IO.IOException("Simulated outage");
+                      });
+                  }
+              }
+          }
+          '@
+          Add-Type -TypeDefinition $src -ReferencedAssemblies 'System.dll','System.Core.dll','System.IO.Compression.dll','System.Net.Http.dll','System.Web.Extensions.dll'
+          [PocketReplay.Desktop.OfflineTest]::Run($updates)
+          $cached = Get-Process PocketReplay -ErrorAction SilentlyContinue |
+            Where-Object { $_.Path -eq $exe -and $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+          if (!$cached) { throw 'No installed player after simulated outage' }
+          Write-Host 'PASS offline launch from the same installed executable'
+          if (!$cached.CloseMainWindow() -or !$cached.WaitForExit(8000)) { $cached.Kill($true); throw 'Cached player did not close' }

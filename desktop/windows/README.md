@@ -2,13 +2,17 @@
 
 ## PocketReplay Desktop
 
-Open [PocketReplay Desktop releases](https://github.com/jonathanjoelneptune/sports-big-board/releases?q=PocketReplay) and download the Windows x64 ZIP under **Assets**. Extract the entire archive into a new folder, then run **PocketReplay.exe**. Keep the DLLs and runtimes folder beside the executable.
+Double-click [Start-PocketReplay.cmd](../../Start-PocketReplay.cmd) in the repository root. If you do not use Git, open that file on GitHub and select **Download raw file**. The launcher works on its own. Keep it wherever you prefer and launch it as a normal Windows user.
 
-The [Desktop preview](PocketReplay.Desktop/README.md) keeps Shows in the player window. It is unsigned and uses Microsoft Edge WebView2. If you use 0.7.1 or earlier, extract 0.7.2 or later once and point your shortcut at its executable. After that, use the same shortcut. PocketReplay checks GitHub on launch and starts the newest verified Desktop release. If the check fails, the installed copy opens. Live scores and streaming still require an internet connection.
+It checks GitHub for the newest PocketReplay Desktop x64 release, including previews. It verifies the ZIP and release checksum, extracts the files and opens **PocketReplay.exe**. There is no manual ZIP or build step. On subsequent launches it reuses the installed copy unless a newer release is available. If GitHub is unavailable, it opens the last verified copy. The first installation and streaming require internet access.
+
+The launcher and Desktop share the update folder under %LOCALAPPDATA%\PocketReplay\Desktop-0.7 and retain your player profile. Keep using the same shortcut. For the Xeneon Edge, append `left`, `right` or `free` to the shortcut target to choose placement.
+
+The [Desktop preview](PocketReplay.Desktop/README.md) is unsigned and requires 64-bit Windows, .NET Framework 4.8 and Microsoft Edge WebView2. [Manual release downloads](https://github.com/jonathanjoelneptune/sports-big-board/releases?q=PocketReplay) remain available.
 
 ### Publishing a Desktop build
 
-Update the version in `PocketReplay.Desktop.csproj`, the manifest and the Desktop README together. The app URL and window title use the assembly version. Make sure the hosted player accepts the new Desktop version. Push the Desktop changes to `main`. The [Windows workflow](../../.github/workflows/pocketreplay-desktop.yml) tests the build, then publishes the ZIP and its SHA-256 checksum under a versioned pre-release. It leaves existing releases intact. If a network outage interrupts the playback check, rerun the failed job after service returns.
+If you change the shared updater, run `python desktop/windows/sync_launcher.py` to refresh the standalone command file. Update the version in `PocketReplay.Desktop.csproj`, the manifest and the Desktop README together. The app URL and window title use the assembly version. Make sure the hosted player accepts the new Desktop version. Push the Desktop changes to `main`. The [Windows workflow](../../.github/workflows/pocketreplay-desktop.yml) tests the build, then publishes the ZIP and its SHA-256 checksum under a versioned pre-release. It leaves existing releases intact. If a network outage interrupts the playback check, rerun the failed job after service returns.
 
 ## Classic launcher
 
