@@ -69,7 +69,22 @@
 .embedded #ticker { grid-row: 4 }
 .embedded .chrome {
   position: relative; grid-row: 3; height: auto; padding: 0; overflow: visible;
+  max-height: 100dvh;
   opacity: 1; background: var(--ink); border-top: 1px solid var(--line);
+}
+/* Pointer events inside a third-party frame stay there. Reserve a small
+   handle outside each edge of the picture so it stays fully interactive. */
+#wakeScores { grid-row: 1; align-self: start }
+#wakeControls { grid-row: 3; align-self: end }
+#desk.embedded.scores-idle:not(:has(dialog[open])) #wakeScores,
+#desk.embedded.clean:not(:has(dialog[open])) #wakeControls {
+  display: flex; grid-column: 1; width: 100%; min-height: 0; height: 12px;
+  border-radius: 0; background: var(--ink); outline-offset: -3px;
+}
+.wake::after { content: ""; width: 40px; height: 3px; border-radius: 4px; background: #96999b }
+@media(any-pointer:coarse) {
+  #desk.embedded.scores-idle:not(:has(dialog[open])) #wakeScores,
+  #desk.embedded.clean:not(:has(dialog[open])) #wakeControls { height: 24px }
 }
 .embedded .top, .embedded #count, .embedded #tag time { display: none }
 .embedded .bottom {

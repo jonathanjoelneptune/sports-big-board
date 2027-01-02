@@ -168,8 +168,33 @@ function slate(date){
     assert.equal(await $('.score-card').count(),13);
     assert.equal(await $('.score-card strong').count(),11,'live rows cannot acquire a recap');
     assert(!requests.some(p=>p.includes('game-center')));
-    await page.waitForFunction(()=>desk.classList.contains('clean')&&getComputedStyle(document.querySelector('.chrome')).opacity==='0',null,{timeout:2100});
+    const initialHeight=(await $('#desk > video').boundingBox()).height;
+    const waitForIdle=()=>page.waitForFunction(()=>desk.classList.contains('clean')&&
+      getComputedStyle(document.querySelector('.chrome')).opacity==='0'&&v.getBoundingClientRect().top<=16,
+      null,{timeout:2300});
+    await page.mouse.move(640,300);
+    await waitForIdle();
+    assert((await $('#desk > video').boundingBox()).height>initialHeight+60,'idle scores give space back to video');
+    assert.equal(await $('#scores').getAttribute('aria-pressed'),'true','auto-hide keeps Scores enabled');
+    assert(await page.evaluate(()=>!v.paused&&$('ticker').getBoundingClientRect().height>0&&
+      v.getBoundingClientRect().bottom<=$('ticker').getBoundingClientRect().top+1));
     await shot('clean');
+    // Hold still beyond the idle delay. Hover protects only the active panel.
+    await page.mouse.move(420,2);
+    await page.waitForFunction(()=>v.getBoundingClientRect().top>=80);
+    await page.mouse.move(420,40);
+    await page.waitForTimeout(1650);
+    assert(await page.evaluate(()=>v.getBoundingClientRect().top>=80&&
+      getComputedStyle($('ribbon')).opacity==='1'&&getComputedStyle(document.querySelector('.chrome')).opacity==='0'),
+      'hovering scores keeps only the score ribbon visible');
+    await page.mouse.move(300,630);
+    await $('#volume').hover();
+    await page.waitForTimeout(1650);
+    assert(await page.evaluate(()=>v.getBoundingClientRect().top<=16&&
+      getComputedStyle(document.querySelector('.chrome')).opacity==='1'&&$('volume').matches(':hover')),
+      'hovering playback controls keeps them usable while the ribbon retracts');
+    await page.mouse.move(640,300);
+    await waitForIdle();
     // Simulate the window focus events, including browser-reported frame
     // deltas. This tests our handling without simulating a real GPU workload.
     const sample=await page.evaluate(async()=>{
@@ -233,6 +258,9 @@ function slate(date){
     assert.equal(await $('#count').textContent(),'2 of 10');
     await page.keyboard.press('s');await page.keyboard.press('t');
     assert(await $('#ticker').isHidden()&&await $('#ribbon').isHidden());
+    await page.mouse.move(420,2);
+    assert(await $('#ribbon').isHidden()&&await $('#scores').getAttribute('aria-pressed')==='false',
+      'top edge never restores explicitly disabled scores');
     await page.keyboard.press('s');await page.keyboard.press('t');
     assert.equal(requests.filter(p=>p==='/api/ticker/edition').length,1);
     await $('#league').selectOption('NBA');

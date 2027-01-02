@@ -17,7 +17,7 @@ function shiftDay(date,offset){
   return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 }
 const pretty=date=>new Date(date+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
-let games=[],rows=[],pos=-1,idle,loading=false,serial=0,watchdog,requested=null,requestId=0,rowsDate='',refreshTimer,selectedByUser=false;
+let games=[],rows=[],pos=-1,loading=false,serial=0,watchdog,requested=null,requestId=0,rowsDate='',refreshTimer,selectedByUser=false;
 function directURL(value){
   try{
     const u=new URL(value);
@@ -418,16 +418,51 @@ function preference(key,fallback){
 function save(key,value){
   try{localStorage.setItem('pocket.'+key,String(value))}catch(_){}
 }
-let dragging=false,tabbing=false,touchWake=false;
-function reveal(){
-  if(desk.classList.contains('clean')){desk.classList.remove('clean');clock()}
-  clearTimeout(idle);
-  if(paused()||loading||dragging||desk.classList.contains('embedded')||desk.querySelector('dialog[open]'))return;
-  idle=setTimeout(()=>{
-    if(tabbing&&desk.querySelector('.chrome :focus'))return;
-    if(!paused()&&!loading&&!dragging&&!desk.querySelector('dialog[open]'))desk.classList.add('clean');
-  },1200);
+let dragging=false,tabbing=false,touchWake=false,mouseActive=false;
+const controls=desk.querySelector('.chrome'),transport=desk.querySelector('.transport');
+const idleTimers=new Map();
+function canFade(){
+  return (!paused()||desk.classList.contains('watch-pane'))&&!loading&&!$('notice').textContent&&$('showActions').hidden&&
+    !desk.querySelector('dialog[open]');
 }
+function armFade(panel){
+  clearTimeout(idleTimers.get(panel));
+  if(panel.hidden||!canFade())return;
+  const scores=panel===ribbon;
+  idleTimers.set(panel,setTimeout(()=>{
+    if(!canFade()||panel.hidden||(!scores&&dragging))return;
+    if(tabbing&&panel.contains(document.activeElement))return;
+    // For direct video the chrome fills the picture. Only the transport
+    // and its buttons count as hovering over the controls.
+    const hit=scores||desk.classList.contains('embedded')?panel:transport;
+    if(mouseActive&&(hit.matches(':hover')||!scores&&controls.querySelector('button:hover')))return;
+    desk.classList.add(scores?'scores-idle':'clean');
+  },1200));
+}
+function reveal(only){
+  if(only!==ribbon){
+    if(desk.classList.contains('clean')){desk.classList.remove('clean');clock()}
+    armFade(controls);
+  }
+  if(only!==controls){
+    if(desk.classList.contains('scores-idle'))desk.classList.remove('scores-idle');
+    armFade(ribbon);
+  }
+}
+for(const [handle,panel] of [[$('wakeScores'),ribbon],[$('wakeControls'),controls]]){
+  handle.onpointerenter=e=>{
+    if(e.pointerType==='mouse'){mouseActive=true;reveal(panel)}
+  };
+  handle.onclick=e=>{
+    reveal(panel);
+    if(!e.detail){
+      tabbing=true;
+      (panel===ribbon?cards:desk.classList.contains('watch-pane')?$('returnGame'):$('play')).focus({preventScroll:true});
+    }
+  };
+  panel.onpointerleave=()=>armFade(panel);
+}
+transport.onpointerleave=()=>armFade(controls);
 function setPanel(panel,button,shown){
   panel.hidden=!shown;
   button.setAttribute('aria-pressed',String(shown));
@@ -501,7 +536,7 @@ function setAudio(value){
   if(value>0){loudness=value;v.volume=value/100;save('volume',value)}
   v.muted=!value;
   stage()?.setAudio(v.volume,v.muted);
-  audioUI();reveal();
+  audioUI();reveal(controls);
 }
 v.volume=loudness/100;
 v.muted=true;
@@ -748,20 +783,30 @@ for(const button of document.querySelectorAll('[data-days]'))
   button.onclick=()=>loadDay(shiftDay(rowsDate||day(),Number(button.dataset.days)));
 document.onvisibilitychange=()=>{syncCalendar();if(!document.hidden)tickClock()};
 range.oninput=()=>{
-  if(stage()){stage().seek(+range.value);reveal();return}
+  if(stage()){stage().seek(+range.value);reveal(controls);return}
   if(boundary||!$('finish').hidden){cancelBoundary();$('notice').textContent=''}
   if(v.readyState)v.currentTime=+range.value;
-  reveal();
+  reveal(controls);
 };
 desk.addEventListener('pointerdown',e=>{
   tabbing=false;
-  touchWake=e.pointerType==='touch'&&desk.classList.contains('clean');
+  mouseActive=e.pointerType==='mouse';
+  touchWake=e.pointerType==='touch'&&(desk.classList.contains('clean')||
+    desk.classList.contains('scores-idle')&&e.clientY<48);
   if(e.target===range||e.target===volume)dragging=true;
-  if(e.pointerType!=='touch'||dragging)reveal();
+  if(e.pointerType!=='touch'||dragging)reveal(ribbon.contains(e.target)?ribbon:controls);
 });
-document.onpointerup=document.onpointercancel=()=>{if(dragging){dragging=false;reveal()}};
-desk.onpointermove=e=>{if(e.pointerType!=='touch')reveal()};
-desk.onfocusin=reveal;
+document.onpointerup=document.onpointercancel=()=>{if(dragging){dragging=false;reveal(controls)}};
+desk.onpointermove=e=>{
+  if(e.pointerType==='touch'||e.target.closest('dialog'))return;
+  mouseActive=true;
+  const top=!ribbon.hidden&&!dragging&&(ribbon.contains(e.target)||e.clientY<=20);
+  reveal(top?ribbon:controls);
+};
+desk.onfocusin=e=>{
+  if(ribbon.contains(e.target))reveal(ribbon);
+  else if(controls.contains(e.target))reveal(controls);
+};
 desk.onclick=e=>{
   // The control may have replaced its icon while handling the click.
   // Use the original path so that click never toggles playback a second time.
@@ -798,6 +843,8 @@ let awaySample=null;
 function nativeVideo(){return stage()?stage().video:v}
 function sampleAway(){
   scheduleRefresh();
+  mouseActive=false;
+  armFade(ribbon);armFade(controls);
   awaySample=null;
   const video=nativeVideo();
   if(document.hidden||!video||video.paused||!video.getVideoPlaybackQuality)return;

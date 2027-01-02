@@ -116,7 +116,17 @@ h1 span { font-size: .78em; font-weight: 450; color: #dfdfdf; letter-spacing: -.
   background: var(--ink);
   color: var(--text);
 }
-#ribbon { grid-row: 1; height: 5.75rem; border-bottom: 1px solid var(--line) }
+#ribbon {
+  grid-row: 1; grid-column: 1; height: 5.75rem; border-bottom: 1px solid var(--line);
+  max-height: 5.75rem; transition: opacity 130ms ease-out;
+}
+/* Leave the preference and the scroll position intact while the picture expands. */
+#desk.scores-idle #ribbon, #desk.embedded.clean .chrome {
+  opacity: 0; pointer-events: none; visibility: hidden; overflow: clip;
+  min-height: 0; max-height: 0; border-width: 0;
+  transition: opacity 130ms ease-out, visibility 0s 130ms, max-height 0s 130ms;
+}
+.wake { display: none }
 #ticker { grid-row: 3; border-top: 1px solid var(--line); --sbb-ticker-height: 44px }
 #ribbon[hidden], #ticker[hidden] { display: none }
 #ribbon :focus-visible, #ticker :focus-visible { outline-offset: -3px }
@@ -342,7 +352,7 @@ h3 { background: var(--ink); color: var(--soft); font-size: .875rem; letter-spac
   .top, .bottom { padding-block: 4px }
 }
 @media(prefers-reduced-motion: reduce) {
-  .chrome { transition: none }
+  .chrome, #ribbon, #desk.scores-idle #ribbon, #desk.embedded.clean .chrome { transition: none }
   #tickerMotion { display: none }
   #ticker #keyInfoTrack { overflow-x: auto!important; scrollbar-width: thin }
   #keyInfoTrack .sbb-sports-ticker-prefix { display: none!important }

@@ -68,7 +68,7 @@ function installYouTube(){
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.SBB_CHROME||undefined});
   try{
-    const page=await browser.newPage({viewport:{width:1280,height:680},timezoneId:'America/Los_Angeles'});
+    const page=await browser.newPage({viewport:{width:1280,height:680},timezoneId:'America/Los_Angeles',hasTouch:true});
     const errors=[],lookups=[],popups=[],mediaRequests=[],embeds=[];
     const studio='https://espnmedia-cdn.akamaized.net/espn/media/test/firsttake.mp4';
     let directAvailable=false,feeds=0,failStudio=false;
@@ -252,6 +252,15 @@ function installYouTube(){
         await page.evaluate(token=>hostReply('state|'+token+'|failed'),previous);
         assert(await $('#showActions').isHidden(),'stale failures cannot interrupt a newer episode');
       }
+      if(method==='watch'&&await page.evaluate(()=>PocketDesktop.version==='0.7.4')){
+        const before=(await $('#show-stage').boundingBox()).height;
+        await page.mouse.move(600,280);
+        await page.waitForFunction(h=>$('show-stage').clientHeight>h+110,before);
+        await box(id);
+        await $('#wakeControls').tap();
+        await $('#returnGame').waitFor();
+        await box(id);
+      }
       await noEscape();
       await page.setViewportSize({width:1024,height:544});
       await box(id);
@@ -415,6 +424,41 @@ function installYouTube(){
     await page.waitForFunction(()=>mockPlayer.state===1);
     await page.evaluate(()=>{mockPlayer.time=216});
     await page.waitForFunction(()=>$('show-stage').dataset.playback==='playing');
+    // Mouse movement inside a YouTube frame never reaches the parent.
+    // Both bars must give back their own space and stay independently reachable.
+    const frame=$('#tube iframe'),frameBefore=await frame.getAttribute('id');
+    const heightBefore=(await frame.boundingBox()).height;
+    const idlePicture=()=>page.waitForFunction(()=>!$('ribbon').offsetHeight&&
+      document.querySelector('.chrome').offsetHeight<=1&&$('wakeControls').offsetHeight>0&&
+      $('wakeScores').offsetHeight>0,null,{timeout:2600});
+    await page.mouse.move(650,280);
+    await idlePicture();
+    assert((await frame.boundingBox()).height>heightBefore+110);
+    assert.equal(await $('#scores').getAttribute('aria-pressed'),'true');
+    assert(await $('#ticker').isVisible());
+    await page.mouse.move(420,4);
+    await page.waitForTimeout(1550);
+    assert(await $('#ribbon').isVisible()&&await $('#play').isHidden());
+    await page.mouse.move(650,280);
+    const edge=await $('#wakeControls').boundingBox();
+    await page.mouse.move(640,edge.y+edge.height/2);
+    await $('#volume').hover();
+    await page.waitForTimeout(1550);
+    assert(await $('#play').isVisible()&&await $('#ribbon').isHidden());
+    await page.evaluate(()=>{mockPlayer.time=217});
+    await page.mouse.move(650,280);
+    await idlePicture();
+    await $('#wakeControls').tap();
+    await $('#play').tap();
+    await page.waitForTimeout(1450);
+    assert(await $('#play').isVisible()&&await page.evaluate(()=>mockPlayer.state===2));
+    await $('#play').tap();
+    await page.evaluate(()=>{mockPlayer.time=218});
+    await idlePicture();
+    await $('#wakeScores').tap();
+    assert(await $('#ribbon').isVisible());
+    assert.equal(await frame.getAttribute('id'),frameBefore);
+    assert.equal(await page.evaluate(()=>mockPlayer.state),1);
     await page.evaluate(()=>{mockPlayer.time=396});
     await page.waitForFunction(()=>mockPlayer.closed&&!$('browsePrograms').hidden);
     assert.deepEqual(await page.evaluate(d=>[...watchedSet(d)].filter(v=>v.startsWith('show:')),date),['show:'+id+'@195-396']);

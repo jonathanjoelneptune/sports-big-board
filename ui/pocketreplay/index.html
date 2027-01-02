@@ -7,8 +7,8 @@
   <link rel="manifest" href="manifest.json?v=0.3.0">
   <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCI+PHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjQwIiByeD0iOCIgZmlsbD0iIzEwMTIxNCIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDQgNikiIGZpbGw9IiNmZjc3NGEiIGQ9Ik0wIDI1IDggM2g1TDUgMjV6bTkgMEwxNyAzbDE1IDExeiIvPjwvc3ZnPg==">
   <meta name="theme-color" content="#101214">
-  <link rel="stylesheet" href="player.css?v=0.7.5">
-  <link rel="stylesheet" href="shows.css?v=0.7.6">
+  <link rel="stylesheet" href="player.css?v=0.7.7">
+  <link rel="stylesheet" href="shows.css?v=0.7.7">
   <link rel="stylesheet" href="details.css?v=0.3.0">
 </head>
 <body>
@@ -19,6 +19,7 @@
     <video id="showVideo" playsinline preload="none" aria-label="Show"></video>
     <div id="tube" hidden></div>
   </div>
+  <button class="wake" id="wakeScores" aria-label="Show score ribbon" aria-controls="ribbon"></button>
   <section id="ribbon" aria-label="Score ribbon" hidden>
     <div class="filters">
       <div class="ribbon-calendar">
@@ -32,6 +33,7 @@
     <div id="cards" tabindex="0" role="region" aria-label="Game scores"></div>
     <button id="later" aria-label="Scroll scores right"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
   </section>
+  <button class="wake" id="wakeControls" aria-label="Show playback controls"></button>
   <div class="chrome">
     <header class="top">
       <div class="brand">
@@ -133,13 +135,13 @@
 <script src="../../api-runtime.js"></script>
 <script src="../../architecture/game-center-contract.js?v=0.3.0" data-skip-prewarm></script>
 <script src="../../architecture/game-center-linescore.js?v=0.3.0"></script>
-<script src="player.js?v=0.7.6"></script>
+<script src="player.js?v=0.7.7"></script>
 <script src="../../architecture/hosted-catalog.js?v=0.7.5"></script>
 <script src="../chapter-review.js?v=5.5.0"></script>
 <script src="youtube.js?v=0.7.5"></script>
 <script src="show-window.js?v=0.6.0"></script>
 <script src="desktop.js?v=0.7.4"></script>
-<script src="program-player.js?v=0.7.6"></script>
+<script src="program-player.js?v=0.7.7"></script>
 <script src="espn.js?v=0.7.1"></script>
 <script src="shows.js?v=0.7.6"></script>
 <script src="details.js?v=0.3.1"></script>

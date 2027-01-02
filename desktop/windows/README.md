@@ -40,6 +40,8 @@ The launcher uses Windows PowerShell to measure the visible frame at the display
 
 **Scores** and **Ticker** switch independently. Hide both for the largest picture. In **Scores** or **Games**, choose a league and select a playable matchup to start a queue for that league and date. Changing the filter or date alone keeps the current video playing.
 
+During playback, scores and controls fade independently after 1.2 seconds. Hover over a bar to keep it open. Move to the top for scores or the bottom for controls. On embedded video, tap the thin handles above and below the picture. Press **Tab** to bring back the controls with the keyboard. The ticker stays visible until you turn it off.
+
 Use the bar chart beside any game to open its box score, player and team stats, and plays. Coverage varies by provider. **Shows** opens studio programs, commentary and top plays in PocketReplay. Select **Return to game** to resume the paused recap. The player skips watched items automatically. Select a watched item to replay it.
 
 PocketReplay automatically chooses the matching NBA Nightly Recap chapter for a final NBA game when available. This works at startup, from a score and as the queue advances. **Regular recap** switches to the same game's standard video. PocketReplay also tries that video if the chapter cannot start. Select **Nightly** or **Gold** to watch just the chapter outside the queue. **Gold** marks verified playback and narration.

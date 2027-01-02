@@ -324,6 +324,7 @@
     alternate.textContent=privacy?'Try standard player':'Try alternate player';
     watchLink(source);
     actions.hidden=false;
+    reveal();
   }
   function complete(){
     if(!source)return;
@@ -414,6 +415,7 @@
           surface.dataset.playback='playing';
           actions.hidden=true;
           notice.textContent='';
+          reveal();
         },
         onSlow({code,loaded,advanced,clock,secondsWithoutProgress,loads,playRequested}){
           if(!live())return;
