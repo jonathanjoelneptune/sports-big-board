@@ -27,6 +27,14 @@ window.YT={Player:class {
     queueMicrotask(()=>events.onReady({target:this}));
   }
   change(data){this.state=data;this.events.onStateChange({target:this,data})}
+  loadVideoById(request){
+    this.requests??=[];
+    this.requests.push({...request,muted:this.muted});
+    this.id=request.videoId;
+    this.time=request.startSeconds;
+    this.playVideo();
+  }
+  getVideoLoadedFraction(){return window.loadedFraction||0}
   playVideo(){
     if(window.slowOnce){window.slowOnce=false;this.change(3);return}
     if(this.id.startsWith('failed'))this.events.onError({target:this,data:101});
@@ -81,6 +89,8 @@ function slate(date){
     const shot=async name=>{if(process.env.SHOTS)await page.screenshot({path:path.join(process.env.SHOTS,name+'.png')})};
     page.on('pageerror',error=>{errors.push(error.message);console.error(error.message)});
     page.setDefaultTimeout(5000);
+    await page.context().route('https://www.youtube.com/watch?*',route=>
+      route.fulfill({contentType:'text/html',body:'<title>Official watch page fixture</title>'}));
     await page.route('**/*',async route=>{
       const url=new URL(route.request().url()), p=url.pathname;
       if(url.href.startsWith(base)){
@@ -90,7 +100,7 @@ function slate(date){
       }
       const json=data=>route.fulfill({json:data,headers});
       if(url.href==='https://www.youtube.com/iframe_api')return route.fulfill({contentType:'application/javascript',body:iframeApi});
-      if(url.hostname==='www.youtube.com'&&p.startsWith('/embed/'))return route.fulfill({contentType:'text/html',body:'<body>Player</body>'});
+      if(['www.youtube.com','www.youtube-nocookie.com'].includes(url.hostname)&&p.startsWith('/embed/'))return route.fulfill({contentType:'text/html',body:'<body>Player</body>'});
       if(url.hostname==='video.test')return route.fulfill({headers,contentType:'video/webm',body:quickEnd?short:media});
       if(!p.startsWith('/api/'))return route.abort();
       requests.push(p);
@@ -118,7 +128,7 @@ function slate(date){
             chapters:[{...clip,startSeconds:5,endSeconds:25}]},
           {...episode,youtubeId:'anothergame',title:'Unrelated',program:'Same league',
             chapters:[{...clip,eventId:'2',canonicalEventKey:'NBA:2',away:'Celtics',home:'Bulls',startSeconds:3,endSeconds:23}]},
-          {...episode,youtubeId:'reserve0001',title:'Other program',program:'Other network',
+          {...episode,youtubeId:'reserve0001',title:'Other program',program:'NBA Nightly Recap',
             chapters:[{...clip,startSeconds:15,endSeconds:35}]}
         ]});
       }
@@ -320,7 +330,22 @@ function slate(date){
     assert.equal(await $('#show-list a').count(),0,'no direct handoff from a show row');
     await shot('shows');
 
-    await showRow('Blocked studio').click();
+    const geometry=await page.evaluate(()=>[1,1.25].flatMap(dpi=>[0,1].map(side=>{
+      const screen={width:2560/dpi,height:720/dpi,availLeft:-2560/dpi,availTop:0,availHeight:680/dpi};
+      return PocketShowWindow.bounds({screen,screenX:screen.availLeft+side*1280/dpi-8,
+        screenY:0,outerWidth:1280/dpi+16,outerHeight:680/dpi,devicePixelRatio:dpi});
+    })));
+    assert.deepEqual(geometry.map(x=>[x.left,x.width,x.height]),[
+      [-2560,1280,680],[-1280,1280,680],[-2048,1024,544],[-1024,1024,544]]);
+    assert.equal(await page.evaluate(()=>PocketShowWindow.url('https://wrong.test',0)),'');
+    const watchPopup=async(label,expected)=>{
+      const [popup]=await Promise.all([page.waitForEvent('popup'),showRow(label).click()]);
+      await popup.waitForURL(expected);
+      assert(await popup.evaluate(()=>window.opener===null&&window.top===window.self));
+      assert(await page.evaluate(()=>v.paused&&!queue.open&&!document.querySelector('#tube iframe')));
+      await popup.close();
+    };
+    await watchPopup('Blocked studio','https://www.youtube.com/watch?v=unavailable');
     await $('#showActions a').waitFor();
     assert.match(await $('#showActions a').getAttribute('href'),/v=unavailable/);
     assert.equal(await $('#tube iframe').count(),0);
@@ -359,31 +384,59 @@ function slate(date){
 
     await openShows();
     await showRow('Failed studio').click();
-    await $('#retryShow').waitFor();
     await $('#showActions a').waitFor();
+    assert(await $('#switchPlayer').isHidden()&&await $('#retryShow').isHidden());
     assert.match(await $('#showActions a').getAttribute('href'),/v=failed00001/);
     assert(await page.evaluate(()=>players.at(-1).id==='failed00001'&&players.at(-1).closed));
     await returnGame();
 
-    // A slow provider must not hold up a verified same-game recap.
-    await openShows();
-    await click('[data-show-kind="commentary"]');
-    await page.evaluate(()=>{window.slowOnce=true});
-    await showRow('Other network').click();
-    await $('#instead').waitFor({timeout:8500});
-    assert.equal(await $('#instead').innerText(),'Play game recap instead');
-    assert(await $('#tube iframe').isVisible()&&await $('#showActions a').isHidden());
-    await page.evaluate(()=>players.at(-1).change(1));
-    await $('#instead').waitFor({state:'hidden'});
-    await returnGame();
-
-    // A provider refusal must pick only another chapter for this matchup,
-    // applying the replacement's own bounds to both sets of controls.
+    // A refusal cannot quietly replace the selected show with different
+    // coverage of this matchup, or a generic game recap.
     await openShows();
     await click('[data-show-kind="commentary"]');
     await showRow('First network').click();
+    await $('#showActions a').waitFor();
+    assert(await page.evaluate(()=>players.at(-1).id==='failedchap1'&&players.at(-1).closed));
+    assert(await $('#switchPlayer').isHidden());
+    assert.equal(await $('#showActions').getByText(/game recap instead/i).count(),0);
+    await returnGame();
+
+    await openShows();
+    await click('[data-show-kind="nightly"]');
+    await $('#show-list .nightly[open]').waitFor();
+    assert.equal(await $('#show-list .nightly[open] button').count(),2);
+    await shot('nightly');
+    await click('#windowMode');
+    await watchPopup('Spurs vs Nuggets','https://www.youtube.com/watch?v=reserve0001&t=15s');
+    assert.deepEqual(await page.evaluate(()=>[...watchedSet('2026-12-31')].filter(id=>id.startsWith('show:'))),[]);
+    await returnGame();
+    await openShows();
+    await click('#windowMode');
+    await page.evaluate(()=>{window.slowOnce=true});
+    await showRow('Spurs vs Nuggets').click();
+    await page.waitForFunction(()=>players.at(-1).state===3);
+    const attempts=await page.evaluate(()=>players.length);
+    await $('#retryShow').waitFor({timeout:13000});
+    assert(await $('#tube iframe').isVisible());
+    assert.match(await $('#notice').innerText(),/no video data/i);
+    await click('#retryShow');
     await page.waitForFunction(()=>players.at(-1).id==='reserve0001'&&players.at(-1).state===1);
-    assert.equal(await page.evaluate(()=>players.at(-2).id),'failedchap1');
+    assert.equal(await page.evaluate(()=>players.length),attempts);
+    const load={videoId:'reserve0001',startSeconds:15,endSeconds:35,muted:true};
+    assert.deepEqual(await page.evaluate(()=>players.at(-1).requests),[load,load]);
+    await page.evaluate(()=>{players.at(-1).time=15.5});
+    await page.waitForFunction(()=>$('show-stage').dataset.playback==='playing');
+    assert(await $('#showActions').isHidden());
+    await returnGame();
+
+    // A stalled player may also enter state 1 without advancing its clock.
+    await openShows();
+    await showRow('Spurs vs Nuggets').click();
+    await $('#switchPlayer').waitFor({timeout:13000});
+    await click('#switchPlayer');
+    await page.waitForFunction(()=>players.at(-2).closed&&players.at(-1).state===1);
+    assert.equal(new URL(await $('#tube iframe').getAttribute('src')).hostname,'www.youtube-nocookie.com');
+    assert.deepEqual(await page.evaluate(()=>players.at(-1).requests),[load]);
     const embed=new URL(await $('#tube iframe').getAttribute('src'));
     assert.equal(embed.searchParams.get('start'),'15');
     assert.equal(embed.searchParams.get('end'),'35');
@@ -392,11 +445,15 @@ function slate(date){
     assert.equal(await page.evaluate(()=>players.at(-1).time),21);
     await page.evaluate(()=>{players.at(-1).time=1});
     await page.waitForFunction(()=>players.at(-1).time===15);
+    await page.evaluate(()=>{players.at(-1).time=16});
+    await page.waitForFunction(()=>PocketStage.time===1);
+    await page.evaluate(()=>{players.at(-1).time=16.5});
+    await page.waitForFunction(()=>$('show-stage').dataset.playback==='playing');
     await page.evaluate(()=>{players.at(-1).time=22});
     await page.waitForFunction(()=>$('show-stage').dataset.playback==='playing');
     await page.evaluate(()=>{players.at(-1).time=35});
-    await page.waitForFunction(()=>players.at(-1).id==='anothergame'&&players.at(-1).state===1);
-    assert(await page.evaluate(()=>players.at(-2).id==='reserve0001'&&players.at(-2).closed));
+    await page.waitForFunction(()=>players.at(-1).id==='reserve0001'&&players.at(-1).closed);
+    assert(await $('#browsePrograms').isVisible());
     assert.deepEqual(await page.evaluate(()=>[...watchedSet('2026-12-31')].filter(id=>id.startsWith('show:'))),
       ['show:reserve0001@15-35'],'record only the completed replacement');
     await returnGame();

@@ -26,7 +26,15 @@ The launcher uses Windows PowerShell to measure the visible frame at the display
 
 Use the bar chart beside any game to open its box score, player and team stats, and plays. Games without a direct recap open stats when selected. Coverage varies by provider. **Shows** opens studio programs, commentary and top plays in PocketReplay. Select **Return to game** to resume the paused recap. The player skips watched items automatically. Select a watched item to replay it. Gold marks reviewed commentary. Other programs can still play when the publisher allows it.
 
-If a publisher refuses playback, PocketReplay looks for another approved source for the same program or game. A regular game recap or daily roundup is a separate choice. Opening YouTube always takes an explicit click.
+## Watching the original show
+
+Open **Shows → NBA Nightly**. Expand a date to watch the full NBA Nightly Recap or jump to a game's timestamp. The in-app queue for a game selection follows the chapters of that broadcast. Ordinary game highlights stay in Games.
+
+If the embedded video stalls, **Retry show** loads the same episode and chapter again in the existing player. **Try alternate player** uses [YouTube’s privacy-enhanced embed](https://support.google.com/youtube/answer/171780). It is only available when embedding is allowed.
+
+**Show window** uses the normal YouTube watch page in a separate browser window. Turn it on before choosing an episode to use this mode for the session. Rows marked **YouTube window** open there directly. If the browser blocks the window, allow pop-ups for PocketReplay and select **Open show window**. PocketReplay requests the same position and size as the player, including its half of the Xeneon Edge. Your browser controls actual placement.
+
+The watch page uses YouTube's controls and may require a click to play. It starts at the chosen timestamp and can continue past the end of a game. PocketReplay cannot read the watch page's progress, so a handoff never marks a show watched. Close the window with **Alt + F4** to return to PocketReplay, then select **Return to game** to resume your game.
 
 ## Watching while gaming
 

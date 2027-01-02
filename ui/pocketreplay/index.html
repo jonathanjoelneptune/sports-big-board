@@ -8,7 +8,7 @@
   <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCI+PHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjQwIiByeD0iOCIgZmlsbD0iIzEwMTIxNCIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDQgNikiIGZpbGw9IiNmZjc3NGEiIGQ9Ik0wIDI1IDggM2g1TDUgMjV6bTkgMEwxNyAzbDE1IDExeiIvPjwvc3ZnPg==">
   <meta name="theme-color" content="#101214">
   <link rel="stylesheet" href="player.css?v=0.5.0">
-  <link rel="stylesheet" href="shows.css?v=0.5.1">
+  <link rel="stylesheet" href="shows.css?v=0.6.0">
   <link rel="stylesheet" href="details.css?v=0.3.0">
 </head>
 <body>
@@ -42,9 +42,11 @@
     <div class="feedback">
       <div id="notice" role="status"></div>
       <div id="showActions" hidden>
-        <button id="retryShow">Retry</button>
+        <button id="retryShow">Retry show</button>
+        <button id="openShowWindow" hidden>Open show window</button>
         <button id="otherShow">Next show</button>
-        <button id="instead" hidden></button>
+        <button id="switchPlayer" hidden>Try alternate player</button>
+        <button id="browsePrograms" hidden>Browse shows</button>
         <a target="_blank" rel="noopener noreferrer" hidden>Open on YouTube</a>
       </div>
       <div id="finish" hidden>
@@ -130,9 +132,10 @@
 <script src="../../architecture/game-center-linescore.js?v=0.3.0"></script>
 <script src="player.js?v=0.5.0"></script>
 <script src="../../architecture/hosted-catalog.js?v=0.4.0"></script>
-<script src="youtube.js?v=0.5.0"></script>
-<script src="program-player.js?v=0.5.1"></script>
-<script src="shows.js?v=0.5.0"></script>
+<script src="youtube.js?v=0.6.0"></script>
+<script src="show-window.js?v=0.6.0"></script>
+<script src="program-player.js?v=0.6.0"></script>
+<script src="shows.js?v=0.6.0"></script>
 <script src="details.js?v=0.3.1"></script>
 <script src="../../architecture/key-info-current-v520.js?v=0.4.0" data-ticker-file="../../data/sports-ticker.json"></script>
 </body>

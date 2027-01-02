@@ -6,17 +6,27 @@
   root.innerHTML=`
     <div id="show-kinds" role="group" aria-label="Programming">
       <button data-show-kind="studio">Studio</button>
+      <button data-show-kind="nightly">NBA Nightly</button>
       <button data-show-kind="commentary">Commentary</button>
       <button data-show-kind="top">Top plays</button>
     </div>
     <div id="show-browser">
-      <div id="show-notice"><p role="status"></p><button hidden>Retry</button></div>
+      <div id="show-notice"><p role="status"></p><button id="reloadShows" hidden>Retry</button>
+        <button id="windowMode" aria-pressed="false" title="Open the official YouTube page in a separate window for this session">Show window</button></div>
       <div id="show-list"></div>
     </div>`;
   const list=$('show-list'),status=root.querySelector('[role=status]');
-  const retry=root.querySelector('#show-notice button'),filters=root.querySelectorAll('[data-show-kind]');
-  const topCache=new Map(),decisions=new Map(),failed=new Map();
+  const retry=$('reloadShows'),mode=$('windowMode'),filters=root.querySelectorAll('[data-show-kind]');
+  const topCache=new Map(),decisions=new Map(),failed=new Map(),removed=new Map();
   let kind='studio',controller;
+  // Only a deliberate row click opens a first-party watch window. Never
+  // spawn a window from an auto-advance, an API callback or a timer.
+  const usesWindow=item=>!!item.id&&(mode.getAttribute('aria-pressed')==='true'||
+    item.episode?.playback?.status==='blocked'||failed.get(item.id)>Date.now());
+  mode.onclick=()=>{
+    mode.setAttribute('aria-pressed',String(mode.getAttribute('aria-pressed')!=='true'));
+    load();
+  };
   const youtube=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{11}$/.test(id);
   function identify(item){
     const url=item.url&&new URL(item.url);
@@ -30,7 +40,7 @@
     return ['eligible','device'].includes(value?.status)&&start<=now&&now<end&&end-start<=86400000;
   }
   function allowed(item){
-    if(failed.get(item.physical)>Date.now())return false;
+    if(failed.get(item.physical)>Date.now()||removed.get(item.physical)>Date.now())return false;
     if(item.id&&decisions.has(item.id)&&!permitted(decisions.get(item.id)))return false;
     if(!item.episode)return item.until>Date.now();
     return permitted(item.episode.playback)&&(!item.clip||permitted(item.clip.playback));
@@ -40,7 +50,7 @@
     const shows=[];
     for(const episode of data.episodes){
       const id=episode.youtubeId;
-      if(!youtube(id))continue;
+      if(!youtube(id)||removed.get(id)>Date.now())continue;
       decisions.set(id,episode.playback);
       if(episode.playback?.status==='revoked')continue;
       const base={episode,id,source:episode.program||episode.source,kind:section};
@@ -71,12 +81,12 @@
          row.hostedChapter||row.embedBlocked||row.revoked||row.disabled)continue;
       if(roundup){
         if(row.mediaScope!=='DAY_LEAGUE'||row.collectionPeriodKey!==date||
-          !['TOP_PLAYS','BEST_GOALS','BEST_SAVES','DAILY_RECAP'].includes(row.collectionKind))continue;
+          !['TOP_PLAYS','BEST_GOALS','BEST_SAVES'].includes(row.collectionKind))continue;
       }else if(row.topPlaysDate!==date)continue;
       const id=row.youtubeId,url=id?'':directURL(row.mediaUrl);
-      if(!youtube(id)&&!url)continue;
+      if(removed.get(id)>Date.now()||!youtube(id)&&!url)continue;
       const collection=roundup?row.collectionKind:'TOP_PLAYS';
-      items.push(identify({id,url,date,roundup,collection,kind:collection==='DAILY_RECAP'?'daily':'top',
+      items.push(identify({id,url,date,roundup,collection,kind:'top',
         until:row.verifiedUntil?Math.min(until,Date.parse(row.verifiedUntil)):until,
         title:row.title||'Top plays',league:row.competitionId||row.league,
         source:row.sourceLabel||row.source,seconds:row.durationSeconds||row.duration}));
@@ -106,40 +116,63 @@
       items=sources.flatMap(r=>r.value||[]).filter(other=>other.collection===item.collection&&
         other.league===item.league&&(other.physical===item.physical||item.league&&item.league!=='ALL'));
     }
+    // The same game can appear on several shows. A different program is
+    // never a replacement for a viewer's explicit selection.
+    if(item.episode)items=items.filter(x=>x.id===item.id||
+      item.episode.program&&x.episode.program===item.episode.program&&
+      x.episode.period===item.episode.period&&x.episode.date===item.episode.date&&
+      x.episode.channelId===item.episode.channelId);
     const same=items.find(other=>other.clipId===item.clipId);
     const alternatives=items.filter(other=>other.physical!==item.physical&&allowed(other)&&!watched(other));
     return {same,alternatives};
-  }
-  async function substitute(item,signal){
-    if(item.clip){
-      const slate=rowsDate===item.date&&rows.length?rows:await fetchSlate(item.date,signal);
-      const g=slate.find(g=>g.url&&g.date===item.date&&g.league===item.league&&g.key===item.clip.canonicalEventKey);
-      if(g)return {label:'Play game recap instead',play:()=>{
-        games=slate.filter(x=>x.url&&x.league===g.league);
-        selectedByUser=true;
-        queueLeague=g.league;
-        select(games.indexOf(g));
-      }};
-    }else if(item.kind==='studio'&&item.league!=='ALL'&&item.episode.period==='day'){
-      const items=await collections(item.date,true,false,signal);
-      const recap=items.find(x=>x.kind==='daily'&&x.league===item.league&&x.physical!==item.physical&&allowed(x));
-      if(recap)return {label:'Play '+item.league+' roundup instead',play:()=>PocketStage.start([recap],0)};
-    }
   }
   function row(item,items){
     const action=make('button','');
     action.className='show-play';
     const info=make('span',''),label=make('small','');
-    const metadata=[item.league!=='ALL'&&item.league,item.source!==item.title&&item.source,pretty(item.date),
-      item.seconds>0&&duration(item.seconds),watched(item)&&'Watched',!allowed(item)&&'Check alternatives'].filter(Boolean);
+    const inWindow=usesWindow(item);
+    const about=kind==='nightly'?[item.clip?'Starts at '+duration(item.clip.startSeconds):'Full episode']:
+      [item.league!=='ALL'&&item.league,item.source!==item.title&&item.source,pretty(item.date)];
+    const metadata=[...about,
+      item.seconds>0&&duration(item.seconds),watched(item)&&'Watched',inWindow?'YouTube window':!allowed(item)&&'Check availability'].filter(Boolean);
     label.textContent=metadata.join(' · ');
     if(item.gold)label.prepend(make('b','Gold · '));
     info.append(label,make('strong',item.title));
-    action.innerHTML=icon(playMark);
-    action.onclick=()=>PocketStage.start(items.slice(),items.indexOf(item));
-    action.setAttribute('aria-label','Play '+item.title+', '+label.textContent);
+    action.innerHTML=icon(inWindow?'<path d="M14 3h7v7m0-7L10 14M9 5H4v15h15v-5" fill="none" stroke="currentColor"/>':playMark);
+    action.onclick=()=>PocketStage.start(items.slice(),items.indexOf(item),inWindow);
+    action.setAttribute('aria-label',(inWindow?'Open show window for ':'Play ')+item.title+', '+label.textContent);
     action.prepend(info);
     return action;
+  }
+  // Group the league's actual show and its own bounded game segments.
+  // Selecting a game queues only that broadcast's chapters, in program order.
+  async function nightly(request,refresh){
+    let data;
+    try{data=await catalog.list('','day','ALL',{refresh})}catch(_){}
+    if(controller!==request)return;
+    if(!data||!data.ready&&!data.episodes.length){
+      status.textContent='Could not load NBA Nightly Recap.';
+      retry.hidden=false;
+      return;
+    }
+    const episodes=hosted(data,'studio').filter(x=>x.league==='NBA'&&x.episode.program==='NBA Nightly Recap')
+      .sort((a,b)=>b.date.localeCompare(a.date));
+    const segments=hosted(data,'commentary');
+    status.textContent=episodes.length?'NBA Nightly Recap · Full shows and games':'No recent NBA Nightly Recap available.';
+    retry.hidden=!!episodes.length;
+    for(const show of episodes){
+      const games=segments.filter(x=>x.id===show.id&&x.date===show.date)
+        .sort((a,b)=>a.clip.startSeconds-b.clip.startSeconds);
+      const group=make('details',''),heading=make('summary','');
+      heading.append(make('strong',pretty(show.date)),make('small',[
+        games.length+(games.length===1?' game':' games'),
+        usesWindow(show)?'YouTube window':allowed(show)?'In app':'Check availability'
+      ].join(' · ')));
+      group.className='nightly';
+      group.open=!list.childElementCount;
+      group.append(heading,row(show,episodes),...games.map(game=>row(game,games)));
+      list.append(group);
+    }
   }
   async function load(refresh=false){
     controller?.abort();
@@ -149,6 +182,7 @@
     list.replaceChildren();
     $('show-browser').scrollTop=0;
     status.textContent='Loading shows…';retry.hidden=true;
+    if(section==='nightly')return nightly(request,refresh);
     const tasks=section==='top'
       ? [day(),day(-1)].flatMap(date=>[true,false].map(type=>collections(date,type,refresh,request.signal)))
       : ['day','week'].map(async period=>hosted(await catalog.list('',period,'ALL',{refresh}),section));
@@ -158,7 +192,7 @@
       const incoming=await task;
       if(request!==controller)return;
       for(const item of incoming){
-        if(item.kind!==section)continue;
+        if(item.kind!==section||removed.get(item.physical)>Date.now())continue;
         // A provider can list the same physical clip on adjacent dates.
         // Use the newer date regardless of network response order.
         if(seen.has(item.clipId)){
@@ -194,10 +228,10 @@
   retry.onclick=()=>load(true);
   window.PocketShows=Object.freeze({
     open:()=>load(),close(){controller?.abort();controller=null},
-    allowed,candidates,substitute,
+    allowed,candidates,
     rememberFailure(item,code){
-      if([100,101,150].includes(code))failed.set(item.physical,Date.now()+900000);
-    },
-    forgetFailure(item){failed.delete(item.physical)}
+      if(code===100)removed.set(item.physical,Date.now()+900000);
+      if([101,150].includes(code))failed.set(item.physical,Date.now()+900000);
+    }
   });
 })();

@@ -4,10 +4,11 @@
 (() => {
   const video=$('showVideo'),tube=$('tube'),surface=$('show-stage');
   const notice=$('notice'),actions=$('showActions'),external=actions.querySelector('a');
-  const back=$('returnGame'),retry=$('retryShow'),other=$('otherShow'),instead=$('instead');
+  const back=$('returnGame'),retry=$('retryShow'),other=$('otherShow'),alternate=$('switchPlayer'),browseShows=$('browsePrograms');
   let items=[],index=-1,request,source,player,timer,attempt=0;
   let state='idle',time=0,total=0,resumeAfterDialog=false,confirmed=false,finishedDay=false;
-  let slowTimer,substitute;
+  const openWindow=$('openShowWindow');
+  let privacy=false;
   const visible=()=>!desk.querySelector('dialog[open]');
   const canPlay=()=>state==='playing'||state==='buffering';
   function next(){
@@ -21,7 +22,6 @@
   function release(){
     ++attempt;
     clearTimeout(timer);
-    clearTimeout(slowTimer);slowTimer=null;
     player?.destroy();
     player=null;
     if(video.hasAttribute('src')){
@@ -33,8 +33,7 @@
     video.hidden=tube.hidden=true;
     source=null;
     actions.hidden=true;
-    instead.hidden=true;
-    instead.onclick=null;
+    openWindow.hidden=browseShows.hidden=alternate.hidden=retry.hidden=other.hidden=true;
     external.hidden=true;
     external.removeAttribute('href');
     delete surface.dataset.playback;
@@ -63,7 +62,7 @@
     $('title').textContent=item.title;
     const date=make('time',pretty(item.date));
     date.dateTime=item.date;
-    const genre={studio:'Studio',top:'Top plays',commentary:'Commentary',daily:'Roundup'}[item.kind];
+    const genre={studio:'Studio',top:'Top plays',commentary:'Commentary'}[item.kind];
     $('tag').replaceChildren(make('b',genre),make('span',[item.league!=='ALL'&&item.league,item.source].filter(Boolean).join(' · ')),date);
     $('count').textContent=(index+1)+' of '+items.length;
     $('stats').hidden=true;
@@ -73,7 +72,7 @@
     time=0;
     clock();
   }
-  function start(lineup,position){
+  function start(lineup,position,inWindow=false){
     if(!lineup[position])return;
     if(index<0){finishedDay=!$('finish').hidden;pause()}
     resumeAfterDialog=false;
@@ -81,7 +80,10 @@
     items=lineup;
     surface.hidden=false;
     desk.classList.add('showing');
-    begin(position);
+    if(inWindow&&items[position].id){
+      index=position;
+      showWindow(items[index]);
+    }else begin(position);
     markCurrent();
   }
   function step(direction){
@@ -91,12 +93,11 @@
   function begin(position,refresh=false){
     request?.abort();
     request=new AbortController();
-    substitute=null;
+    privacy=false;
     release();
     index=position;
     const item=items[index];
     describe(item);
-    if(refresh)PocketShows.forgetFailure(item);
     transition('checking','Checking playback…');
     if(!refresh&&PocketShows.allowed(item)&&Date.now()<item.refreshAt)launch(item);
     else resolve(request,item,refresh);
@@ -119,45 +120,64 @@
     if(replacements.length)launch(replacements.shift(),replacements);
     else unavailable(owner,item,error,!!same||!item.episode);
   }
-  // Fetch a fallback only after a slow start or refusal. Share that single
-  // lookup across provider attempts and drop it on any queue change.
-  async function findSubstitute(item,signal){
-    const lookup=new AbortController(),deadline=setTimeout(()=>lookup.abort(),8000);
-    const cancel=()=>lookup.abort();
-    signal.addEventListener('abort',cancel,{once:true});
-    try{return await PocketShows.substitute(item,lookup.signal)}
-    catch(_){return null}
-    finally{
-      clearTimeout(deadline);
-      signal.removeEventListener('abort',cancel);
-    }
-  }
-  async function offerSubstitute(item,signal){
-    const own=attempt;
-    const alt=await (substitute??=findSubstitute(item,signal));
-    if(!alt||signal.aborted||own!==attempt||!['unavailable','buffering'].includes(state))return;
-    if(state==='buffering')retry.hidden=other.hidden=true;
-    instead.textContent=alt.label;
-    instead.onclick=alt.play;
-    instead.hidden=actions.hidden=false;
-  }
-  async function unavailable(owner,item,error,listed){
-    const {signal}=owner;
-    const issue=error===153?'YouTube couldn’t identify this player.':
-      error==='timeout'?'The video didn’t start in time.':
-      error==='api'?'The player didn’t respond.':
-      error==='bounds'?'This segment couldn’t play within its time limits.':
-      'This show can’t play here right now.';
-    transition('unavailable',issue);
-    other.hidden=next()<0;
-    retry.hidden=false;
+  // The official watch page is top-level, never framed or scripted. The
+  // original game and queue stay here. A handoff cannot prove completion.
+  function showWindow(item){
+    const resume=source===item&&confirmed?Math.floor(time):0;
+    const at=(item.clip?.startSeconds||0)+resume;
+    const opened=PocketShowWindow.open(item.id,at);
+    request?.abort();
+    release();
+    privacy=false;
+    items[index]=item;
+    describe(item);
+    watchLink(item,at);
+    openWindow.textContent=opened?'Reopen show window':'Open show window';
+    retry.hidden=!PocketShows.allowed(item);
+    retry.textContent='Play in app';
     actions.hidden=false;
-    await offerSubstitute(item,signal);
-    if(signal.aborted)return;
-    if(item.id&&listed){
-      external.href='https://www.youtube.com/watch?v='+item.id+(item.clip?'&t='+item.clip.startSeconds+'s':'');
-      external.hidden=false;
-    }
+    transition('window',opened?'Show window opened. Close it to return to PocketReplay.':
+      'Allow pop-ups for PocketReplay, then open the show window again.');
+    clock();
+  }
+  openWindow.onclick=()=>showWindow(source||items[index]);
+  function watchLink(item,at=item.clip?.startSeconds||0){
+    if(!item.id)return;
+    openWindow.hidden=false;
+    openWindow.textContent='Open show window';
+    external.href=PocketShowWindow.url(item.id,at);
+    external.hidden=false;
+  }
+  function unavailable(owner,item,error,listed){
+    if(owner.signal.aborted)return;
+    const denied=[101,150].includes(error)||item.episode?.playback?.status==='blocked';
+    const issue=denied?'The publisher only allows this video on YouTube.':
+      error===100?'This video is private or unavailable.':
+      error===153?'YouTube couldn’t identify this player (153).':
+      error===5?'YouTube reported a video player error (5).':
+      error==='ready'?'YouTube didn’t finish loading the player.':
+      error==='timeout'?'The video didn’t start in time.':
+      error==='api'?'Couldn’t connect to the YouTube player.':
+      error==='bounds'?'This segment couldn’t play within its time limits.':
+      !listed?'Couldn’t verify this show.':'This show can’t play here right now.';
+    transition('unavailable',issue);
+    retry.textContent='Retry show';
+    retry.hidden=denied||error===100;
+    other.hidden=next()<0;
+    if(listed&&error!==100)watchLink(item);
+    alternate.hidden=!(listed&&item.id&&PocketShows.allowed(item)&&[5,'ready','empty'].includes(error));
+    actions.hidden=false;
+    clock();
+  }
+  function recover(message){
+    notice.textContent=message;
+    surface.dataset.playback='stalled';
+    retry.textContent='Retry show';
+    retry.hidden=false;
+    alternate.hidden=!PocketShows.allowed(source);
+    alternate.textContent=privacy?'Try standard player':'Try alternate player';
+    watchLink(source);
+    actions.hidden=false;
   }
   function complete(){
     if(!source)return;
@@ -168,9 +188,7 @@
     if(following>=0){begin(following);return}
     retry.hidden=other.hidden=true;
     actions.hidden=false;
-    instead.textContent='Browse shows';
-    instead.onclick=()=>drawer(true,null,true);
-    instead.hidden=false;
+    browseShows.hidden=false;
     transition('ended','End of this lineup. Press Play to replay.');
     clock();
   }
@@ -182,20 +200,15 @@
     confirmed=false;
     surface.dataset.playback='starting';
     transition('buffering',item.physical===items[index].physical?'Loading show…':'Trying another source…');
-    function offerWhileLoading(){
-      if(!item.id||!['studio','commentary'].includes(item.kind))return;
-      if(substitute)void offerSubstitute(items[index],request.signal);
-      else if(!slowTimer)slowTimer=setTimeout(()=>{
-        slowTimer=null;
-        if(live()&&state==='buffering')void offerSubstitute(items[index],request.signal);
-      },4000);
-    }
-    offerWhileLoading();
     function fail(code){
       if(!live())return;
       PocketShows.rememberFailure(item,code);
       release();
-      transition('checking','Looking for another source…');
+      if(item.id&&![100,101,150].includes(code)){
+        unavailable(request,item,code,true);
+        return;
+      }
+      transition('checking','Checking for another copy of this show…');
       if(!replacements){resolve(request,items[index],false,code);return}
       while(replacements.length){
         const alt=replacements.shift();
@@ -208,7 +221,7 @@
       if(!live())return;
       if(length>0&&Number.isFinite(length))total=length;
       time=t;
-      if(!confirmed&&state==='playing'&&t>0){
+      if(!item.id&&!confirmed&&state==='playing'&&t>0){
         confirmed=true;
         surface.dataset.playback='playing';
       }
@@ -223,20 +236,30 @@
         stop();
         return;
       }
-      if(value==='buffering')offerWhileLoading();
-      else{
-        clearTimeout(slowTimer);slowTimer=null;
-        actions.hidden=true;
-      }
+      if(value!=='buffering'||surface.dataset.playback!=='stalled')actions.hidden=true;
       if(value==='playing'||value==='paused'){clearTimeout(timer);clock()}
-      transition(value,value==='blocked'?'Press Play to start.':value==='buffering'?'Buffering…':'');
+      const pending=surface.dataset.playback==='stalled'&&value==='buffering';
+      transition(value,value==='blocked'?'Press Play to start.':pending?notice.textContent:value==='buffering'?'Buffering…':'');
     }
     if(item.id){
       tube.hidden=false;
       desk.classList.add('embedded');
       player=PocketTube.create(tube,{
-        id:item.id,title:item.title,start:item.clip?.startSeconds||0,end:item.clip?.endSeconds??null,
+        id:item.id,title:item.title,privacy,start:item.clip?.startSeconds||0,end:item.clip?.endSeconds??null,
         volume:v.volume,muted:v.muted,onTime:update,onState:change,onError:fail,
+        onProgress(){
+          if(!live())return;
+          confirmed=true;
+          surface.dataset.playback='playing';
+          actions.hidden=true;
+          notice.textContent='';
+        },
+        onSlow({code,loaded,advanced}){
+          if(!live())return;
+          const label=privacy?'Alternate player':'YouTube';
+          recover(label+(advanced?' · Playback stalled.':code===3&&!loaded?
+            ' · Buffering, no video data reported.':' · Waiting for video to start.'));
+        },
         onAudio(level,silent){
           if(!live())return;
           if(level>0){v.volume=level;loudness=Math.round(level*100);save('volume',loudness)}
@@ -285,7 +308,10 @@
   function stop(){player?.pause()}
   function toggle(){
     if(canPlay())stop();
+    else if(player?.retry&&state==='blocked')retryCurrent();
     else if(player)player.play();
+    else if(state==='window')showWindow(items[index]);
+    else if(state==='unavailable'&&!openWindow.hidden&&retry.hidden)showWindow(items[index]);
     else if(state==='ended'||state==='unavailable')begin(index,true);
   }
   // The hosted player must never be obscured by an app dialog while playing.
@@ -298,7 +324,26 @@
       player?.play();
     }
   }).observe(desk,{attributes:true,attributeFilter:['open'],subtree:true});
-  retry.onclick=()=>begin(index,true);
+  function retryCurrent(){
+    if(player?.retry&&source&&PocketShows.allowed(source)){
+      actions.hidden=true;
+      surface.dataset.playback='starting';
+      transition('buffering','Retrying this show…');
+      player.retry();
+    }else begin(index,true);
+  }
+  retry.onclick=retryCurrent;
+  browseShows.onclick=()=>drawer(true,null,true);
+  external.onclick=()=>{if(player)stop()};
+  alternate.onclick=()=>{
+    const item=source||items[index];
+    if(!item?.id||!PocketShows.allowed(item)){begin(index,true);return}
+    const position=confirmed?time:0;
+    release();
+    privacy=!privacy;
+    launch(item);
+    if(position)player.seek(position);
+  };
   other.onclick=()=>step(1);
   window.PocketStage=Object.freeze({
     start,leave,toggle,step,
