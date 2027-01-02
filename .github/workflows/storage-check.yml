@@ -60,7 +60,7 @@ jobs:
                             snap.get('sourceDiskId') == disk.get('id'), 'created', snap.get('creationTimestamp'))
           PY
       - name: Inspect guest mount and service status with a short-lived SSH key
-        timeout-minutes: 5
+        timeout-minutes: 3
         run: |
           set -euo pipefail
           key="$(mktemp -d)"
@@ -397,72 +397,6 @@ jobs:
               print('[timing] Inspector', {k:d.get(k) for k in ('rows','reusedRows','hydratedRows','buildMs','building','scannedRows')})
           except Exception: print('[timing] Inspector unavailable')
           BENCH
-          # Only investigate a failed automatic review, never change any approval
-          # or record any video, caption, address, credentials or browser log.
-          if [[ -e /opt/sports-big-board/current/sbb/commentary_browser.py && ! -e /run/sbb-deploying ]]; then
-            runuser -u sportsbigboard -- env -i HOME=/var/lib/sports-big-board PATH=/usr/local/bin:/usr/bin:/bin \
-              SBB_AUDIT_CACHE_ROOT=/var/lib/sbb-media-cache SBB_ACTIVITY_DIR=/run/sbb-viewer SE_OFFLINE=true LANG=C.UTF-8 \
-              timeout -k 4s 123s /opt/sports-big-board/media-audit-venv/bin/python -IB -u - 2>/dev/null <<'CHECK' || echo '[commentary] diagnostic incomplete'
-          import sys, os, time, json, urllib.request, re
-          from pathlib import Path
-          base = Path('/opt/sports-big-board/current').resolve()
-          sys.path.insert(0,str(base))
-          import sbb_load
-          state = Path(os.environ["HOME"])
-          t0=time.monotonic()
-          def note(*args): print('[commentary]',round(time.monotonic()-t0,1),*args)
-          def diagnose():
-              pressure=sbb_load.pressure(state)
-              with urllib.request.urlopen("http://127.0.0.1:8080/api/hosted-roundups?period=day&league=MLB",timeout=6) as r:
-                  payload=json.load(r)
-              status=payload["status"]["commentary"]
-              phase=status.get("phase")
-              from shutil import which
-              note("available media utilities",bool(which("ffmpeg")),bool(which("ffprobe")))
-              note("pressure",bool(pressure),"review unavailable",phase=="unavailable","checking",phase=="checking",
-                   "prior failure",bool(status.get("lastFailureAt")),"automatic",int(status.get("automaticGold",0)))
-              if pressure or phase=="checking" or status.get("automaticGold") or not status.get("lastFailureAt"):
-                  return
-              from sbb.premium_sources import _MEDIA
-              from selenium import webdriver
-              import sbb_browser_space
-              episode,c=next((e,c) for e in payload['episodes'] if e.get("provider")=="MLB" and _MEDIA.fullmatch(e.get("mediaUrl",""))
-                             for c in e["chapters"] if c.get("quality",{}).get("transcript") and c["endSeconds"]-c["startSeconds"] in range(24,39))
-              task=dict(url=episode["mediaUrl"],start=int(c["startSeconds"]),end=int(c["endSeconds"]),duration=int(episode["durationSeconds"]))
-              options=webdriver.ChromeOptions()
-              for arg in ('--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking',
-                          '--disable-component-update','--mute-audio','--disable-background-timer-throttling','--disable-renderer-backgrounding','--autoplay-policy=no-user-gesture-required'):
-                  options.add_argument(arg)
-              os.nice(4)
-              note("launching disposable browser")
-              driver,tmp=sbb_browser_space.launch(webdriver,options,state)
-              try:
-                  note("launched")
-                  driver.set_page_load_timeout(12)
-                  driver.set_script_timeout(97)
-                  driver.get("data:text/html,<meta http-equiv='Content-Security-Policy' "
-                             "content=\"default-src 'none'; media-src https://mlb-cuts-diamond.mlb.com\"><body></body>")
-                  note("ready, H264",bool(driver.execute_script("""return document.createElement("video").canPlayType('video/mp4; codecs="avc1.42E01E"')""")))
-                  if sbb_load.pressure(state): return
-                  js=(base/"sbb"/"commentary_probe.js").read_text().replace("25000+(end-start)*1200","34000+(end-start)*1500")
-                  note("duration",task["end"]-task["start"])
-                  code=driver.execute_async_script(js+"\nconst done=arguments[1];sampleChapter(arguments[0]).then(x=>done(x),e=>done(e.message));",task)
-                  if isinstance(code,dict):
-                      secs=code['seconds']
-                      note("through",bool(code["through"]),"seen",sum(x['views']>=2 and x['audio']>=5 for x in secs),
-                           "edges",int(secs[0]['views']),int(secs[-1]['views']),"max",max(int(x["views"]) for x in secs),max(int(x["audio"]) for x in secs),
-                           "voiced",sum(x["voice"]>=max(5,.45*x["audio"]) and bin(x["levels"]).count("1")>=3 for x in secs),
-                           "field",sum(x["field"]>=2 for x in secs))
-                      return
-                  note("media",code if code in ("through","partial","timeout","media","duration","seek","play","pixels") else "failed")
-              finally:
-                  driver.quit()
-                  if tmp: tmp.cleanup()
-                  note("cleaned")
-          try: diagnose()
-          except Exception as exc: note("failure",type(exc).__name__)
-          CHECK
-          fi
           GUEST
           gcloud compute ssh sports-big-board --project=sportsbigboard --zone=us-west2-b \
             --quiet --ssh-key-expire-after=5m --ssh-key-file="$key/key" \

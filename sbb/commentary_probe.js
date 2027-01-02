@@ -72,8 +72,10 @@ async function sampleChapter({url, start, end, duration}) {
     document.body.append(v);
     return await new Promise((resolve,reject)=>{
       const fail=why=>reject(new Error(why));
-      const limit=performance.now()+25000+(end-start)*1200;
-      let last=0, pictureAt=-1, began=false;
+      // A shared CPU can decode well below real time. The movie clock
+      // determines coverage. Wall time only bounds the disposable job.
+      const limit=performance.now()+40000+(end-start)*2500;
+      let last=0, pictureAt=-1, soundAt=-1, began=false;
       watchdog=setInterval(()=>{
         if(performance.now()>limit) fail('timeout');
       },500);
@@ -96,7 +98,8 @@ async function sampleChapter({url, start, end, duration}) {
             if(v.paused||v.seeking||v.readyState<2||t<=last||t<start) return;
             last=t;
             const row=seconds[Math.floor(t-start)];
-            sound(row);
+            // A slow media clock must not count the same audio repeatedly.
+            if(t-soundAt>=.038){sound(row);soundAt=t;}
             if(t-pictureAt>.21){picture(row);pictureAt=t;}
           } catch (_) {fail('samples');}
         },50);

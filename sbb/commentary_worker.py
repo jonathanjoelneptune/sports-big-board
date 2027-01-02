@@ -25,7 +25,7 @@ def scan(state, task, allowed):
         stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,start_new_session=True,env=env)
     try:
         data=json.dumps(task).encode()
-        deadline=time.monotonic()+55+1.25*(task["end"]-task["start"])
+        deadline=time.monotonic()+85+2.5*(task["end"]-task["start"])
         while time.monotonic()<deadline:
             try:
                 output,_=process.communicate(data,timeout=2)
@@ -124,25 +124,33 @@ class CommentaryWorker:
                     todo.append((e,c,key))
         if not todo:
             return
-        # Prioritize complete calls over compilation length. Never scan media
-        # just to find out whether the transcript contains an actual ending.
-        e,c,key=max(todo,key=lambda task:(len(task[1]["_transcript"]["plays"]),task[0]["date"]))
+        # Complete shorter checks first when the board is only briefly idle.
+        # Break ties using the number of distinct calls and the game date.
+        e,c,key=max(todo,key=lambda task:(task[1]["startSeconds"]-task[1]["endSeconds"],
+                                         len(task[1]["_transcript"]["plays"]), task[0]["date"]))
         self._attempts.append(now)
         self._save()
-        self._stats.update(phase="checking",checks24h=len(self._attempts))
+        self._stats.update(phase="checking",checks24h=len(self._attempts),startedAt=int(now))
         task=dict(url=e["mediaUrl"],start=c["startSeconds"],end=c["endSeconds"],duration=e["durationSeconds"])
+        stage="browser"
         try:
             data=self.probe(self.state,task,self.allowed)
             if not isinstance(data,dict):
                 raise ValueError("probe unavailable")
+            if "failure" in data:
+                if data["failure"] in ("timeout","media","duration","seek","play","samples"):
+                    stage=data["failure"]
+                raise ValueError("incomplete probe")
+            stage="coverage"
             result=evaluate(c,data)
         except InterruptedError:
             self._retry[key]=now+300
             self._stats["phase"]="interrupted"
             return
-        except (OSError,ValueError,subprocess.SubprocessError):
+        except (OSError,ValueError,subprocess.SubprocessError) as exc:
             self._retry[key]=now+3600
-            self._stats.update(phase="unavailable",lastFailureAt=int(now))
+            self._stats.update(phase="unavailable",lastFailureAt=int(time.time()),
+                               lastFailureStage="deadline" if isinstance(exc,TimeoutError) else stage)
             return
         completed=int(time.time())
         # Publish atomically, only for the measured binding. No approval

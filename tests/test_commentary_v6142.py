@@ -138,6 +138,30 @@ class Commentary(unittest.TestCase):
             self.assertEqual(self.worker.snapshot()[1]["phase"],"daily_limit")
         self.assertIsNone(binding(dict(self.e,mediaUrl="https://example.org/video.mp4"),self.c))
 
+    def test_diagnostics_are_bounded_and_never_count_as_proof(self):
+        for payload, stage in ((dict(failure="timeout"),"timeout"),(dict(failure=STREAM),"browser"),
+                               (dict(GOOD,through=False),"coverage")):
+            worker=CommentaryWorker(self.dir.name,self,lambda:True,lambda *_:payload)
+            worker.tick({})
+            results,status=worker.snapshot()
+            self.assertFalse(results)
+            self.assertEqual(status["lastFailureStage"],stage)
+            self.assertNotIn(STREAM,json.dumps(status))
+
+    def test_time_budget_is_interruptible(self):
+        from sbb.commentary_worker import scan
+        import subprocess
+        task=dict(url=STREAM,start=268,end=301,duration=875)
+        with patch("sbb.commentary_worker.subprocess.Popen") as start:
+            process=start.return_value
+            process.returncode=0
+            process.communicate.side_effect=[subprocess.TimeoutExpired("browser",2),(b'{}',None)]
+            with patch("sbb.commentary_worker.time.monotonic",side_effect=[0,1,114]):
+                self.assertEqual(scan(self.dir.name,task,lambda:True),{})
+            process.communicate.side_effect=subprocess.TimeoutExpired("browser",2)
+            with self.assertRaises(InterruptedError):
+                scan(self.dir.name,task,lambda:False)
+
 
 if __name__=="__main__":
     unittest.main()
