@@ -40,11 +40,13 @@ The launcher uses Windows PowerShell to measure the visible frame at the display
 
 **Scores** and **Ticker** switch independently. Hide both for the largest picture. In **Scores** or **Games**, choose a league and select a playable matchup to start a queue for that league and date. Changing the filter or date alone keeps the current video playing.
 
-Use the bar chart beside any game to open its box score, player and team stats, and plays. Games without a direct recap open stats when selected. Coverage varies by provider. **Shows** opens studio programs, commentary and top plays in PocketReplay. Select **Return to game** to resume the paused recap. The player skips watched items automatically. Select a watched item to replay it. Gold marks reviewed commentary. Other programs can still play when the publisher allows it.
+Use the bar chart beside any game to open its box score, player and team stats, and plays. Coverage varies by provider. **Shows** opens studio programs, commentary and top plays in PocketReplay. Select **Return to game** to resume the paused recap. The player skips watched items automatically. Select a watched item to replay it.
+
+On a final NBA score, select **Nightly** to play just that game's chapter with PocketReplay controls. **Gold** marks chapters with verified playback and narration. The main score still plays the ordinary recap when available. Otherwise it opens the linked chapter or, if neither is available, the stats. A Nightly button means the player can try to start the chapter. YouTube can still decline playback on your device.
 
 ## Watching the original show
 
-Open **Shows → NBA Nightly**. Expand a date to watch the full NBA Nightly Recap or jump to a game's timestamp. The in-app queue for a game selection follows the chapters of that broadcast. Ordinary game highlights stay in Games.
+Open **Shows → NBA Nightly**. Expand a date to watch the full NBA Nightly Recap or jump to a game's timestamp. Selecting a game here queues the remaining chapters in broadcast order. In the full episode, the ribbon highlights the current game and **B** opens its box score. Between mapped games the highlight and **B** clear. Use **S** for scores and **T** for the ticker.
 
 If the embedded video stalls, **Retry show** loads the same episode and chapter again in the existing player. **Try alternate player** uses [YouTube’s privacy-enhanced embed](https://support.google.com/youtube/answer/171780). It is only available when embedding is allowed.
 

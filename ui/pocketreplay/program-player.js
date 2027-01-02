@@ -25,6 +25,37 @@
   }
   let diagnostic='',windowAt=0;
   let privacy=false;
+  let method,chapters=[],chapter,game,scoreView,slate;
+  // Full episodes have an absolute clock. Single-game playback reports
+  // elapsed time from its chapter start. Never infer a game in an unmarked gap.
+  function syncScore(force=false){
+    if(!source||!chapters.length)return;
+    const at=time+(source.clip?.startSeconds||0);
+    const clip=chapters.find(c=>at>=c.startSeconds&&at<c.endSeconds);
+    if(!force&&chapter===clip)return;
+    chapter=clip;
+    game=clip&&slate?PocketShows.matchGame(slate,clip):null;
+    $('stats').hidden=!game;
+    $('title').textContent=game?game.away+' '+game.x+' at '+game.home+' '+game.y:source.title;
+    markCurrent(!!game);
+  }
+  function followEpisode(item){
+    const episode=(item.original||item).episode;
+    chapters=PocketShows.nightlyChapters(episode);
+    if(item.clip)chapters=chapters.filter(c=>c===item.clip);
+    if(!chapters.length)return;
+    if(!scoreView)scoreView={date:rowsDate,league:leagueFilter};
+    if(leagueFilter&&leagueFilter!=='NBA'){
+      leagueFilter='NBA';
+      syncLeagues();
+      drawRows();
+    }
+    scoreView.showDate=item.date;
+    scoreView.showLeague=leagueFilter;
+    if(rowsDate!==item.date)void loadDay(item.date);
+    else slate=rows;
+    syncScore(true);
+  }
   const visible=()=>!desk.querySelector('dialog[open]');
   const canPlay=()=>state==='playing'||state==='buffering';
   function next(){
@@ -72,6 +103,10 @@
     }
     video.hidden=tube.hidden=true;
     source=null;
+    chapters=[];
+    chapter=game=slate=null;
+    $('stats').hidden=true;
+    markCurrent();
     actions.hidden=true;
     diagnostic='';
     copy.hidden=true;
@@ -81,11 +116,17 @@
     external.removeAttribute('href');
     delete surface.dataset.playback;
   }
-  function leave(){
+  function leave(restore=false){
     request?.abort();
     release();
     state='idle';
     items=[];index=-1;
+    if(restore&&scoreView&&rowsDate===scoreView.showDate&&leagueFilter===scoreView.showLeague){
+      leagueFilter=scoreView.league;
+      if(rowsDate!==scoreView.date)void loadDay(scoreView.date);
+      else{syncLeagues();drawRows()}
+    }
+    scoreView=null;
     resumeAfterDialog=false;
     surface.hidden=back.hidden=true;
     desk.classList.remove('showing');
@@ -95,7 +136,7 @@
     ui();clock();
   }
   back.onclick=()=>{
-    leave();
+    leave(true);
     desk.focus({preventScroll:true});
     if(games[pos]&&finishedDay)caughtUp();
     else if(games[pos])play();
@@ -106,7 +147,8 @@
     const date=make('time',pretty(item.date));
     date.dateTime=item.date;
     const genre={studio:'Studio',top:'Top plays',commentary:'Commentary',espn:'ESPN'}[item.kind];
-    $('tag').replaceChildren(make('b',genre),make('span',[item.league!=='ALL'&&item.league,item.source].filter(Boolean).join(' · ')),date);
+    const label=item.source==='NBA Nightly Recap'?item.source:[item.league!=='ALL'&&item.league,item.source].filter(Boolean).join(' · ');
+    $('tag').replaceChildren(make('b',item.gold?'Gold':genre),make('span',label),date);
     $('count').textContent=(index+1)+' of '+items.length;
     $('stats').hidden=true;
     back.textContent=games[pos]?'Return to game':'Browse games';
@@ -115,8 +157,9 @@
     time=0;
     clock();
   }
-  function start(lineup,position,inWindow=false){
+  function start(lineup,position,inWindow=false,playback=$('desktopMethod')?.value){
     if(!lineup[position])return;
+    method=playback;
     if(index<0){finishedDay=!$('finish').hidden;pause()}
     resumeAfterDialog=false;
     if(queue.open)drawer(false,desk);
@@ -134,7 +177,7 @@
     if(position>=0)begin(position);
   }
   function begin(position,refresh=false){
-    if(desktop&&!refresh&&items[position].id&&$('desktopMethod').value==='watch'){
+    if(desktop&&!refresh&&items[position].id&&method==='watch'){
       index=position;
       showWindow(items[index]);
       return;
@@ -270,6 +313,7 @@
     const live=()=>own===attempt;
     source=item;
     describe(item);
+    followEpisode(item);
     confirmed=false;
     surface.dataset.playback='starting';
     transition('buffering',item.physical===items[index].physical?'Loading show…':'Trying another source…');
@@ -279,7 +323,7 @@
       // An on-device eligibility check can turn into an explicit refusal.
       // Auto keeps that exact episode in this window. A manual embed test
       // must still report the refusal rather than silently changing modes.
-      if(desktop&&item.id&&[101,150].includes(code)&&$('desktopMethod').value==='auto'){
+      if(desktop&&item.id&&[101,150].includes(code)&&method==='auto'){
         showWindow(item);
         return;
       }
@@ -302,6 +346,7 @@
       if(!live())return;
       if(length>0&&Number.isFinite(length))total=length;
       time=t;
+      syncScore();
       if(!item.id&&!confirmed&&state==='playing'&&t>0){
         confirmed=true;
         surface.dataset.playback='playing';
@@ -328,7 +373,8 @@
       tube.hidden=false;
       desk.classList.add('embedded');
       player=PocketTube.create(tube,{
-        id:item.id,title:item.title,privacy,start:item.clip?.startSeconds||0,end:item.clip?.endSeconds??null,
+        id:item.id,title:item.title,privacy,appControls:!!chapters.length,
+        start:item.clip?.startSeconds||0,end:item.clip?.endSeconds??null,
         volume:v.volume,muted:v.muted,onTime:update,onState:change,onError:fail,
         onProgress(){
           if(!live())return;
@@ -403,7 +449,9 @@
     else if(player?.retry&&state==='blocked')retryCurrent();
     else if(player)player.play();
     else if(state==='window')showWindow(items[index],true);
-    else if(state==='unavailable'&&!openWindow.hidden&&retry.hidden)showWindow(items[index]);
+    else if(state==='unavailable'&&retry.hidden){
+      if(!openWindow.hidden)openWindow.focus({preventScroll:true});
+    }
     else if(state==='ended'||state==='unavailable')begin(index,true);
   }
   // The hosted player must never be obscured by an app dialog while playing.
@@ -439,6 +487,10 @@
   other.onclick=()=>step(1);
   window.PocketStage=Object.freeze({
     start,leave,toggle,step,
+    get game(){return game},
+    refreshScores(){
+      if(chapters.length&&source?.date===rowsDate){slate=rows;syncScore(true)}
+    },
     get active(){return index>=0},
     get paused(){return !canPlay()},
     get time(){return time},

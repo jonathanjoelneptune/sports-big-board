@@ -47,12 +47,12 @@ function installYouTube(){
       queueMicrotask(()=>events.onReady({target:this}));
     }
     change(data){this.state=data;this.events.onStateChange({target:this,data})}
-    loadVideoById(request){this.id=request.videoId;this.time=request.startSeconds;this.playVideo()}
+    loadVideoById(request){this.request=request;this.id=request.videoId;this.time=request.startSeconds;this.playVideo()}
     playVideo(){this.change(1)}
     pauseVideo(){this.change(2)}
     getPlayerState(){return this.state}
     getCurrentTime(){return this.time}
-    getDuration(){return 4}
+    getDuration(){return this.id==='VLoOXjgOePA'?1399:4}
     getVideoLoadedFraction(){return 1}
     seekTo(t){this.time=t}
     setVolume(v){this.volume=v}
@@ -340,6 +340,112 @@ function installYouTube(){
     await playing();
     assert.equal(await page.evaluate(()=>PocketDesktop.version),'0.7.4');
     await watch('watch',allowed,0);
+    // A saved Watch page preference must not hijack a score click. Two
+    // Jan 1 chapters and an unmarked tail use the real episode offsets.
+    const date='2027-01-01',id='VLoOXjgOePA',playback={...allowed.playback,status:'device'};
+    const firstGame='401910238',secondGame='401910237';
+    const clip=(eventId,away,home,startSeconds,endSeconds)=>({date,league:'NBA',playback,
+      eventId,canonicalEventKey:'NBA:'+eventId,away,home,startSeconds,endSeconds});
+    const chapters=[
+      {...clip(firstGame,'Philadelphia 76ers','Milwaukee Bucks',0,195),
+        narrationVerified:true,verifiedPlayable:true,verifiedUntil:playback.expiresAt},
+      clip(secondGame,'LA Clippers','Toronto Raptors',195,396),
+      clip('3','In progress','Live',400,450),clip('4','Collision','A',470,500),
+      clip('5','Collision','B',480,510),{...clip('6','Wrong date','Away',530,580),date:'2026-12-31'},
+      clip('7','Wrong key','Home',600,625),clip('8','Duplicate','Event',640,700)
+    ];
+    const channelId='UCWJ2lWNubArHWmf3FIHbfcQ';
+    const nightly={...allowed,date,playback,chapters,channelId,youtubeId:id,durationSeconds:1399,title:'Jan 1 NBA Nightly Recap'};
+    Object.assign(chapters[1],{channelId,youtubeId:id,hostedChapter:true,reviewUntil:playback.expiresAt});
+    const finals=chapters.map(({eventId,away,home})=>({eventId,date:'2027-01-02T02:00Z',
+      state:{status:eventId==='3'?'in':'post',completed:true},awayTeam:away,homeTeam:home,
+      canonicalEventKey:eventId==='7'?'NBA:wrong':'NBA:'+eventId,awayScore:95,homeScore:130}));
+    finals.push(finals.at(-1));
+    const reports=[];
+    let queries=0;
+    await page.route('**/api/hosted-roundups?*',route=>{
+      queries++;
+      return route.fulfill({headers,json:{ok:true,ready:true,episodes:[nightly,blocked]}});
+    });
+    await page.route('**/api/ribbon-snapshot?date='+date,route=>route.fulfill({headers,
+      json:{ok:true,date,scoreRowsByLeague:{NBA:finals}}}));
+    await page.route('**/api/events/**',route=>{
+      reports.push(new URL(route.request().url()).pathname);
+      return route.fulfill({headers,json:{data:{eventId:secondGame,scoreboard:{periods:[{num:1,away:21,home:22}]}}}});
+    });
+    await page.reload();
+    await playing();
+    await page.evaluate(day=>loadDay(day),date);
+    const badge=key=>$('#cards [data-key="NBA:'+key+'"] .nightly-play');
+    await badge(secondGame).waitFor();
+    assert.equal(await $('#cards .nightly-play').count(),2,'reject wrong dates, live games, overlaps and ambiguous matches');
+    assert.equal(await badge(firstGame).textContent(),'Gold');
+    assert.equal(await badge(secondGame).textContent(),'Nightly');
+    assert.equal(queries,2,'one bounded lookup per NBA date');
+    // A review saved on this device applies only to the reviewed time range.
+    const review=JSON.stringify([id,channelId,1399,'NBA:'+secondGame,date,195,396]);
+    await page.evaluate(id=>{
+      localStorage.setItem('sbb:chapter-reviews:v1',JSON.stringify([{id,at:Date.now(),until:Date.now()+60000}]));
+      dispatchEvent(new StorageEvent('storage',{key:'sbb:chapter-reviews:v1'}));
+    },review);
+    await badge(secondGame).filter({hasText:'Gold'}).waitFor();
+    await page.evaluate(()=>{
+      localStorage.removeItem('sbb:chapter-reviews:v1');
+      dispatchEvent(new StorageEvent('storage',{key:'sbb:chapter-reviews:v1'}));
+    });
+    await badge(secondGame).filter({hasText:'Nightly'}).waitFor();
+    assert.equal(await page.evaluate(()=>preference('showMethod','auto')),'watch');
+    await badge(secondGame).click();
+    await page.waitForFunction(()=>window.mockPlayer?.state===1);
+    assert.deepEqual(await page.evaluate(()=>mockPlayer.request),{videoId:id,startSeconds:195,endSeconds:396});
+    const current=()=>$('#cards [aria-current=true]').getAttribute('data-key');
+    assert.equal(await current(),'NBA:'+secondGame);
+    assert.equal(await $('#end').textContent(),'3:21');
+    assert(await $('#ticker').isVisible()&&await $('#ribbon').isVisible()&&await $('#stats').isVisible());
+    await $('#volume').fill('42');
+    await $('#scrub').fill('20');
+    await page.waitForFunction(()=>PocketStage.time===20);
+    assert.deepEqual(await page.evaluate(()=>[mockPlayer.volume,mockPlayer.time]),[42,215]);
+    await page.keyboard.press('b');
+    await page.waitForFunction(()=>mockPlayer.state===2);
+    await $('#game-body table').waitFor();
+    assert(reports.includes('/api/events/NBA/'+secondGame+'/game-center'));
+    await page.keyboard.press('b');
+    await page.waitForFunction(()=>mockPlayer.state===1);
+    await page.evaluate(()=>{mockPlayer.time=216});
+    await page.waitForFunction(()=>$('show-stage').dataset.playback==='playing');
+    await page.evaluate(()=>{mockPlayer.time=396});
+    await page.waitForFunction(()=>mockPlayer.closed&&!$('browsePrograms').hidden);
+    assert.deepEqual(await page.evaluate(d=>[...watchedSet(d)].filter(v=>v.startsWith('show:')),date),['show:'+id+'@195-396']);
+    await back();
+    await page.evaluate(day=>loadDay(day),blocked.date);
+    await $('#programs').click();
+    await $('[data-show-kind=nightly]').click();
+    assert.equal(await $('#desktopMethod').inputValue(),'embed');
+    assert.equal(await $('#cards .nightly-play').count(),0,'blocked dates do not advertise embedded play');
+    await $('[data-video="'+id+'"][data-full]').click();
+    await page.waitForFunction(d=>rowsDate===d&&PocketStage?.game&&mockPlayer.state===1&&!mockPlayer.closed,date);
+    assert.equal(await current(),'NBA:'+firstGame);
+    await $('#scrub').fill('195');
+    await page.waitForFunction(k=>PocketStage.game?.id===k,secondGame);
+    assert.equal(await current(),'NBA:'+secondGame);
+    await $('#scrub').fill('397');
+    await page.waitForFunction(()=>!PocketStage.game&&$('stats').hidden);
+    assert.equal(await $('#cards [aria-current=true]').count(),0);
+    await $('#scrub').fill('25');
+    await page.waitForFunction(k=>PocketStage.game?.id===k,firstGame);
+    await back();
+    assert.equal(await page.evaluate(()=>rowsDate),blocked.date);
+    await page.evaluate(day=>loadDay(day),date);
+    await $('#list').click();
+    await $('#rows [data-key="NBA:'+secondGame+'"] .nightly-play').click();
+    await page.waitForFunction(()=>!mockPlayer.closed&&mockPlayer.time===195);
+    await page.evaluate(()=>mockPlayer.events.onError({data:150}));
+    await $('#openShowWindow').waitFor();
+    await $('#play').click();
+    assert(await page.evaluate(()=>!document.querySelector('#tube iframe')&&v.paused&&
+      !hostMessages.some(message=>message.startsWith('watch|'))),'publisher refusal cannot switch modes or substitute a game');
+    await back();
     assert.deepEqual(errors,[]);
     await noEscape();
     console.log('PASS PocketReplay Desktop browser regression: direct fixture, exact match, embedded controls, native watch messages, chapter offsets, bounds, drawer, ESPN playback and retry, saved mode, sign-in notice, return and no new window');

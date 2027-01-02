@@ -120,7 +120,7 @@ function setWatched(date,clips,done){
     if(ids.size)localStorage.setItem(historyPrefix+date,JSON.stringify([...ids]));
     else localStorage.removeItem(historyPrefix+date);
   }catch(_){/* Keep session history if the browser blocks storage. */}
-  if(clips.some(g=>g.key))drawRows();
+  if(clips.some(g=>g.key||g.clip))drawRows();
 }
 window.addEventListener('storage',event=>{
   if(event.key===null)watchedByDate.clear();
@@ -171,15 +171,19 @@ function watch(g,e){
   select(next);
   if(queue.open)drawer(false,e.detail?desk:list);
 }
+function currentGame(){return stage()?stage().game:games[pos]}
 function markCurrent(follow=false){
-  const current=!stage()&&games[pos];
+  const current=currentGame();
   for(const row of document.querySelectorAll('.match,.score-card')){
     const selected=!!current&&rowsDate===current.date&&row.dataset.key===current.key;
     row.setAttribute('aria-current',String(selected));
     const action=row.querySelector('strong[data-label]');
     if(action)action.lastChild.textContent=selected?'Current':action.dataset.label;
-    if(selected&&follow&&!ribbon.hidden&&row.classList.contains('score-card'))
-      row.scrollIntoView({block:'nearest',inline:'nearest'});
+    if(selected&&follow&&!ribbon.hidden&&row.classList.contains('score-card')){
+      const card=row.getBoundingClientRect(),strip=cards.getBoundingClientRect();
+      if(card.left<strip.left||card.right>strip.right)
+        row.scrollIntoView({block:'nearest',inline:'center'});
+    }
   }
 }
 function scoreEntry(g,compact){
@@ -187,6 +191,7 @@ function scoreEntry(g,compact){
   entry.className=compact?'score-card':'match';
   entry.dataset.key=g.key;
   const matchup=g.away+' at '+g.home;
+  const nightly=window.PocketShows?.scoreAction(g);
   const status=make('span',g.live?'Live · '+g.status:g.status);
   if(g.live)status.className='live';
   const summary=make('span','');
@@ -210,12 +215,15 @@ function scoreEntry(g,compact){
     else summary.append(action);
     main.title=(watched(g)?'Replay ':'Play ')+matchup+' · '+g.tier+' · '+g.source;
     main.onclick=e=>watch(g,e);
+  }else if(nightly){
+    main.title=nightly.title;
+    main.onclick=nightly.onclick;
   }else{
     main.title='Game stats · '+matchup;
     main.setAttribute('aria-haspopup','dialog');
     main.onclick=()=>openStats(g,main);
   }
-  main.setAttribute('aria-label',[g.url?(watched(g)?'Replay watched game':'Play'):'Game stats',g.league,g.away,g.x,g.home,g.y,status.textContent].join(' '));
+  main.setAttribute('aria-label',[g.url?(watched(g)?'Replay watched game':'Play'):nightly?'Play NBA Nightly Recap':'Game stats',g.league,g.away,g.x,g.home,g.y,status.textContent].join(' '));
   details.className='game-stats';
   details.title='Stats · '+matchup;
   details.setAttribute('aria-label',details.title);
@@ -223,6 +231,7 @@ function scoreEntry(g,compact){
   details.innerHTML=icon('<path d="M4 19h16M6 15v-4m6 4V5m6 10V8"/>');
   details.onclick=()=>openStats(g,details);
   entry.append(main,details);
+  if(nightly)entry.insertBefore(nightly,details);
   return entry;
 }
 function drawEntries(container,slate,compact){
@@ -236,7 +245,8 @@ function drawEntries(container,slate,compact){
       fragment.append(make('h3',league));
     }
     const entry=scoreEntry(g,compact);
-    if(focusKey===g.key)restore=entry.querySelector(active.classList.contains('game-stats')?'.game-stats':'.score-action');
+    if(focusKey===g.key)restore=entry.querySelector(active.classList.contains('game-stats')?'.game-stats':
+      active.classList.contains('nightly-play')?'.nightly-play':'.score-action')||entry.querySelector('.score-action');
     fragment.append(entry);
   }
   if(compact&&!slate.length){
@@ -249,6 +259,8 @@ function drawEntries(container,slate,compact){
 }
 function drawRows(){
   const slate=visibleGames();
+  if((!ribbon.hidden||queue.open&&!$('schedule').hidden)&&(!leagueFilter||leagueFilter==='NBA'))
+    void window.PocketShows?.linkScores(rows);
   const ready=slate.filter(g=>g.url),seen=ready.filter(watched).length;
   $('restartDay').hidden=!seen;
   $('restartDay').title='Replay '+(leagueFilter||'all')+' recaps for '+pretty(rowsDate);
@@ -280,7 +292,10 @@ cards.addEventListener('wheel',e=>{
 },{passive:false});
 new ResizeObserver(updateArrows).observe(cards);
 $('ribbonDate').onclick=()=>drawer(true);
-$('stats').onclick=()=>{if(!stage()&&games[pos])openStats(games[pos],$('stats'))};
+$('stats').onclick=()=>{
+  const game=currentGame();
+  if(game)openStats(game,$('stats'));
+};
 function scheduleRefresh(){
   clearTimeout(refreshTimer);
   if(!document.hidden&&!requested&&rowsDate===day()&&(queue.open||!ribbon.hidden||!games.length))
@@ -343,6 +358,7 @@ async function loadDay(date,initial=false,snapshot=null){
       dayMessage='Could not update '+pretty(date)+'. Try Refresh.';
     }
     drawRows();
+    stage()?.refreshScores();
     if(!games.length&&!selectedByUser&&!stage()){
       let playable=visibleGames().filter(g=>g.url);
       // Keep today's live scores visible when yesterday owns the latest recap.

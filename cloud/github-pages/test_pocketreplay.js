@@ -86,7 +86,7 @@ function slate(date){
   const browser=await chromium.launch({executablePath:process.env.SBB_CHROME||undefined});
   try{
     const page=await browser.newPage({viewport:{width:1280,height:680},timezoneId:'America/Los_Angeles'});
-    const errors=[],requests=[];
+    const errors=[],requests=[],catalogQueries=[];
     let skipDate='',quickEnd=false,nbaOnly=false,signature='';
     const shot=async name=>{if(process.env.SHOTS)await page.screenshot({path:path.join(process.env.SHOTS,name+'.png')})};
     page.on('pageerror',error=>{errors.push(error.message);console.error(error.message)});
@@ -116,6 +116,7 @@ function slate(date){
       }
       if(p==='/api/ribbon-snapshot/bundle')return json({ok:true,snapshots:{}});
       if(p==='/api/hosted-roundups'){
+        catalogQueries.push([date,url.searchParams.get('period'),url.searchParams.get('league')]);
         const playback={status:'eligible',reason:'publisher_allows_embed',
           checkedAt:new Date(Date.now()-60000).toISOString(),expiresAt:new Date(Date.now()+3600000).toISOString()};
         const episode={date:'2026-12-31',period:'day',league:'NBA',verifiedPlayable:false,playback,chapters:[]};
@@ -314,7 +315,9 @@ function slate(date){
     assert(await page.evaluate(()=>SBB_SPORTS_TICKER.snapshot().paused));
     await page.emulateMedia({reducedMotion:'no-preference'});
 
-    assert(!requests.includes('/api/hosted-roundups'),'shows are fetched on demand');
+    assert(catalogQueries.length&&catalogQueries.every(([date,period,league])=>date&&period==='day'&&league==='NBA'),
+      'only daily NBA score links are looked up before opening Shows');
+    assert(!await page.evaluate(()=>!!window.YT),'score links do not load the YouTube player');
     const openShows=async()=>{
       await page.mouse.move(510,245);
       await click('#programs');

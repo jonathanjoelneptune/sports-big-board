@@ -254,7 +254,7 @@
          end!==null&&(!Number.isSafeInteger(end)||end<=start))return fail('bounds');
       const yt=await api();
       if(closed)return;
-      const params=new URLSearchParams({enablejsapi:1,origin:location.origin,controls:window.PocketDesktop?0:1,playsinline:1,rel:0,start});
+      const params=new URLSearchParams({enablejsapi:1,origin:location.origin,controls:window.PocketDesktop||options.appControls?0:1,playsinline:1,rel:0,start});
       if(end!==null)params.set('end',end);
       frame=document.createElement('iframe');
       frame.id='pocket-youtube-'+(++serial);
