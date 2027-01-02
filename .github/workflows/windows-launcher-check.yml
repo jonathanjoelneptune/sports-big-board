@@ -34,3 +34,20 @@ jobs:
         shell: powershell
         run: |
           python cloud/github-pages/test_windows_launcher.py
+      - name: Exercise real public upgrade on a disposable older version
+        shell: powershell
+        run: |
+          $path = Join-Path $env:RUNNER_TEMP 'Start Sports Big Board.cmd'
+          $reference = [IO.File]::ReadAllText((Resolve-Path 'desktop/windows/Start Sports Big Board.cmd'))
+          $older = $reference -replace 'public const string Release = "[0-9.]+";', 'public const string Release = "0.9.0";'
+          if ($reference -eq $older) {throw 'Failed to make an earlier version'}
+          [IO.File]::WriteAllText($path,$older,[Text.Encoding]::ASCII)
+          $source = ($older -split '(?m)^::WindowHelper\r?$',2)[1]
+          Add-Type -TypeDefinition $source -ReferencedAssemblies 'System.dll','System.Management.dll','System.Net.Http.dll','System.Web.Extensions.dll'
+          $update = [PocketWindow].GetMethod('CheckForUpdate',[Reflection.BindingFlags]'NonPublic,Static')
+          $start = $update.Invoke($null,@($path,$older))
+          $published = [IO.File]::ReadAllText($path)
+          if ($published.Replace("`r","") -cne $reference.Replace("`r","")) {throw 'Published copy mismatch'}
+          if ([IO.File]::ReadAllText("$path.bak") -cne $older) {throw 'Backup mismatch'}
+          if ($start.Method.DeclaringType.GetField('Release').GetRawConstantValue() -ne '1.0.0') {throw 'Wrong launch delegate'}
+          Write-Host 'PASS real main branch upgrade, exact backup, new version selected for opening'
