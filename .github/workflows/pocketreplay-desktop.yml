@@ -53,3 +53,16 @@ jobs:
           }
           if (!$completed) { $player.Kill(); throw 'Windows probe timed out' }
           if ($player.ExitCode -ne 0) { throw 'Check Windows setup or player routing' }
+      - name: Package the tested desktop preview
+        run: |
+          $folder = 'bin/Release/net48'
+          Copy-Item README.md, Test-NBA.cmd -Destination $folder
+          (Get-FileHash "$folder/PocketReplay.exe" -Algorithm SHA256).Hash
+      - uses: actions/upload-artifact@v7
+        with:
+          name: PocketReplay-Desktop-0.7.0-win-x64
+          path: |
+            desktop/windows/PocketReplay.Desktop/bin/Release/net48/
+            !desktop/windows/PocketReplay.Desktop/bin/Release/net48/*.pdb
+          if-no-files-found: error
+          retention-days: 30

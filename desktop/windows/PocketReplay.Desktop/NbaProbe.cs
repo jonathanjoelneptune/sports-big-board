@@ -117,6 +117,35 @@ namespace PocketReplay.Desktop
                 return Execute(app, Policy.AppUrl, script);
             }
 
+            // Report numeric media state and a fixed set of visible conditions only.
+            // Never copy the page text, URLs, or a visitor's account information.
+            private async Task<string> Diagnostic(WebView2 pane, string url, bool direct)
+            {
+                if (pane == null && !direct)
+                    return await App(@"
+                        const n = document.getElementById('notice').innerText;
+                        return /press play/i.test(n) ? 'needs Play' :
+                          /no video data/i.test(n) ? 'no video data reported' :
+                          /waiting for video/i.test(n) ? 'no clock progress' :
+                          /publisher/i.test(n) ? 'publisher restriction' :
+                          /identify/i.test(n) ? 'client identity error' :
+                          /buffer/i.test(n) ? 'buffering' : 'no advancing in-app clock';");
+                var inspect = @"
+                    const v = document.querySelector('SELECTOR');
+                    const message = (document.querySelector('#movie_player')?.innerText || '').slice(0,2000);
+                    const issue = /confirm.*bot/i.test(message) ? 'verification required' :
+                      /sign in/i.test(message) ? 'sign-in prompt' :
+                      /unavailable/i.test(message) ? 'unavailable' :
+                      /error|went wrong/i.test(message) ? 'player error' : 'no explicit error';
+                    if (!v) return issue + ', no video element';
+                    return [issue, v.paused?'paused':'play requested', 'readyState='+v.readyState,
+                      'networkState='+v.networkState,'duration='+Math.round(v.duration),
+                      'clock='+v.currentTime.toFixed(1),'buffered ranges='+v.buffered.length,
+                      'frames='+v.getVideoPlaybackQuality().totalVideoFrames, 'error='+(v.error?.code||0)].join(', ');";
+                return direct ? await App(inspect.Replace("SELECTOR","#showVideo")) :
+                    await Execute(pane, url, inspect.Replace("SELECTOR","video"));
+            }
+
             public async Task<string> Test(string method, string id, int duration)
             {
                 var timer = Stopwatch.StartNew();
@@ -210,7 +239,7 @@ namespace PocketReplay.Desktop
                     previous = now;
                 }
                 if (!routed && watch) throw new InvalidOperationException();
-                return routed ? "STALLED no confirmed episode progress" : "STALLED source unavailable";
+                return "STALLED " + await Diagnostic(observed, url, direct);
             }
         }
     }

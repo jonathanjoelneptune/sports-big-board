@@ -33,6 +33,7 @@ namespace PocketReplay.Desktop
         internal PlayerForm(string side)
         {
             Text = "PocketReplay Desktop  ·  0.7.0";
+            Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             AutoScaleMode = AutoScaleMode.None;
             StartPosition = FormStartPosition.CenterScreen;
             BackColor = Color.FromArgb(16,18,20);
