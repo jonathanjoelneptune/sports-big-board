@@ -60,7 +60,7 @@ def exercise(folder):
 '''
     original = crlf(test)
     upgrade = crlf(test.replace('Release = "' + release + '"', 'Release = "' + newer + '"')
-                   .replace('// End Sports', '// Changed length for batch reader test\n// End Sports'))
+                   .replace('\n// End Sports', '\n// Changed length for batch reader test\n// End Sports'))
     assert original != upgrade
     env = dict(os.environ, TEST_FEED=str(feed), TEST_RESULT=str(result))
     fake = folder / "fake"
