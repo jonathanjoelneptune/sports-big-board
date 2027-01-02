@@ -22,6 +22,21 @@
   <script id="sbbThemeBoot">
     (()=>{try{localStorage.setItem('sbb.theme','dark');}catch(_){}document.documentElement.dataset.sbbTheme='dark';})();
   </script>
+  <script src="config.js?v=5.5.0"></script>
+  <script id="sbbLaunchSnapshot">
+    // Start the same score read the board needs while the rest of the page loads.
+    // No video, player, scoring decision or second cache lives in this bootstrap.
+    (()=>{
+      if(!window.SBB_CONFIG||document.hidden||!window.fetch||typeof AbortController==='undefined')return;
+      const now=new Date(),pad=n=>String(n).padStart(2,'0');
+      const date=[now.getFullYear(),pad(now.getMonth()+1),pad(now.getDate())].join('-');
+      const url=String(window.SBB_CONFIG.apiBase||'').trim().replace(/\/+$/,'')+'/api/ribbon-snapshot?date='+date;
+      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),16000);
+      const result=fetch(url,{cache:'no-store',signal:controller.signal,priority:'high'})
+        .then(r=>r.ok&&r.status!==202?r.json():null).catch(()=>null).finally(()=>clearTimeout(timer));
+      window.SBB_LAUNCH_SNAPSHOT={date,url,at:now.getTime(),controller,result};
+    })();
+  </script>
   <link rel="preconnect" href="https://www.youtube.com">
   <link rel="preconnect" href="https://www.googlevideo.com">
   <link rel="preconnect" href="https://i.ytimg.com">
@@ -758,7 +773,6 @@
     ui/game-center-view.js?v=4.2.2
     app.js?v=4.2.2
   -->
-  <script src="config.js?v=5.5.0"></script>
   <script src="api-runtime.js?v=5.5.0"></script>
   <script src="architecture/native-transport.js?v=5.5.0"></script>
   <script src="architecture/main-thread-guard-v5.js?v=5.5.0"></script>

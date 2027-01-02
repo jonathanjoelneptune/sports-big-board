@@ -5,9 +5,17 @@
   if (window.SBB_CHAPTER_REVIEW) return;
   const reviews = new Map();
   const store = 'sbb:chapter-reviews:v1', day = 86400000;
-  const key = (e,c) => JSON.stringify([e.youtubeId,e.channelId,e.durationSeconds,c.canonicalEventKey,
+  const isFastCast = (e,c) => Boolean(window.SBB_HOSTED_CATALOG?.nativeProgram?.(e) &&
+    (!c || (e.url.includes('-s-best-') && c.provider === 'MLB' && !c.youtubeId && !c.mediaUrl &&
+      c.mediaId === e.mediaId && c.channelId === e.channelId && c.destination === 'MLB' &&
+      c.url === e.url && c.date === e.date && c.league === e.league)));
+  // Bind the decision to both the episode and the exact publisher asset.
+  // Store no links. The validated path is fixed apart from the game date and filename.
+  const mediaKey = e => e.provider === 'MLB' ? 'mlb:' + e.mediaId + ':' + e.mediaUrl.split('/').pop() : e.youtubeId;
+  const key = (e,c) => JSON.stringify([mediaKey(e),e.channelId,e.durationSeconds,c.canonicalEventKey,
     c.date,c.startSeconds,c.endSeconds]);
-  const eligible = (e,c) => Boolean(e && c && e.youtubeId === c.youtubeId && /^[\w-]{11}$/.test(e.youtubeId)
+  const eligible = (e,c) => Boolean(e && c && (e.provider === 'MLB' ? isFastCast(e,c) :
+    e.youtubeId === c.youtubeId && /^[\w-]{11}$/.test(e.youtubeId))
     && e.channelId && e.channelId === c.channelId && c.hostedChapter === true
     && c.league && (e.league === 'ALL' || e.league === c.league) && /^\d{4}-\d{2}-\d{2}$/.test(c.date)
     && c.eventId && c.canonicalEventKey === c.league + ':' + c.eventId
@@ -94,6 +102,9 @@
   }
   function open(e,c,range,reload,otherVersion) {
     if (!eligible(e,c) || document.getElementById('sbbChapterReview')) return;
+    const native = e.provider === 'MLB', source = native ? 'MLB' : 'YouTube';
+    const review = window.SBB_HOSTED_CATALOG?.trackPreview?.(e,c);
+    const current = () => eligible(e,c) && !review?.revoked();
     const dialog = document.createElement('dialog');
     dialog.id = 'sbbChapterReview';
     dialog.setAttribute('aria-labelledby','sbbChapterHeading');
@@ -114,16 +125,18 @@
       <p data-privacy hidden></p>`;
     const get = sel => dialog.querySelector(sel);
     get('h2').textContent = c.away + ' vs ' + c.home;
-    get('[data-show]').textContent = e.program + ' · ' + range;
+    get('[data-show]').textContent = e.program + ' · ' + range +
+      (c.lead === 'transcript' ? ' · Times estimated from captions' : '');
     const box = get('[data-video]'), status = get('[data-status]');
     const check = get('input'), save = get('[data-save]'), retry = get('[data-retry]');
     const persist = get('[data-device]'), privacy = get('[data-privacy]');
     const choices = get('[data-choices]'), publisher = get('[data-publisher]'), alternate = get('[data-alternate]');
     const clock = seconds => [Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60]
       .slice(seconds<3600?1:0).map((v,i)=>i?String(v).padStart(2,'0'):v).join(':');
-    publisher.href = 'https://www.youtube.com/watch?v=' + e.youtubeId + '&t=' + c.startSeconds + 's';
-    publisher.textContent = 'Open YouTube at ' + clock(c.startSeconds) + ' ↗';
-    get('[data-limit]').textContent = e.standalone ? 'Opens in a new tab. Only a board preview can confirm Gold.' :
+    publisher.href = native ? e.url : 'https://www.youtube.com/watch?v=' + e.youtubeId + '&t=' + c.startSeconds + 's';
+    publisher.textContent = native ? 'Open FastCast on MLB.com ↗' : 'Open YouTube at ' + clock(c.startSeconds) + ' ↗';
+    get('[data-limit]').textContent = native ? 'MLB.com opens the full show in a new tab. Only a board preview can confirm Gold.' :
+      e.standalone ? 'Opens in a new tab. Only a board preview can confirm Gold.' :
       'YouTube opens in a new tab and continues past ' + clock(c.endSeconds) + '. Only a board preview can confirm Gold.';
     document.body.append(dialog);
     dialog.showModal();
@@ -137,10 +150,10 @@
     if (paused) document.getElementById('playBtn')?.click();
     const slot = typeof activeSlot === 'undefined' ? null : activeSlot;
     const selection = typeof playbackSelectionToken === 'undefined' ? null : playbackSelectionToken;
-    let player, timer, generation = 0, finished = false, deadline = 0;
+    let player, timer, visibility, generation = 0, finished = false, deadline = 0;
     let requested = 0;
     function record(result, since=requested) {
-      try { window.SBB_PLAYBACK_METRICS?.record('youtube', result, Math.round(performance.now()-since), 'preview'); }
+      try { window.SBB_PLAYBACK_METRICS?.record(native?'mlb':'youtube', result, Math.round(performance.now()-since), 'preview'); }
       catch (_) {} // Observation must not affect playback or approval.
     }
     function showChoices() {
@@ -158,7 +171,15 @@
     function stop() {
       generation++;
       clearInterval(timer);
-      try { player?.destroy(); } catch (_) {}
+      visibility?.disconnect();
+      visibility = null;
+      try {
+        if (native && player) {
+          player.pause();
+          player.removeAttribute('src');
+          player.load();
+        } else player?.destroy();
+      } catch (_) {}
       player = null;
       box.replaceChildren();
     }
@@ -195,8 +216,8 @@
       };
       const invalid = () => finish(false,'Replay the full segment at normal speed with sound. Keep this tab visible and avoid skipping.');
       const expired = () => finish(false,'This review expired. Close and refresh the show to try again.');
-      if (!eligible(e,c)) return expired();
-      if (!window.YT?.Player) {
+      if (!current()) return expired();
+      if (!native && !window.YT?.Player) {
         status.textContent = 'Connecting to the YouTube player…';
         const deadline = performance.now() + 12000;
         timer = setInterval(() => {
@@ -207,12 +228,21 @@
         },200);
         return;
       }
-      const host = document.createElement('div');
+      const host = document.createElement(native?'video':'div');
       box.append(host);
-      status.textContent = reconnecting ? 'Reconnecting to YouTube…' : 'Watch this segment with sound. Press play if needed.';
+      status.textContent = reconnecting ? 'Reconnecting to ' + source + '…' : 'Watch this segment with sound. Press play if needed.';
       const first = c.startSeconds, end = c.endSeconds;
+      const expectedUrl = native ? e.mediaUrl + '#t=' + first + ',' + end : '';
+      // Map the native player to the same playing / paused / buffering states
+      // as the iframe so both previews have a single clock and approval policy.
+      function playbackState() {
+        if (!native) return player.getPlayerState?.();
+        if (!ready) return 3;
+        if (host.paused) return 2;
+        return host.readyState >= 2 ? 1 : 3;
+      }
       let previous = first, lastAt = performance.now(), lastProgress = lastAt, started = 0;
-      // One fresh iframe for a transient player failure before playback. A
+      // One new player for a transient failure before playback. A
       // gesture restriction, pause or embed denial must never trigger a loop.
       const recover = () => {
         if (id !== generation || !dialog.open) return;
@@ -221,11 +251,11 @@
       };
       const observe = (ended=false) => {
         if (id !== generation) return;
-        if (!eligible(e,c)) return expired();
+        if (!current()) return expired();
         if (!dialog.open || document.hidden) return invalid();
         const now = performance.now();
         try {
-          const state = player.getPlayerState?.();
+          const state = playbackState();
           const delay = now - lastProgress;
           // Do not destroy a buffering player and throw away bytes it already
           // has. Retry a failed bootstrap once. A pause needs a user gesture.
@@ -237,21 +267,24 @@
                 status.textContent = 'Press play in the video to continue.';
               return;
             }
-            if (!ready && delay > 9000) return recover();
+            if ((!ready || native && !started) && delay > 9000) return recover();
             if (delay > 20000) return unavailable();
             if (!started && delay > 4000 && !status.textContent.startsWith('Waiting'))
-              status.textContent = 'Waiting for YouTube to start…';
+              status.textContent = 'Waiting for ' + source + ' to start…';
           }
           if (started && delay > 4000 && !stalled) {
             stalled = true;
             record('stalled',lastProgress);
-            status.textContent = 'Waiting for YouTube to resume…';
+            status.textContent = 'Waiting for ' + source + ' to resume…';
           }
           if (!ended && state !== 1) return;
-          const t = player.getCurrentTime(), dt = (now - lastAt) / 1000;
-          if (!Number.isFinite(t) || player.getVideoData()?.video_id !== e.youtubeId ||
-              player.isMuted() || !(player.getVolume() > 0) || player.getPlaybackRate() !== 1 ||
-              t < previous - 0.1 || t > end + 0.5 || t - previous > Math.min(1,dt + 0.65)) return invalid();
+          const t = native ? host.currentTime : player.getCurrentTime(), dt = (now - lastAt) / 1000;
+          const valid = native ? host.src === expectedUrl && host.currentSrc.split('#',1)[0] === e.mediaUrl &&
+            !host.seeking && !host.muted && host.volume > 0 && host.playbackRate === 1 && host.videoWidth > 0 :
+            player.getVideoData()?.video_id === e.youtubeId && !player.isMuted() &&
+            player.getVolume() > 0 && player.getPlaybackRate() === 1;
+          if (!Number.isFinite(t) || !valid ||
+              t < previous - 0.1 || t > end + (native ? 0.15 : 0.5) || t - previous > Math.min(1,dt + 0.65)) return invalid();
           if (!started) {
             if (t > first + 0.75 || ended) return invalid();
             started = now;
@@ -271,12 +304,82 @@
           } else if (!ended && delay > 20000) return unavailable();
           previous = t;
           lastAt = now;
-          if (ended || t >= end - 0.1) {
-            if (t < end - 0.5 || now - started < (end - first - 1) * 1000) return invalid();
-            finish(true,'Segment complete. Confirm only if all three details were present.');
+          if (ended || t >= end - (native ? 0 : 0.1)) {
+            if (t < end - (native ? 0.05 : 0.5) || now - started < (end - first - 1) * 1000) return invalid();
+            if (native && (host.audioTracks?.length === 0 || host.webkitAudioDecodedByteCount === 0 ||
+                host.mozHasAudio === false)) return invalid();
+            finish(true,c.lead === 'transcript'
+              ? 'Confirm only if the clip covered this game through the result and stayed on this matchup.'
+              : 'Segment complete. Confirm only if all three details were present.');
           }
         } catch (_) { unavailable(); }
       };
+      if (native) {
+        player = host;
+        host.style.visibility = 'hidden';
+        host.playsInline = true;
+        host.disablePictureInPicture = true;
+        host.disableRemotePlayback = true;
+        host.setAttribute('aria-label', c.away + ' vs ' + c.home + ' on MLB FastCast');
+        const live = () => id === generation && dialog.open;
+        const play = () => {
+          if (!live() || ready || host.seeking) return;
+          if (!current()) return expired();
+          if (document.hidden || Math.abs(host.currentTime-first)>0.15) return invalid();
+          ready = true;
+          host.style.visibility = '';
+          if (window.IntersectionObserver) {
+            visibility = new IntersectionObserver(entries=>{
+              if (live() && !entries[0].isIntersecting) invalid();
+            });
+            visibility.observe(host);
+          }
+          host.controls = true;
+          host.play().catch(error=>{
+            if (!live()) return;
+            if (error.name === 'NotAllowedError') {
+              needsGesture = true;
+              status.textContent = 'Press play in the video to begin your review.';
+            } else if (error.name !== 'AbortError') unavailable();
+          });
+        };
+        host.onloadedmetadata = () => {
+          if (!live()) return;
+          if (!Number.isFinite(host.duration) || Math.abs(host.duration-e.durationSeconds)>2 ||
+              host.duration<end-0.05) return unavailable('The video length does not match this segment.');
+          if (host.seeking) return;
+          if (Math.abs(host.currentTime-first)>0.05) host.currentTime=first;
+          else play();
+        };
+        // Only the initial seek to the publisher's timestamp is permitted.
+        host.onseeked = play;
+        host.onseeking = () => { if (live() && ready) invalid(); };
+        host.onratechange = host.onvolumechange = () => {
+          if (live() && (host.playbackRate!==1 || host.muted || !host.volume)) invalid();
+        };
+        host.onplaying = () => {
+          if (!live()) return;
+          needsGesture = false;
+          lastProgress = performance.now();
+          observe();
+        };
+        host.onended = () => observe(true);
+        host.onpause = () => {
+          if (live() && ready && host.currentTime>=end-0.035) observe(true);
+        };
+        host.ontimeupdate = () => { if (live() && ready) observe(); };
+        host.onerror = () => {
+          if (!live()) return;
+          if (host.error?.code===2) recover();
+          else unavailable('MLB playback is unavailable here. Open the full show on MLB.com.');
+        };
+        // Keep both attempts on the publisher's range-capable source.
+        // The game proxy may cache an entire multi-game show under one game.
+        host.preload = 'metadata';
+        host.src = expectedUrl;
+        timer = setInterval(observe,50);
+        return;
+      }
       try {
         player = new YT.Player(host, {
           width:'100%', height:'100%',
@@ -284,7 +387,7 @@
           events:{
             onReady:ev => {
               if (id !== generation || ready || !dialog.open) return;
-              if (!eligible(e,c)) return expired();
+              if (!current()) return expired();
               ready = true;
               lastProgress = performance.now();
               try { ev.target.loadVideoById({videoId:e.youtubeId,startSeconds:first,endSeconds:end}); }
@@ -321,6 +424,7 @@
     document.addEventListener('visibilitychange',hide);
     dialog.addEventListener('close',() => {
       document.removeEventListener('visibilitychange',hide);
+      review?.stop();
       stop();
       dialog.remove();
       if (paused && slot !== null && slot === activeSlot && selection !== null &&
@@ -329,14 +433,17 @@
     },{once:true});
     get('[data-close]').onclick = () => dialog.close();
     retry.onclick = () => start();
-    check.onchange = () => { save.disabled = persist.disabled = !(finished && check.checked && eligible(e,c)); };
+    const reviewExpired = () => {
+      if (current() && Date.now() < deadline) return false;
+      save.disabled = persist.disabled = true;
+      status.textContent = 'This review expired. Close and refresh the show to try again.';
+      return true;
+    };
+    check.onchange = () => {
+      save.disabled = persist.disabled = !finished || !check.checked || reviewExpired();
+    };
     async function confirm(onDevice) {
-      if (!finished || !check.checked || !dialog.open) return;
-      if (!eligible(e,c) || Date.now() >= deadline) {
-        save.disabled = persist.disabled = true;
-        status.textContent = 'This review expired. Close and refresh the show to try again.';
-        return;
-      }
+      if (!finished || !check.checked || !dialog.open || reviewExpired()) return;
       const id = key(e,c);
       if (onDevice) {
         if (!updateDevice(id,deadline)) {
@@ -352,5 +459,5 @@
     persist.onclick = () => confirm(true);
     start();
   }
-  window.SBB_CHAPTER_REVIEW = Object.freeze({open,eligible,until,scope,forget});
+  window.SBB_CHAPTER_REVIEW = Object.freeze({open,eligible,until,scope,forget,isFastCast});
 })();

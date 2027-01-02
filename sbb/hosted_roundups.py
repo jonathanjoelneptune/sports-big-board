@@ -20,6 +20,7 @@ from .commentary_sources import (DISCOVERY_IDS, PINNED_DAYS,
                                  classify, extra_series, signals, single_game, timed_lead)
 from .gold_chapters import (FEEDS, GAMEDAY, GOLAZO, SINGLE_PROGRAMS, ESPN, LEAGUES, SILVER_CHANNELS,
                             _CHANNELS, _day, chapter_candidates, parse_chapters)
+from .premium_sources import CBS_RECAP, PROGRAM_FEEDS, program_markers, program_metadata
 
 _DAY = 86400
 _POLL = 3600
@@ -241,7 +242,7 @@ def _metadata(item, league, now, ref=None, seed=None):
     description = snippet.get("description") or ""
     if not isinstance(description, str):
         return None
-    markers = parse_chapters(description)
+    markers = parse_chapters(program_markers(league, description))
     row = dict(id=item["id"], channelId=snippet["channelId"], title=snippet["title"],
                feed=league, signals=signals(snippet),
                league=league, program=info[0], durationSeconds=seconds,
@@ -268,7 +269,10 @@ def _metadata(item, league, now, ref=None, seed=None):
         _, row["league"], row["source"], _ = FEEDS[league]
         if row["signals"]["negative"] or _ARCHIVE.search(description.split("0:00")[0][:480]):
             return None
-        if info[0] == GAMEDAY:
+        if league in PROGRAM_FEEDS:
+            if not program_metadata(row, info, release, description, markers):
+                return None
+        elif info[0] == GAMEDAY:
             if len(markers) < 2 or release.month not in (9, 10, 11, 12, 1):
                 return None
             opener = _nfl_opener(release)
@@ -322,6 +326,14 @@ def _playback(checked, permission, now, revoked):
                 expiresAt=datetime.fromtimestamp(checked + _DAY, timezone.utc).isoformat() if checked is not None else None)
 
 
+def _stream_review(episode, evidence):
+    # A native replacement may keep the same catalog ID. It must be reviewed again.
+    if (episode.get("provider")=="MLB" and (evidence.get("mediaUrl")!=episode["mediaUrl"]
+            or evidence.get("durationSeconds")!=episode["durationSeconds"])):
+        return {"revoked": evidence.get("revoked")}
+    return evidence
+
+
 def _approval(entry, owner_until, now, chapter=False):
     reviewed_at = _timestamp(entry.get("checkedAt"))
     current = (not entry.get("revoked") and reviewed_at is not None
@@ -351,7 +363,8 @@ class HostedRoundups:
     """Poll in one daemon. A viewer request never triggers discovery or catalog work."""
 
     def __init__(self, state_dir, seed_path, *, load_events, fetch, can_poll, reviews_path, can_project=None,
-                 load_silver=None, discover_programs=False):
+                 load_silver=None, discover_programs=False, fastcast=None):
+        self._fastcast = fastcast
         self._path = Path(state_dir) / "cache" / "hosted_roundups.json"
         self._seed_path, self._reviews_path = Path(seed_path), Path(reviews_path)
         self._fetch, self._events, self._can_poll = fetch, load_events, can_poll
@@ -368,6 +381,8 @@ class HostedRoundups:
 
     def scores_changed(self, day, league):
         """Coalesce score corrections without pulling the provider poll forward."""
+        if self._fastcast:
+            self._fastcast.scores_changed(day, league)
         if any(league == lg and start <= day <= end for start, end, lg in self._schedule_windows):
             self._scores_changed.set()
 
@@ -447,7 +462,7 @@ class HostedRoundups:
             uploads = {feed: found[channel] for feed, channel in sources.items() if found.get(channel)}
             if not uploads:
                 raise ValueError("Missing official uploads")
-            cache.update(uploads=uploads, channelMap=dict(sources), channelsAt=now)
+            cache.update(uploads=uploads, channelMap=dict(sources), checkedSourceMap=dict(sources), channelsAt=now)
             cache["archive"] = {feed: state for feed, state in cache.get("archive", {}).items()
                                 if uploads.get(feed) == state["playlist"]}
         videos = cache["videos"]
@@ -628,7 +643,7 @@ class HostedRoundups:
                                              **classify(item, found)))
             if row.get("requireSlate") and (len(chapters)<2 or len({c["date"] for c in chapters}) != 1):
                 continue
-            if (row["program"] in (_SVP, GAMEDAY, GOLAZO) or row.get("standalone")) and not chapters:
+            if (row["program"] in (_SVP, GAMEDAY, GOLAZO, CBS_RECAP) or row.get("standalone")) and not chapters:
                 continue
             timestamp = _timestamp(row.get("publishedAt"))
             published = (datetime.fromtimestamp(timestamp, _EASTERN).date().isoformat() if timestamp
@@ -710,8 +725,8 @@ class HostedRoundups:
         # On upgrade, discover new playlists at the next safe opportunity.
         # Preserve outstanding throttles, negative availability and daily usage.
         if (cache.get("uploads") and cache.get("channelMap") != self._sources
-                and not cache.get("failures") and not cache.get("checkedExpandedSources")):
-            cache.update(next=0, checkedExpandedSources=True)
+                and not cache.get("failures") and cache.get("checkedSourceMap") != self._sources):
+            cache.update(next=0, checkedSourceMap=dict(self._sources))
         if (not cache.get("failures") and not cache.get("checkedNflSvp")
                 and any(ep.get("requireProvider") and vid not in cache["videos"] for vid,ep in self._seeds.items())):
             cache.update(next=0, checkedNflSvp=True)
@@ -752,7 +767,10 @@ class HostedRoundups:
             if now - videos[vid]["at"] >= 14 * _DAY:
                 del videos[vid]
                 dirty = True
-            else:
+            # Fixed discovery IDs share the metadata batch and expiry rules.
+            # Keep their small, bounded set out of both rotating pools so an
+            # upgrade cannot crowd out today's uploads or cause repeat misses.
+            elif not (self._discover_programs and vid in DISCOVERY_IDS):
                 pools[archived].append(vid)
         for archived, pool in pools.items():
             # Keep up to eight recent singles competitive with full shows.
@@ -795,6 +813,14 @@ class HostedRoundups:
             except Exception:
                 # Avoid propagating provider URLs, keys or raw exceptions to viewers.
                 self._status = dict(self._status, paused=True, failures=self._status["failures"] + 1)
+            if self._fastcast:
+                try:
+                    self._fastcast.refresh()
+                except Exception:
+                    # Failure of one publisher never pauses another.
+                    self._status = dict(self._status, fastcastError=True)
+                else:
+                    self._status.pop("fastcastError", None)
             time.sleep(60)
 
     def payload(self, day, period="day", league="ALL"):
@@ -805,6 +831,11 @@ class HostedRoundups:
         first = (anchor - timedelta(days=min(6, anchor.toordinal() - 1))).isoformat() if anchor else None
         ready, records, reviews = self._snapshot
         now = time.time()
+        status = self._status.copy()
+        if self._fastcast:
+            native, checks = self._fastcast.snapshot()
+            status["fastcast"] = checks.copy()
+            records = sorted((*records, *native), key=lambda r:r[0]["date"], reverse=True)
         output = []
         for episode, chapters, owner_until, expires in records:
             if reviews is None or expires is not None and now >= expires:
@@ -817,7 +848,8 @@ class HostedRoundups:
             in_week = period != "week" or not anchor or first <= episode["publishedDate"] <= day
             if not in_week and not any(c["date"] == day for c in chapters):
                 continue
-            review = reviews.get(episode["youtubeId"], {})
+            direct = episode.get("provider")=="MLB"
+            review = reviews.get(episode["mediaId"] if direct else episode["youtubeId"], {})
             if not isinstance(review, dict) or review.get("disabled"):
                 continue
             whole, segments = review.get("episode", {}), review.get("chapters", {})
@@ -828,7 +860,11 @@ class HostedRoundups:
             permission = episode.pop("_permission", "unknown")
             revoked = review.get("revoked") or whole.get("revoked")
             episode["playback"] = _playback(checked, permission, now, revoked)
+            if direct and episode["playback"]["status"]=="eligible":
+                episode["playback"]["reason"] = "publisher_range_verified"
             review_until = episode.pop("_reviewExpiry", 0)
+            identity = (dict(provider="MLB", mediaId=episode["mediaId"]) if direct
+                        else dict(youtubeId=episode["youtubeId"]))
             if revoked or (checked is not None and now < checked):
                 owner_until = review_until = 0
             visible = []
@@ -840,11 +876,14 @@ class HostedRoundups:
                 key = "{canonicalEventKey}:{startSeconds}:{endSeconds}".format_map(chapter)
                 evidence = segments.get(key, {})
                 if isinstance(evidence, dict) and not evidence.get("disabled"):
-                    candidate = dict(chapter, source=episode["source"], destination="YouTube",
+                    evidence = _stream_review(episode, evidence)
+                    candidate = dict(chapter, source=episode["source"], destination=episode["destination"],
                                      channelId=episode["channelId"], program=episode["program"],
-                                     hostedChapter=True, youtubeId=episode["youtubeId"],
+                                     hostedChapter=True, **identity,
                                      playback=_playback(checked, permission, now, revoked or evidence.get("revoked")),
                                      **_approval({} if revoked else evidence, owner_until, now, chapter=True))
+                    if direct and candidate["playback"]["status"]=="eligible":
+                        candidate["playback"]["reason"] = "publisher_range_verified"
                     if now < review_until and not evidence.get("revoked") and not revoked:
                         if "timedEvidence" in evidence:
                             candidate.update(timed_lead(evidence, chapter, episode))
@@ -859,11 +898,11 @@ class HostedRoundups:
             if episode.get("standalone") and not visible:
                 continue
             output.append(dict(episode, chapters=visible, **_approval(
-                {} if episode.get("standalone") else whole, owner_until, now)))
+                {} if episode.get("standalone") else _stream_review(episode, whole), owner_until, now)))
         counts = {kind: dict.fromkeys(_PLAYBACK_REASONS, 0) for kind in ("episodes", "chapters")}
         for item in output:
             counts["episodes"][item["playback"]["status"]] += 1
             for segment in item["chapters"]:
                 counts["chapters"][segment["playback"]["status"]] += 1
         return dict(ok=True, ready=ready, date=day, period=period, episodes=output,
-                    status=dict(self._status, playbackCounts=counts))
+                    status=dict(status, playbackCounts=counts))

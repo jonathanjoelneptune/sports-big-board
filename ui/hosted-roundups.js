@@ -19,9 +19,11 @@
       .slice(seconds < 3600 ? 1 : 0).map((n, i) => i ? String(n).padStart(2, '0') : n).join(':');
   }
 
-  // Never send a viewer to an untrusted host or a different video. Rebuild each
-  // link from the validated episode identity and chapter offset, dropping extras.
+  const sourceId = e => e.provider === 'MLB' ? 'mlb:' + e.mediaId : e.youtubeId;
+  // Never expose a raw stream as a link. MLB.com opens the full official
+  // episode. For YouTube rebuild the timestamped link, dropping extras.
   function destination(episode, chapter) {
+    if (episode.provider === 'MLB') return window.SBB_CHAPTER_REVIEW?.isFastCast?.(episode,chapter) ? episode.url : '';
     const id = episode.youtubeId;
     const start = chapter ? chapter.startSeconds : 0;
     if (!/^[\w-]{11}$/.test(id) || !Number.isSafeInteger(start) || start < 0) return '';
@@ -96,7 +98,7 @@
     const findBar = panel.querySelector('.ru-find');
     let period = 'day', latest = false, ticket = 0, segments = [], partial = false, gathering = false;
     const activeFilter = () => toggles.find(btn => btn.dataset.roundupsPeriod === period);
-    const clipKey = (e,c) => [e.youtubeId, c.canonicalEventKey, c.date, c.startSeconds, c.endSeconds].join('/');
+    const clipKey = (e,c) => [sourceId(e), c.canonicalEventKey, c.date, c.startSeconds, c.endSeconds].join('/');
     const gold = (e,c) => c.verifiedPlayable === true && c.narrationVerified === true &&
       window.SBB_HOSTED_CATALOG.isApproved(e,c);
     const canReview = (e,c) => window.SBB_CHAPTER_REVIEW?.eligible(e,c) === true;
@@ -135,7 +137,8 @@
         if (current === ticket && panel.open) panel.close();
       } catch (_) {
         if (current === ticket && panel.open) {
-          status.textContent = 'The board could not start playback. Open the show on YouTube instead.';
+          status.textContent = 'The board could not start playback. Open the show on ' +
+            (episode.provider === 'MLB' ? 'MLB.com' : 'YouTube') + ' instead.';
           status.scrollIntoView({block:'nearest'});
         }
       } finally {
@@ -147,7 +150,7 @@
     // Reveal that choice even when a search hides it. Never autoplay it.
     function otherVersion(episode,chapter) {
       if (period !== 'commentary') return null;
-      const other = segments.find(({e,c})=>e.youtubeId !== episode.youtubeId &&
+      const other = segments.find(({e,c})=>sourceId(e) !== sourceId(episode) &&
         c.canonicalEventKey === chapter.canonicalEventKey && c.date === chapter.date &&
         c.league === chapter.league && (gold(e,c) || canReview(e,c)));
       if (!other) return null;
@@ -171,9 +174,11 @@
       external.href = url;
       external.target = '_blank';
       external.rel = 'noopener noreferrer';
-      const timestamp = chapter ? ' at ' + timecode(chapter.startSeconds) : '';
-      external.setAttribute('aria-label', 'Open ' + name + timestamp + ' on YouTube in a new tab');
-      external.append(make('span', 'ru-platform', chapter ? 'YouTube' : 'Open on YouTube'));
+      const native = episode.provider === 'MLB', platform = native ? 'MLB.com' : 'YouTube';
+      const timestamp = chapter && !native ? ' at ' + timecode(chapter.startSeconds) : '';
+      const linkName = native && chapter ? 'the full FastCast show for ' + name : name;
+      external.setAttribute('aria-label', 'Open ' + linkName + timestamp + ' on ' + platform + ' in a new tab');
+      external.append(make('span', 'ru-platform', chapter ? platform : 'Open on ' + platform));
       const verified = chapter
         ? period === 'commentary' ? gold(episode,chapter)
           : chapter.verifiedPlayable === true && chapter.narrationVerified === true
@@ -218,17 +223,20 @@
           text.replaceChildren(show,make('small','ru-range',timing),
             ...text.querySelectorAll('.ru-gold'));
           if (!verified && chapter.lead) {
-            const hint = chapter.lead === 'timed' ?
+            const hint = chapter.lead === 'transcript' ? 'Likely narration · Check game footage' :
+              chapter.lead === 'timed' ?
               (chapter.outcomeHint ? 'Play calls and result detected' : 'Play calls detected') :
               chapter.lead === 'strong' ? 'Likely hosted highlights' :
               chapter.lead === 'hosted' ? 'Hosted segment' : 'Commentary unconfirmed';
             text.append(make('small','ru-range',hint));
           }
-          const verb = target === external ? 'YouTube' : verified ? 'Play' : 'Preview';
-          target.setAttribute('aria-label',verb + ' ' + name + ' on ' + show.textContent + ', ' + length);
+          const verb = verified ? 'Play' : 'Preview';
+          if (target !== external)
+            target.setAttribute('aria-label',verb + ' ' + name + ' on ' + show.textContent + ', ' + length);
           if (target === external) target.prepend(text);
           else target.prepend(text,make('span','ru-verb',verb));
-          external.setAttribute('title',episode.standalone ? 'Open game highlights on YouTube' :
+          external.setAttribute('title',native ? 'Open the full show on MLB.com' :
+            episode.standalone ? 'Open game highlights on YouTube' :
             'Opens at ' + timecode(chapter.startSeconds) + ' and continues beyond the game');
         } else target.prepend(when, text);
       }
@@ -240,7 +248,7 @@
       const url = destination(episode, null);
       if (!url || !episode.title) return null;
       const item = make('article', 'ru-show');
-      item.setAttribute('data-roundups-episode', episode.youtubeId);
+      item.setAttribute('data-roundups-episode', sourceId(episode));
       const info = make('div', 'ru-info');
       info.append(make('span', 'ru-league', episode.league));
       if (episode.silver) info.append(make('span','ru-series','Silver'));
@@ -265,7 +273,8 @@
       if (chapters.childElementCount) {
         const count = chapters.childElementCount;
         item.append(make('h4', '', count + (count === 1 ? ' game chapter' : ' game chapters')),
-          make('p','ru-note','Board playback stops at the end time. YouTube links start at the marker and continue.'), chapters);
+          make('p','ru-note','Board playback stops at the end time. ' + (episode.provider === 'MLB'
+            ? 'MLB.com links open the full show.' : 'YouTube links start at the marker and continue.')), chapters);
       }
       return item;
     }
@@ -299,15 +308,17 @@
       const words = search.value.trim().toLowerCase().split(/\s+/);
       const onlyGold = approved.getAttribute('aria-pressed') === 'true';
       const include = packages.getAttribute('aria-pressed') === 'true';
-      const rank = ({c,verified}) => verified ? 6 : c.lead === 'timed' ? (c.outcomeHint ? 5 : 4) : c.lead === 'strong' ? 3 :
+      const rank = ({c,verified}) => verified ? 6 : c.lead === 'timed' ? (c.outcomeHint ? 5 : 4) :
+        c.lead === 'transcript' ? 4 : c.lead === 'strong' ? 3 :
         c.lead === 'hosted' ? 2 : c.lead === 'low' ? 0 : 1;
-      packages.hidden = onlyGold || !segments.some(({e,c})=>e.standalone && c.lead!=='timed' && !gold(e,c));
+      const suggested = c => c.lead === 'timed' || c.lead === 'transcript';
+      packages.hidden = onlyGold || !segments.some(({e,c})=>e.standalone && !suggested(c) && !gold(e,c));
       const groups = new Map();
       let ready = 0, total = 0;
       for (const {e,c} of segments) {
         const verified = gold(e,c);
         if (!verified && (onlyGold || !canReview(e,c))) continue;
-        if (!verified && e.standalone && c.lead!=='timed' && !include) continue;
+        if (!verified && e.standalone && !suggested(c) && !include) continue;
         const fields = [c.league,c.away,c.home,e.source,e.program,
           e.program?.includes('Scott Van Pelt') ? 'SVP' : ''].join(' ').toLowerCase();
         if (!words.every(word => fields.includes(word))) continue;

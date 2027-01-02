@@ -362,15 +362,27 @@
     if(!entry){
       const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
       entry={controller};
-      entry.promise=fetch(api(`/api/ribbon-snapshot?date=${encodeURIComponent(date)}`),{
-        cache:'no-store',signal:controller.signal,priority:background?'low':'high'
-      }).then(async r=>{
-        if(r.status===202){state.snapshotPending++;return null;}if(!r.ok)throw new Error(`HTTP ${r.status}`);
-        const payload=await r.json();
+      const url=api(`/api/ribbon-snapshot?date=${encodeURIComponent(date)}`);
+      const early=window.SBB_LAUNCH_SNAPSHOT;
+      if(early&&early.date===date)delete window.SBB_LAUNCH_SNAPSHOT;
+      entry.promise=(async()=>{
+        let payload=null;
+        if(early?.date===date&&early.url===url&&Date.now()-early.at<FOREGROUND_SNAPSHOT_MS){
+          const abort=()=>early.controller.abort();
+          controller.signal.addEventListener('abort',abort,{once:true});
+          try{payload=await early.result;}finally{controller.signal.removeEventListener('abort',abort);}
+          if(controller.signal.aborted)return null;
+        }
+        if(!usable(payload,date)){
+          const r=await fetch(url,{cache:'no-store',signal:controller.signal,priority:background?'low':'high'});
+          if(r.status===202){state.snapshotPending++;return null;}
+          if(!r.ok)throw new Error(`HTTP ${r.status}`);
+          payload=await r.json();
+        }
         if(controller.signal.aborted||!usable(payload,date))return null;
         state.snapshotNetworkHits++;
         return writeCachedSnapshot(payload);
-      }).catch(()=>{if(!controller.signal.aborted)state.snapshotErrors++;return null;})
+      })().catch(()=>{if(!controller.signal.aborted)state.snapshotErrors++;return null;})
         .finally(()=>{clearTimeout(timer);if(snapshotInflight.get(date)===entry)snapshotInflight.delete(date);});
       snapshotInflight.set(date,entry);
     }

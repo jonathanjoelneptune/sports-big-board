@@ -3,6 +3,7 @@ from datetime import datetime
 import re
 
 from .gold_chapters import FEEDS, GAMEDAY, GOLAZO
+from .premium_sources import CBS_RECAP, PROGRAM_FEEDS, PROGRAM_IDS, program_series
 
 # Probe IDs, not episodes. Nothing displays without independent API checks.
 DISCOVERY_IDS = {
@@ -10,6 +11,7 @@ DISCOVERY_IDS = {
     "hv-e8fOPA-o": "NFLNETWORK", "EU3LdtlFoXY": "NFLNETWORK", "x_AZJr8BdFU": "NFLNETWORK",
     "pFeTcNb4ccw": "ESPN", "O9Q62Ry3lh0": "NHL", "sukH5oBkow0": "SPORTSNET",
     "1-G_ZhydOd4": "NBC", "9HJ0cYeRsRs": "MLB",
+    **PROGRAM_IDS,
 }
 # Verified game dates for overnight shows whose publisher omitted the week.
 # Also require the exact matchup in the publisher chapter list.
@@ -25,6 +27,8 @@ _JOIN = re.compile(r" (?:vs?\.?|at|@) ", re.I)
 
 
 def extra_series(feed, title):
+    if feed in PROGRAM_FEEDS:
+        return program_series(feed, title)
     if feed == "GOLAZO":
         if re.search(r"\| MLS Matchday [1-9]\d?$", title, re.I):
             return GOLAZO, None
@@ -75,7 +79,8 @@ def signals(snippet):
 
 def classify(row, clip):
     hints = row.get("signals", {})
-    hosted = row["program"] in (GAMEDAY, GOLAZO, "NFL PrimeTime", "SportsCenter with Scott Van Pelt", "NBA Nightly Recap")
+    hosted = row["program"] in (GAMEDAY, GOLAZO, CBS_RECAP, "NFL PrimeTime",
+                                "SportsCenter with Scott Van Pelt", "NBA Nightly Recap")
     label = next((name for start, name in row.get("_markers", ()) if start == clip["startSeconds"]), "")
     described = bool(re.search(r"\bhighlights?\b", label, re.I) or
                      (row.get("standalone") and hints.get("highlights")))

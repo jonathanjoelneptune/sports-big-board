@@ -8,7 +8,7 @@ from collections import Counter
 from datetime import date
 import re
 
-
+from .premium_sources import CBS_RECAP, PROGRAM_FEEDS
 
 _CHANNELS = {
     "NBA": "UCWJ2lWNubArHWmf3FIHbfcQ",  # @NBA
@@ -36,8 +36,9 @@ FEEDS = {
     "MLB": ("UCoLrcjPV5PbUrUyXq5mjc_A", "MLB", "MLB", "MLB Game Highlights"),
     "NBC": ("UCqZQlzSHbVJrwrn5XvzrzcA", "EPL", "NBC Sports", "NBC Premier League Highlights"),
     "MLS": ("UCSZbXT5TLLW_i-5W8FZpFsg", "MLS", "MLS", "MLS Match Highlights"),
+    **PROGRAM_FEEDS,
 }
-SINGLE_PROGRAMS = frozenset(v[3] for v in FEEDS.values() if v[3] not in (GAMEDAY, GOLAZO))
+SINGLE_PROGRAMS = frozenset(v[3] for v in FEEDS.values() if v[3] not in (GAMEDAY, GOLAZO, CBS_RECAP))
 
 
 def trusted_program(row):

@@ -23,7 +23,7 @@ function game(date) {
   return {date, league, eventId, canonicalEventKey, event, primary, databaseAuthority:true, catalogPlayableCount:1, playable:[primary]};
 }
 
-async function run(browser, early) {
+async function run(browser, early, providerFirst=false) {
   const page = await browser.newPage({viewport:{width:1536,height:780},timezoneId:'America/Los_Angeles'});
   const errors = [], requests = [];
   let release;
@@ -79,6 +79,10 @@ async function run(browser, early) {
       await page.locator('#launchPlayBtn').focus();
       await page.keyboard.press('Space');
     } else await page.locator('#launchPlayBtn').click();
+    if(providerFirst){
+      const yesterday=await page.evaluate(()=>localDateISO(-1));
+      await page.evaluate(item=>mergeLiveProgram([item],false),{...game(yesterday).primary,gameDate:yesterday});
+    }
     release();
     await page.waitForFunction(()=>{
       const v=nativeEl(activeSlot);
@@ -90,6 +94,21 @@ async function run(browser, early) {
     assert.equal(await page.evaluate(()=>nativeEl(activeSlot).paused&&manualPauseRequested),true);
     await page.keyboard.press('Space');
     await page.waitForFunction(t=>nativeEl(activeSlot).currentTime>t+0.5,time);
+    if(providerFirst){
+      const resumed=await page.evaluate(()=>{
+        const v=nativeEl(activeSlot),button=document.getElementById('playBtn');
+        const position=v.currentTime;
+        button.click();button.click(); // Resume before the queued pause event is delivered.
+        return position;
+      });
+      await page.waitForFunction(t=>!manualPauseRequested&&!nativeEl(activeSlot).paused&&
+        nativeEl(activeSlot).currentTime>t+.2,resumed,{timeout:4000});
+      const before=await page.evaluate(()=>({token:playbackSelectionToken,time:nativeEl(activeSlot).currentTime}));
+      await page.locator('#nextBtn').click();
+      await page.waitForFunction(t=>nativeEl(activeSlot).currentTime>t+.2,before.time);
+      assert.equal(await page.evaluate(()=>playbackSelectionToken),before.token,'one-game Next cannot retune the active slot');
+      assert.equal(requests.filter(p=>p==='/api/media').length,1,'only one decoder should fetch the startup clip');
+    }
     assert.equal(await page.evaluate(()=>window.beforeStart),0);
     assert.equal(await page.evaluate(()=>scoreBrowseDate===localDateISO(0)&&clip(currentIndex).gameDate===localDateISO(-1)),true);
     if(!requests.includes('/api/espn/scoreboard'))await page.waitForRequest(r=>new URL(r.url()).pathname==='/api/espn/scoreboard');
@@ -117,7 +136,7 @@ async function run(browser, early) {
       }
     }
     assert.deepEqual(errors,[]);
-    console.log('PASS MLB 429, '+(early?'early Start':'buffered Start')+', fallback, decoded frames, pause, resume, no hidden audits');
+    console.log('PASS MLB 429, '+(providerFirst?'provider first and single-game Next':early?'early Start':'buffered Start')+', fallback, decoded frames, pause, resume, no hidden audits');
   } finally {
     release();
     await page.close();
@@ -126,6 +145,6 @@ async function run(browser, early) {
 
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.SBB_CHROME||undefined});
-  try{await run(browser,false);await run(browser,true);}
+  try{await run(browser,false);await run(browser,true);await run(browser,true,true);}
   finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

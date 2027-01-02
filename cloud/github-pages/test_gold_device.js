@@ -50,6 +50,7 @@ const store = 'sbb:chapter-reviews:v1';
     }
     async function begin(page){
       await page.bringToFront();
+      await page.evaluate(()=>SBB_HOSTED_CATALOG.warm(chapter.date,true));
       await page.evaluate(()=>SBB_CHAPTER_REVIEW.open(episode,chapter,'0:03–0:06',()=>{}));
       const dialog=page.locator('#sbbChapterReview');
       assert(await dialog.locator('[data-device]').isHidden());

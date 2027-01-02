@@ -1,11 +1,13 @@
 """Synthetic offline examples. Avoid invoking the application's startup hooks."""
 from pathlib import Path
-from runpy import run_path
+from types import ModuleType
 import unittest
+from unittest.mock import patch
 
-module = run_path(str(Path(__file__).resolve().parents[1] / "sbb" / "gold_chapters.py"))
-chapter_candidates = module["chapter_candidates"]
-parse_chapters = module["parse_chapters"]
+offline = ModuleType("offline")
+offline.__path__ = [str(Path(__file__).resolve().parents[1] / "sbb")]
+with patch.dict("sys.modules", offline=offline):
+    from offline.gold_chapters import chapter_candidates, parse_chapters
 
 NBA = dict(league="NBA", id="abcde_12345", channelId="UCWJ2lWNubArHWmf3FIHbfcQ",
            gameDate="2026-11-09", description="0:00 Bulls at Trail Blazers\n2:12 Standings")

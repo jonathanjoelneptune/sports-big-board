@@ -44,11 +44,19 @@ def is_commentary(item):
     if (not item or item.get("hostedChapter") is not True
             or item.get("verifiedPlayable") is not True or item.get("narrationVerified") is not True
             or item.get("recapTier") != COMMENTARY or not item.get("eventId")
-            or not re.fullmatch(r"[a-zA-Z0-9_-]{11}", str(item.get("youtubeId") or ""))):
+            or (item.get("provider")!="MLB" and not re.fullmatch(r"[a-zA-Z0-9_-]{11}", str(item.get("youtubeId") or "")))):
         return False
     league = item.get("league")
     source, channel = item.get("source"), item.get("channelId")
-    if channel:
+    if item.get("provider")=="MLB":
+        from .premium_sources import _VIDEO_ID, _SLUG
+        trusted = (league==channel=="MLB" and source=="MLB.com" and item.get("program")=="MLB FastCast"
+                   and item.get("destination")=="MLB" and not item.get("youtubeId")
+                   and _VIDEO_ID.fullmatch(str(item.get("mediaId")))
+                   and str(item.get("url")).startswith("https://www.mlb.com/video/fastcast-")
+                   and _SLUG.fullmatch(str(item.get("url"))[len("https://www.mlb.com/video/"):])
+                   and "-s-best-" in item["url"])
+    elif channel:
         from .gold_chapters import ESPN, LEAGUES, SILVER_CHANNELS, _CHANNELS
         from .gold_chapters import trusted_program
         expected = ("NFL on ESPN" if channel == _CHANNELS["NFL"] else

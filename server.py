@@ -10404,11 +10404,13 @@ def _start_hosted_roundups():
     if _HOSTED_ROUNDUPS is not None or os.environ.get('SBB_RELEASE_STANDBY') == '1':
         return
     from sbb.hosted_roundups import HostedRoundups
+    from sbb.fastcast import FastCast
     from sbb.silver_programs import silver_candidates
     _HOSTED_ROUNDUPS = HostedRoundups(
         STATE_DIR, ROOT / 'data' / 'hosted-roundups.json', load_events=_hosted_events,
         load_silver=lambda day: silver_candidates(HISTORY_REPOSITORY, day), discover_programs=True,
         fetch=_hosted_fetch, can_poll=_hosted_can_poll, can_project=_hosted_can_project,
+        fastcast=FastCast(_hosted_events, _hosted_can_project),
         reviews_path=STATE_DIR / 'hosted-reviews.json')
     threading.Thread(target=_HOSTED_ROUNDUPS.run, daemon=True, name='sbb-hosted-roundups').start()
 

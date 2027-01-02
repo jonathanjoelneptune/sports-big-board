@@ -160,7 +160,8 @@ html[data-sbb-theme="light"] #sbbRoundupsDialog .ru-gold { color:#815604; }
 #sbbChapterReview h2 { margin:0; flex:1; font:750 18px/1.25 system-ui,sans-serif; }
 #sbbChapterReview p { color:#b4c9dc; }
 #sbbChapterReview [data-video]:not(:empty) { aspect-ratio:16/9; min-height:200px; }
-#sbbChapterReview iframe { display:block; width:100%; height:100%; }
+#sbbChapterReview :is(iframe,video) { display:block; width:100%; height:100%; }
+#sbbChapterReview [data-video] video { max-height:52dvh; object-fit:contain; background:#000; }
 #sbbChapterReview [hidden] { display:none!important; }
 #sbbChapterReview input { width:18px; height:18px; accent-color:#ffd876; vertical-align:middle; }
 #sbbChapterReview button {

@@ -2,6 +2,7 @@
 """One bounded, local Sports Big Board health check. Invoked by a systemd timer."""
 import json
 import os
+import re
 import stat
 import subprocess
 import tempfile
@@ -11,6 +12,13 @@ from pathlib import Path
 
 STATE = Path("/var/lib/sports-big-board")
 CACHE = Path("/var/lib/sbb-media-cache")
+CACHE_ENV = Path("/etc/sports-big-board/cache.env")
+CACHE_SCAN_LIMIT = 8192
+# Mirror the managed groups in sbb/media_storage.py. This root-owned guard
+# runs in isolation and must never import code from the writable release tree.
+MEDIA_FILE = re.compile(r"[a-f0-9]{64}\.(?:json|head|tail|mp4|part)(?:\.(?:tmp|streamtmp|hybridtmp))?")
+MEDIA_CHUNKS = re.compile(r"[a-f0-9]{64}\.chunks")
+MEDIA_PIECE = re.compile(r"\d+\.part(?:\.tmp)?")
 DEPLOYING = Path("/run/sbb-deploying")
 # Keep restart budgets out of the service user's writable state directory.
 HISTORY = Path("/var/lib/sbb-health-guard/history.json")
@@ -72,6 +80,102 @@ def disk(path, previous, latched=False):
     return result
 
 
+def cache_limit():
+    """Accept only the deployed mount and explicit positive media budget."""
+    try:
+        with os.fdopen(os.open(CACHE_ENV, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as f:
+            info = os.fstat(f.fileno())
+            if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid()
+                    or info.st_mode & 0o022 or info.st_size > 4096):
+                return None
+            lines = f.read(4097).decode("ascii").splitlines()
+        env = dict(line.split("=", 1) for line in lines)
+        if (len(env) == len(lines) == 4 and env["SBB_MEDIA_CACHE_DIR"] == str(CACHE)
+                and env["SBB_MEDIA_CACHE_REQUIRE_MOUNT"] == "1"
+                and re.fullmatch("[1-9][0-9]*", env["SBB_MEDIA_CACHE_TTL"])
+                and re.fullmatch("[1-9][0-9]*", env["SBB_MEDIA_CACHE_MAX_BYTES"])):
+            return int(env["SBB_MEDIA_CACHE_MAX_BYTES"])
+    except (KeyError, OSError, ValueError):
+        pass
+    return None
+
+
+def managed_media():
+    """Read only file stats, at most one level of managed chunks, once per hour."""
+    deadline = time.monotonic() + 1
+    count = logical = allocated = 0
+
+    def scan(path, parent=None, device=None):
+        nonlocal count, logical, allocated
+        fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
+        try:
+            root = os.fstat(fd)
+            if device is not None and root.st_dev != device:
+                raise ValueError
+            files = MEDIA_FILE if parent is None else MEDIA_PIECE
+            with os.scandir(fd) as entries:
+                for entry in entries:
+                    count += 1
+                    if count > CACHE_SCAN_LIMIT or time.monotonic() > deadline:
+                        raise ValueError
+                    if parent is None and MEDIA_CHUNKS.fullmatch(entry.name):
+                        scan(entry.name, fd, root.st_dev)
+                    elif files.fullmatch(entry.name):
+                        info = entry.stat(follow_symlinks=False)
+                        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_dev != root.st_dev:
+                            raise ValueError
+                        logical += info.st_size
+                        allocated += info.st_blocks * 512
+        finally:
+            os.close(fd)
+
+    try:
+        scan(CACHE)
+        return logical, allocated
+    except (OSError, ValueError):
+        return None
+
+
+def cache_samples(history, row, samples, new):
+    # Preserve the original [time, free] pairs for rollback. Retain a separate
+    # series only while we have comparable observations on the same volume.
+    limit = cache_limit()
+    if limit is None or row["pressure"]:
+        return []
+    saved = history.get("hourly", {}).get("managedMedia", [])
+    prior = samples[:-1] if new else samples
+    media = []
+    if prior and saved and saved[-1][:2] == prior[-1] and saved[-1][4] == limit:
+        media = [s for s in saved if s[0] >= samples[0][0]]
+    if new:
+        usage = managed_media()
+        if not usage or usage[0] > limit or usage[1] > row["totalBytes"] - row["freeBytes"]:
+            return []
+        media.append([*samples[-1], *usage, limit])
+    return media[-169:]
+
+
+def cache_forecast(samples, row, linear):
+    """Assume the cache fills immediately, then extrapolate growth outside it."""
+    if len(samples) < 2:
+        return linear
+    first, last = samples[0], samples[-1]
+    elapsed = last[0] - first[0]
+    if elapsed < 7200:
+        return linear
+    limit = last[4]
+    remaining = limit - min(last[2], last[3])
+    headroom = min(row["freeBytes"], last[1]) - row["reserveBytes"] - remaining
+    if headroom <= 0:
+        return linear
+    # Never credit more growth than both file lengths and disk blocks prove.
+    managed = min(last[2] - first[2], last[3] - first[3])
+    other = first[1] - last[1] - managed
+    row.update(managedBytes=last[2], managedLimitBytes=limit,
+               unmanagedGrowthBytesPerDay=round(other * 86400 / elapsed))
+    return headroom * elapsed / other if other > 0 else None
+
+
 def forecast(now, history, disks, alerts):
     """Predict reserve exhaustion at the observed net hourly growth rate."""
     out = {}
@@ -83,17 +187,22 @@ def forecast(now, history, disks, alerts):
         if previous.get("totalBytes") != row["totalBytes"] or not previous.get("mounted"):
             samples = []
         samples = [[t, b] for t, b in samples if 0 <= now - t <= WEEK]
-        if not samples or now - samples[-1][0] >= 3600:
+        new = not samples or now - samples[-1][0] >= 3600
+        if new:
             samples.append([now, row["freeBytes"]])
         out[key] = samples[-169:]
+        if key == "cache":
+            out["managedMedia"] = cache_samples(history, row, samples, new)
         elapsed = samples[-1][0] - samples[0][0]
         row.update(growthBytesPerDay=None, hoursToReserve=None)
         if elapsed >= 7200:
             growth = samples[0][1] - samples[-1][1]
             row["growthBytesPerDay"] = round(growth * 86400 / elapsed)
-            if growth > 0:
-                headroom = max(0, samples[-1][1] - row["reserveBytes"])
-                seconds = headroom * elapsed / growth
+            headroom = max(0, samples[-1][1] - row["reserveBytes"])
+            seconds = headroom * elapsed / growth if growth > 0 else None
+            if key == "cache":
+                seconds = cache_forecast(out["managedMedia"], row, seconds)
+            if seconds is not None:
                 row["hoursToReserve"] = round(seconds / 3600, 1)
                 if seconds <= WEEK and not row["pressure"]:
                     alerts.append(key.upper() + "_RESERVE_WITHIN_7D")

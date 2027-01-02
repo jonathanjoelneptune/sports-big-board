@@ -220,7 +220,7 @@
         if(entry&&tuneEntry(entry))return;
         const row=canonicalNextRow();
         if(row){row.click();return;}
-        if(!fallbackNext()&&typeof showAllCaughtUp==='function')showAllCaughtUp();
+        if(!fallbackNext()&&typeof manualQueueAdvance==='function')manualQueueAdvance(1);
       }catch(err){
         state.lastError=String(err?.message||err);
         if(!fallbackNext())console.error('[SBB v5.5.0] NEXT control failed',err);

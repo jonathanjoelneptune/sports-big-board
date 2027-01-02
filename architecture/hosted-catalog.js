@@ -11,10 +11,27 @@
   // asset must never enter a game's queue, even before chapter discovery.
   const collection=item=>item?.mediaScope?collectionScopes.has(item.mediaScope):
     item?.displayTier==='silver'||item?.collectionTier==='silver';
-  const physicalId=item=>item?.youtubeId||(!item?.mediaUrl&&item?.id);
+  const sourceId=e=>e?.provider==='MLB'?e.mediaId:e?.youtubeId;
+  const nativeProgram=e=>{
+    if(!e||e.provider!=='MLB'||e.youtubeId||e.league!=='MLB'||e.period!=='day'||e.channelId!=='MLB'||
+       e.program!=='MLB FastCast'||e.source!=='MLB.com'||e.standalone!==false||e.silver!==true||
+       !Number.isSafeInteger(e.durationSeconds)||e.durationSeconds<60||e.durationSeconds>1200||
+       !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(e.mediaId)||
+       !/^https:\/\/www\.mlb\.com\/video\/fastcast-[a-z]+-s-(?:news|best)-in-(?:10|15)-minutes(?:-x\d{4})?$/.test(e.url))return false;
+    const path=/^https:\/\/mlb-cuts-diamond\.mlb\.com\/FORGE\/(20\d\d)\/(\1-\d\d)\/(\d\d)\/[a-f0-9]{8}(?:-[a-f0-9]{8}){2}-csvm-diamondgcp-asset_\d{3,4}x\d{3,4}_\d{2}_\d{3,5}K\.mp4$/.exec(e.mediaUrl);
+    return !!path&&path[2]+'-'+path[3]===e.date;
+  };
+  function programUrl(raw){
+    if(typeof raw!=='string'||!raw)return false;
+    if(/^(?:https?:\/\/[^/]+)?\/api\/media\?/.test(raw))
+      raw=new URLSearchParams(raw.slice(raw.indexOf('?')+1)).get('url')||'';
+    return knownShows.has(raw.split(/[?#]/,1)[0]);
+  }
+  const knownProgram=item=>!!item&&(isProgram(item.youtubeId)||isProgram(item.mediaId)||isProgram(item.id)||
+    programUrl(item.mediaUrl)||programUrl(item.url)||programUrl(item.sourceUrl));
   const isWholeProgram=item=>!!item&&!item.hostedChapter&&
-    (!!item.hostedEpisode||isProgram(physicalId(item))||collection(item));
-  const unboundedGame=item=>isProgram(physicalId(item))&&!item.hostedChapter&&!item.hostedEpisode&&!collection(item);
+    (!!item.hostedEpisode||knownProgram(item)||collection(item));
+  const unboundedGame=item=>knownProgram(item)&&!item.hostedChapter&&!item.hostedEpisode&&!collection(item);
   const dayPattern=/^\d{4}-\d{2}-\d{2}$/, vidPattern=/^[A-Za-z0-9_-]{11}$/;
   const age=120000;
   let serial=0;
@@ -42,15 +59,19 @@
       (flags.includes(true)||/\b(final|completed|finished)\b/i.test(text));
   }
   function normalize(raw){
-    if(!raw||!vidPattern.test(raw.youtubeId)||(raw.league!=='ALL'&&!leagues.has(raw.league))||
+    const native=raw?.provider==='MLB';
+    if(!raw||(native?!nativeProgram(raw):(!vidPattern.test(raw.youtubeId)||raw.mediaId||raw.mediaUrl))||(raw.league!=='ALL'&&!leagues.has(raw.league))||
        !['day','week'].includes(raw.period)||!dayPattern.test(raw.date))return null;
     // A game package may also be a normal Green or Purple choice. Only
     // quarantine full programs that could run on into another matchup.
-    if(raw.standalone!==true)knownShows.add(raw.youtubeId);
-    if(knownShows.size>256)knownShows.delete(knownShows.values().next().value);
-    const url='https://www.youtube.com/watch?v='+raw.youtubeId, chapters=[];
+    if(raw.standalone!==true)knownShows.add(sourceId(raw));
+    if(native)knownShows.add(raw.mediaUrl);
+    while(knownShows.size>256)knownShows.delete(knownShows.values().next().value);
+    const url=native?raw.url:'https://www.youtube.com/watch?v='+raw.youtubeId, chapters=[];
     for(let c of Array.isArray(raw.chapters)?raw.chapters:[]){
-      if(!c||!c.eventId||!leagues.has(c.league)||(raw.league!=='ALL'&&c.league!==raw.league)||
+      if(!c||!c.eventId||(native?(c.provider!=='MLB'||c.mediaId!==raw.mediaId||c.channelId!==raw.channelId||
+        c.date!==raw.date||c.destination!=='MLB'||c.url!==url||c.youtubeId||c.mediaUrl||!raw.url.includes('-s-best-')):
+        (c.provider==='MLB'||c.mediaId||c.mediaUrl))||!leagues.has(c.league)||(raw.league!=='ALL'&&c.league!==raw.league)||
         (c.youtubeId!=null&&c.youtubeId!==raw.youtubeId)||!dayPattern.test(c.date)||
         c.canonicalEventKey!==c.league+':'+c.eventId||!Number.isSafeInteger(c.startSeconds)||
         !Number.isSafeInteger(c.endSeconds)||c.startSeconds<0||c.endSeconds<=c.startSeconds||
@@ -59,10 +80,17 @@
       if((!playable(c)||c.narrationVerified!==true)&&Date.parse(localUntil)>Date.now()){
         c={...c,verifiedPlayable:true,verifiedUntil:localUntil,narrationVerified:true,localReview:true};
       }
-      chapters.push(Object.freeze({...c,youtubeId:raw.youtubeId,url:url+'&t='+c.startSeconds+'s',
+      const identity=native?{url}:{youtubeId:raw.youtubeId,url:url+'&t='+c.startSeconds+'s'};
+      chapters.push(Object.freeze({...c,...identity,
         verifiedPlayable:playable(c)&&c.narrationVerified===true}));
     }
-    return Object.freeze({...raw,url,chapters:Object.freeze(chapters),verifiedPlayable:playable(raw)});
+    // Accept a fresh publisher seek check for the whole Silver show only.
+    // Preserve the independent review state of every chapter.
+    const check=raw.playback;
+    const direct=native&&raw.rangeVerified===true&&check?.status==='eligible'&&
+      check.reason==='publisher_range_verified'&&Date.parse(check.checkedAt)<=Date.now()&&Date.parse(check.expiresAt)>Date.now();
+    const permitted=direct?{...raw,verifiedPlayable:true,verifiedUntil:check.expiresAt}:raw;
+    return Object.freeze({...permitted,url,chapters:Object.freeze(chapters),verifiedPlayable:playable(permitted)});
   }
   // A cold board also loads scores and the first video. Queueing time is
   // part of fetch's deadline. Allow one transient retry within a single budget.
@@ -112,41 +140,49 @@
   }
   // Only a matching response can change a review. Recent shows are capped,
   // so an episode missing from that list is not evidence of revocation.
-  function decision(entry,e,c){
+  function decision(entry,e,c,preview=false){
     if(!entry.payload.ready||!['ALL',c?.league||e.league].includes(entry.league))return null;
     if(entry.period==='game'&&(!c||entry.date!==c.date))return null;
-    const episode=entry.payload.episodes.find(x=>x.youtubeId===e.youtubeId&&x.league===e.league&&x.date===e.date&&x.period===e.period);
+    const episode=entry.payload.episodes.find(x=>sourceId(x)===sourceId(e)&&x.league===e.league&&x.date===e.date&&x.period===e.period);
     if(!episode)return entry.period==='game'||entry.period===e.period&&entry.date===e.date?false:null;
+    if(episode.channelId!==e.channelId||episode.durationSeconds!==e.durationSeconds||
+       episode.mediaUrl!==e.mediaUrl||episode.provider!==e.provider||
+       (episode.provider==='MLB'&&(!nativeProgram(e)||episode.url!==e.url||
+        (c&&(c.channelId!==e.channelId||c.date!==e.date||c.url!==e.url||c.youtubeId||c.mediaUrl)))))return false;
+    if(c&&(sourceId(c)!==sourceId(e)||c.league!==(e.league==='ALL'?c.league:e.league)||
+       c.canonicalEventKey!==c.league+':'+c.eventId))return false;
     const current=c?episode.chapters.find(x=>x.canonicalEventKey===c.canonicalEventKey&&x.date===c.date&&
       x.startSeconds===c.startSeconds&&x.endSeconds===c.endSeconds):episode;
+    if(preview)return !!c&&current?.channelId===c.channelId&&
+      Date.parse(current?.reviewUntil)>Date.now()&&Date.parse(c.reviewUntil)>Date.now();
     return playable(current)&&(!c||current.narrationVerified===true&&stillReviewed(episode,current));
   }
-  function latestDecision(e,c){
+  function latestDecision(e,c,preview=false){
     let seq=-1,allowed=false;
     for(const entry of cache.values()){
       if(entry.until<=Date.now()||entry.seq<=seq)continue;
-      const result=decision(entry,e,c);
+      const result=decision(entry,e,c,preview);
       if(result!==null){seq=entry.seq;allowed=result;}
     }
     return {seq,allowed};
   }
   // Never trust a media object restored from a generic queue or stale DOM button.
   function isApproved(e,c=null){
-    if(!e||!playable(c||e)||c&&(c.narrationVerified!==true||c.youtubeId!==e.youtubeId||
+    if(!e||!playable(c||e)||c&&(c.narrationVerified!==true||sourceId(c)!==sourceId(e)||
       (e.league!=='ALL'&&c.league!==e.league)||c.canonicalEventKey!==c.league+':'+c.eventId))return false;
     return latestDecision(e,c).allowed;
   }
   // Once admitted, an active chapter may outlast the two-minute menu cache.
   // Observe only newer responses. Never scan the catalog on player clock ticks.
-  function trackReview(e,c){
-    let {seq,allowed}=latestDecision(e,c);
+  function trackReview(e,c,preview=false){
+    let {seq,allowed}=latestDecision(e,c,preview);
     function update(entry){
       if(entry.seq<=seq||!allowed)return;
-      const result=decision(entry,e,c);
+      const result=decision(entry,e,c,preview);
       if(result!==null){seq=entry.seq;allowed=result;}
     }
     activeReviews.add(update);
-    return {revoked:()=>!allowed,stop:()=>activeReviews.delete(update)};
+    return {revoked:()=>!allowed||(preview&&!(Date.parse(c?.reviewUntil)>Date.now())),stop:()=>activeReviews.delete(update)};
   }
   function forGame(m){
     if(!m||!isFinal(m))return [];
@@ -155,8 +191,8 @@
     if(!row?.payload.ready||row.until<=Date.now())return result;
     for(const episode of row.payload.episodes)for(const chapter of episode.chapters){
       if(!matches(m,chapter)||!isApproved(episode,chapter)
-        ||seen.has(episode.youtubeId))continue;
-      result.push({episode,chapter});seen.add(episode.youtubeId);
+        ||seen.has(sourceId(episode)))continue;
+      result.push({episode,chapter});seen.add(sourceId(episode));
     }
     return result;
   }
@@ -175,7 +211,7 @@
   }
   function signature(payload){
     return (payload?.episodes||[]).flatMap(e=>e.chapters.filter(c=>c.verifiedPlayable)
-      .map(c=>[e.youtubeId,c.canonicalEventKey,c.startSeconds,c.endSeconds].join(':'))).sort().join('|');
+      .map(c=>[sourceId(e),c.canonicalEventKey,c.startSeconds,c.endSeconds].join(':'))).sort().join('|');
   }
   async function warm(day,refresh=false,background=false){
     if(!dayPattern.test(day))return;
@@ -190,7 +226,8 @@
       }
     }catch(_){ /* Show the previously verified standard media if discovery is offline. */ }
   }
-  window.SBB_HOSTED_CATALOG=Object.freeze({list,warm,forGame,matchFor,matches,isApproved,isProgram,isWholeProgram,unboundedGame,isFinal,stillReviewed,trackReview});
+  window.SBB_HOSTED_CATALOG=Object.freeze({nativeProgram,list,warm,forGame,matchFor,matches,isApproved,isProgram,isWholeProgram,unboundedGame,isFinal,stillReviewed,trackReview,
+    trackPreview:(e,c)=>trackReview(e,c,true)});
   function idleWarm(refresh=false){
     if(document.hidden||typeof scoreBrowseDate==='undefined')return;
     const days=new Set([scoreBrowseDate]);

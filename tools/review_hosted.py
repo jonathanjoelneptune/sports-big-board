@@ -20,19 +20,29 @@ def lookup(day, video, segment):
         if not result.get('ready'):
             raise ValueError('Wait for the episode catalog to load')
         for episode in result['episodes']:
-            if episode['youtubeId'] != video:
+            direct = episode.get("provider") == "MLB"
+            if episode.get("mediaId" if direct else "youtubeId") != video:
                 continue
+            identity = {}
+            if direct:
+                if (episode.get("channelId") != "MLB" or episode.get("date") != day or
+                        not episode.get("rangeVerified") or (segment and not segment.startswith("MLB:"))):
+                    continue
+                identity = dict(mediaUrl=episode["mediaUrl"], durationSeconds=episode["durationSeconds"])
             if not segment and episode['date'] == day:
-                return
+                return identity
             if segment and any(segment == '{canonicalEventKey}:{startSeconds}:{endSeconds}'.format_map(c)
                                for c in episode['chapters'] if c['date'] == day):
-                return
+                return identity
     raise ValueError('No exact match for this date, episode and segment')
 
 
 def record(state, video, segment, evidence):
-    if not re.fullmatch(r'[a-zA-Z0-9_-]{11}', video):
+    native = re.fullmatch(r'[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}', video)
+    if not native and not re.fullmatch(r'[a-zA-Z0-9_-]{11}', video):
         raise ValueError('Invalid video ID')
+    if native and segment and not segment.startswith("MLB:"):
+        raise ValueError("FastCast reviews require a baseball game")
     if segment and not re.fullmatch(r'(NFL|NBA|NHL|MLB|EPL|MLS|NCAAF):[^:\s]+:\d+:\d+', segment):
         raise ValueError('Use LEAGUE:EVENT:START:END')
     target = state / 'hosted-reviews.json'
@@ -61,14 +71,14 @@ def main():
     parser.add_argument('--video', required=True)
     parser.add_argument('--segment', default='', help='LEAGUE:EVENT:START:END, omit to review the full show')
     parser.add_argument('--date', help='Game date for a segment or episode date for a show')
-    parser.add_argument('--played-through', action='store_true', help='Verified start, advancing video and correct end in the embed')
+    parser.add_argument('--played-through', action='store_true', help='Verified start, advancing video and correct end in the player')
     parser.add_argument('--narrated-game', action='store_true', help='Verified host narration over game footage including outcome')
     args = parser.parse_args()
     if args.action == 'confirm':
         if not args.date or not args.played_through or bool(args.segment) != args.narrated_game:
             parser.error('Confirm with --date and --played-through. Add --narrated-game only for a segment.')
-        lookup(args.date, args.video, args.segment)
-        evidence = dict(checkedAt=datetime.now(timezone.utc).isoformat(), playedThrough=True)
+        identity = lookup(args.date, args.video, args.segment)
+        evidence = dict(checkedAt=datetime.now(timezone.utc).isoformat(), playedThrough=True, **identity)
         if args.segment:
             evidence.update(narration=True, gameFootage=True, outcome=True)
     else:
