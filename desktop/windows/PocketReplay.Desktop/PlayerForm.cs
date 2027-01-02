@@ -299,11 +299,23 @@ namespace PocketReplay.Desktop
                 }
                 returnEpisode = Back;
 
+                // A sign-in can land on YouTube's home page instead of /watch.
+                // Reuse Back's original video, timestamp, profile and rectangle.
+                // WebView2 callbacks must unwind before we dispose the old pane.
+                bool returning = false;
+                void ResumeEpisode()
+                {
+                    if (returning || !Current() || !route.SigningIn) return;
+                    returning = true;
+                    ShowAccount("Returning to video…");
+                    BeginInvoke((Action)Back);
+                }
+
                 // Only replay an unchanged link from the watch control, never a
                 // URI supplied by the hosted app. No scripts run on account pages.
                 void Follow(string target)
                 {
-                    if (!Current() || WatchRoute.Origin(target) == null) return;
+                    if (!Current() || returning || route.AccountOrigin(target) == null) return;
                     route.Begin();
                     ShowAccount("Opening YouTube sign-in…");
                     core.Navigate(target);
@@ -313,10 +325,11 @@ namespace PocketReplay.Desktop
                     if (!Current() || !e.IsUserInitiated) return;
                     var target = e.Uri;
                     if (!route.Popup(e.OriginalSourceFrameInfo?.Source,target,true)) return;
+                    if (route.Landing(target)) { ResumeEpisode(); return; }
                     BeginInvoke((Action)(() => Follow(target)));
                 };
                 core.NavigationStarting += (_, e) => {
-                    if (!Current()) { e.Cancel = true; return; }
+                    if (!Current() || returning) { e.Cancel = true; return; }
                     var action = route.Decide(core.Source,e.Uri,e.IsUserInitiated,e.IsRedirected);
                     if (action == WatchRoute.Decision.Episode) return;
                     if (action == WatchRoute.Decision.Account)
@@ -329,6 +342,7 @@ namespace PocketReplay.Desktop
                         return;
                     }
                     e.Cancel = true;
+                    if (action == WatchRoute.Decision.ReturnToEpisode) { ResumeEpisode(); return; }
                     if (action == WatchRoute.Decision.Confirm)
                     {
                         // WebView2 may classify a link handled by YouTube's own
@@ -337,15 +351,15 @@ namespace PocketReplay.Desktop
                         ShowAccount("Continue to YouTube sign-in?", () => Follow(target));
                     }
                     else if (route.SigningIn)
-                        ShowAccount("PocketReplay blocked a link outside sign-in.");
+                        ShowAccount(WatchRoute.BlockedNotice(e.Uri));
                 };
                 core.NavigationCompleted += (_, e) => {
-                    if (!Current() || e.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled) return;
+                    if (!Current() || returning || e.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled) return;
                     if (route.SigningIn)
                     {
                         // Leave any Google refusal visible. Loading an account
                         // page or returning to a video is not proof of login.
-                        var origin = WatchRoute.Origin(core.Source);
+                        var origin = route.AccountOrigin(core.Source);
                         if (origin != null) ShowAccount(origin);
                         else if (!e.IsSuccess) ShowAccount("The sign-in page could not load.");
                         return;
@@ -353,7 +367,8 @@ namespace PocketReplay.Desktop
                     Report(pane,e.IsSuccess && route.Episode(core.Source) ? "ready" : "failed");
                 };
                 core.SourceChanged += (_, e) => {
-                    if (!Current() || core.Source == "about:blank") return;
+                    if (!Current() || returning || core.Source == "about:blank") return;
+                    if (route.Landing(core.Source)) { ResumeEpisode(); return; }
                     if (route.Episode(core.Source))
                     {
                         if (route.SigningIn || accountBar.Visible)
@@ -364,7 +379,7 @@ namespace PocketReplay.Desktop
                         }
                         return;
                     }
-                    var origin = WatchRoute.Origin(core.Source);
+                    var origin = route.AccountOrigin(core.Source);
                     if (origin != null && route.SigningIn)
                     {
                         ShowAccount(origin);
@@ -379,8 +394,13 @@ namespace PocketReplay.Desktop
                     }
                     // Same-document changes can occur without NavigationStarting.
                     BeginInvoke((Action)(() => {
-                        if (!Current() || route.Episode(core.Source) ||
-                            (route.SigningIn && WatchRoute.Origin(core.Source) != null)) return;
+                        if (!Current() || returning || route.Episode(core.Source)) return;
+                        if (route.SigningIn)
+                        {
+                            if (route.AccountOrigin(core.Source) == null)
+                                ShowAccount(WatchRoute.BlockedNotice(core.Source));
+                            return;
+                        }
                         Report(pane,"blocked");
                         CloseWatch();
                     }));

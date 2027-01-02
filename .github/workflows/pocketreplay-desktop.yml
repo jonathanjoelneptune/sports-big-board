@@ -170,13 +170,11 @@ jobs:
           unzip -tq "$zip"
           unzip -Z1 "$zip" | grep -Fx 'PocketReplay.exe'
           cat > notes.md <<'NOTES'
-          Download the Windows x64 ZIP under **Assets**. Extract the whole folder and open **PocketReplay.exe**.
-          This unsigned preview runs alongside the classic launcher and needs Microsoft Edge WebView2.
+          Double-click [Start-PocketReplay.cmd](https://github.com/jonathanjoelneptune/sports-big-board/blob/main/Start-PocketReplay.cmd) from the repository root to install or update PocketReplay Desktop. If you have v0.7.2 or later, you can also reopen your existing shortcut.
 
-          Starting with v0.7.2, PocketReplay checks GitHub for newer Desktop builds on launch.
-          If you have v0.7.1 or earlier, download this ZIP once and point your shortcut at the new executable.
+          For manual installation, download the Windows x64 ZIP under **Assets**, extract the entire archive and run **PocketReplay.exe**. This unsigned preview requires Microsoft Edge WebView2.
 
-          To try YouTube’s own sign-in, choose **Shows → NBA Nightly**, select **Watch page**, open an episode and click **Sign in** on YouTube. Google may decline sign-in inside WebView2. Choose **Back to video** to return to your episode. No Google account is required for **Shows → ESPN**.
+          To try YouTube’s own sign-in, choose **Shows → NBA Nightly**, select **Watch page**, open an episode and click **Sign in** on YouTube. Common YouTube landing pages now return you to the episode. If another link is blocked, choose **Back to video** to check your session. Google may decline sign-in inside WebView2. No Google account is required for **Shows → ESPN**.
           NOTES
           gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "PocketReplay Desktop v$VERSION for Windows" --notes-file notes.md "$zip" "$zip.sha256"

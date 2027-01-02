@@ -1,4 +1,4 @@
-# PocketReplay Desktop 0.7.3
+# PocketReplay Desktop 0.7.4
 
 This Windows x64 preview runs alongside Start Sports Big Board.cmd. Extract the entire ZIP to a writable folder and open **PocketReplay.exe**. Keep the runtimes folder and DLLs beside the executable. This preview is unsigned. It uses the Windows .NET Framework 4.8 and [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/#download).
 
@@ -6,7 +6,7 @@ The main player loads the hosted PocketReplay interface. The executable and sett
 
 ## Automatic updates
 
-Upgrading from 0.7.1 or earlier requires one manual download. Extract the new ZIP into its own folder and point your shortcut at the new **PocketReplay.exe**. Keep that folder intact. Open the player normally. Running as administrator disables automatic updates. Future launches use the same shortcut and preserve your left, right or free placement option.
+You can launch from the repository by double-clicking [Start-PocketReplay.cmd](https://github.com/jonathanjoelneptune/sports-big-board/blob/main/Start-PocketReplay.cmd). The launcher downloads the current verified Windows package and opens it. You can also keep using an existing shortcut to Desktop 0.7.2 or later. Open the player normally. Running as administrator disables automatic updates. Future launches use the same shortcut and preserve your left, right or free placement option.
 
 On launch, PocketReplay checks the public Sports Big Board GitHub releases for a newer Windows x64 Desktop build, including previews. The check waits about four seconds. If GitHub is unreachable or a download fails, the installed player opens. Live scores and streaming still need internet access.
 
@@ -33,7 +33,7 @@ Use **Return to game** to resume the game. On the Watch page, the chapter starts
 
 1. In **Shows → NBA Nightly**, select **Watch page** and open an episode.
 2. Click **Sign in** on YouTube. If PocketReplay asks whether to continue, select **Continue**.
-3. The account page uses the same window. Check that the Windows strip above the page shows **https://accounts.google.com** before entering Google credentials. Use **Back to video** to leave the sign-in page and reopen your episode at its selected starting point.
+3. The account page uses the same window. Check that the Windows strip above the page shows **https://accounts.google.com** before entering Google credentials. PocketReplay reopens your episode when YouTube sends you to its home page or a recognized feed. If you see a blocked link message after signing in, choose **Back to video** and check whether your account appears on the Watch page before signing in again.
 
 This is an experiment with YouTube’s own website. [Google can decline sign-in from embedded browsers](https://support.google.com/accounts/answer/7675428). If Google declines, the page stays visible. If PocketReplay blocks a link outside its allowed destinations, the Windows strip identifies that separately. Signing in cannot change a publisher’s embedding restrictions.
 
