@@ -7,7 +7,7 @@
   <link rel="manifest" href="manifest.json?v=0.3.0">
   <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCI+PHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjQwIiByeD0iOCIgZmlsbD0iIzEwMTIxNCIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDQgNikiIGZpbGw9IiNmZjc3NGEiIGQ9Ik0wIDI1IDggM2g1TDUgMjV6bTkgMEwxNyAzbDE1IDExeiIvPjwvc3ZnPg==">
   <meta name="theme-color" content="#101214">
-  <link rel="stylesheet" href="player.css?v=0.4.0">
+  <link rel="stylesheet" href="player.css?v=0.4.1">
   <link rel="stylesheet" href="shows.css?v=0.4.0">
   <link rel="stylesheet" href="details.css?v=0.3.0">
 </head>
@@ -39,6 +39,7 @@
       <div id="notice" role="status"></div>
       <div id="finish" hidden>
         <button id="older">Earlier games</button>
+        <button id="restartFinished" hidden>Restart day</button>
         <button id="checkAgain">Check again</button>
       </div>
     </div>
@@ -100,6 +101,7 @@
         <div class="summary-line">
           <select id="drawerLeague" aria-label="Filter games by league"><option value="">All leagues</option></select>
           <p role="status" id="status"></p>
+          <button id="restartDay" hidden>Restart day</button>
         </div>
         <div id="rows" role="region" aria-label="Games by league" tabindex="0"></div>
       </section>
@@ -114,7 +116,7 @@
 <script src="../../api-runtime.js"></script>
 <script src="../../architecture/game-center-contract.js?v=0.3.0" data-skip-prewarm></script>
 <script src="../../architecture/game-center-linescore.js?v=0.3.0"></script>
-<script src="player.js?v=0.4.0"></script>
+<script src="player.js?v=0.4.1"></script>
 <script src="../../architecture/hosted-catalog.js?v=0.4.0"></script>
 <script src="shows.js?v=0.4.0"></script>
 <script src="details.js?v=0.3.1"></script>

@@ -44,7 +44,7 @@ function slate(date){
   try{
     const page=await browser.newPage({viewport:{width:1280,height:680},timezoneId:'America/Los_Angeles'});
     const errors=[],requests=[];
-    let skipDate='',quickEnd=false;
+    let skipDate='',quickEnd=false,nbaOnly=false,signature='';
     const shot=async name=>{if(process.env.SHOTS)await page.screenshot({path:path.join(process.env.SHOTS,name+'.png')})};
     page.on('pageerror',error=>{errors.push(error.message);console.error(error.message)});
     page.setDefaultTimeout(5000);
@@ -62,6 +62,8 @@ function slate(date){
       const date=url.searchParams.get('date');
       if(p==='/api/ribbon-snapshot'){
         const data=slate(date);
+        if(nbaOnly)delete data.scoreRowsByLeague.NFL;
+        data.eventPlans['NBA:1'].primary.mediaUrl+=signature;
         if(date===skipDate)delete data.eventPlans['NBA:1'];
         return json(data);
       }
@@ -294,7 +296,39 @@ function slate(date){
     quickEnd=false;
     await click('#prev');
     await page.waitForFunction(()=>games[pos].date==='2026-12-30'&&!v.paused);
+    // Reload twice: the finished NBA clip stays skipped and the unfinished
+    // NFL game stays eligible. Rotating playback tokens must not reset history.
+    for(let i=0;i<2;i++){
+      signature='?session='+i;
+      await page.reload();
+      await playing();
+      assert.equal(await page.evaluate(()=>games[pos].key),'NFL:4');
+    }
+    await page.keyboard.press('g');
+    assert.match(await $('#status').textContent(),/1 watched$/);
+    assert(await $('#restartDay').isVisible());
+    await shot('history');
+    await click('.match[data-key="NBA:1"] .score-action');
+    await playing();
+    assert.equal(await page.evaluate(()=>games[pos].key),'NBA:1','explicit replay remains available');
+    await page.keyboard.press('g');
+    await click('#restartDay');
+    await playing();
+    assert.equal(await page.evaluate(()=>games[pos].key),'NBA:1');
+    assert(await page.evaluate(()=>!watched(games[pos])&&watchedSet('2026-12-30').size===1),
+      'reset is limited to the selected date');
+    quickEnd=true;
+    nbaOnly=true;
+    await page.reload();
+    await $('#finish').waitFor();
+    quickEnd=false;
+    await page.reload();
+    await $('#restartFinished').waitFor();
+    assert(await page.evaluate(()=>v.paused&&!v.hasAttribute('src')),'finished slate must not autoplay on launch');
+    await click('#restartFinished');
+    await playing();
+    assert(await page.evaluate(()=>games[pos].key==='NBA:1'&&!watched(games[pos])));
     assert.deepEqual(errors,[]);
-    console.log('PASS PocketReplay playback, fade, volume, stats, league filters, cross-day queue, shows, ticker continuity and responsive windows');
+    console.log('PASS PocketReplay playback, fade, volume, stats, league filters, cross-day queue, history, shows, ticker continuity and responsive windows');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

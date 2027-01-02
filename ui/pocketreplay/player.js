@@ -57,6 +57,8 @@ function readDay(data,date){
         directURL(item.mediaUrl));
       if(p){
         g.url=directURL(p.mediaUrl);
+        const media=new URL(g.url);
+        g.clipId=key+'|'+media.origin+media.pathname;
         g.time=Number(p.durationSeconds||p.duration)||0;
         g.img=/^https:\/\//i.test(p.thumbnail)?p.thumbnail:'';
         g.source=p.sourceLabel||p.provider||p.source||league;
@@ -93,6 +95,48 @@ function team(name,logo,winner){
 // Play changes the active date/league queue, never a refresh or a filter.
 const cards=$('cards'), ribbon=$('ribbon'), ticker=$('ticker'), volume=$('volume');
 let queueLeague='',leagueFilter='', dayMessage='',lastUpdate=0;
+// Date + matchup + media path distinguishes an updated clip for the same game.
+// Discard query parameters so rotating CDN signatures never become history.
+const historyPrefix='pocket.watched.v1.';
+const watchedByDate=new Map();
+function watchedSet(date){
+  if(!watchedByDate.has(date)){
+    let saved;
+    try{saved=JSON.parse(localStorage.getItem(historyPrefix+date))}catch(_){}
+    watchedByDate.set(date,new Set(Array.isArray(saved)?saved.filter(id=>typeof id==='string'):[]));
+  }
+  return watchedByDate.get(date);
+}
+function watched(g){return !!g.clipId&&watchedSet(g.date).has(g.clipId)}
+function setWatched(date,clips,done){
+  const ids=watchedSet(date);
+  for(const g of clips){
+    if(g.date!==date||!g.clipId)continue;
+    if(done)ids.add(g.clipId);else ids.delete(g.clipId);
+  }
+  try{
+    if(ids.size)localStorage.setItem(historyPrefix+date,JSON.stringify([...ids]));
+    else localStorage.removeItem(historyPrefix+date);
+  }catch(_){/* Keep session history if the browser blocks storage. */}
+  drawRows();
+}
+window.addEventListener('storage',event=>{
+  if(event.key===null)watchedByDate.clear();
+  else if(event.key.startsWith(historyPrefix))watchedByDate.delete(event.key.slice(historyPrefix.length));
+  else return;
+  drawRows();
+});
+function restartDay(clips,league){
+  if(!clips.length)return;
+  setWatched(clips[0].date,clips,false);
+  selectedByUser=true;
+  queueLeague=league;
+  games=clips;
+  select(0);
+  if(queue.open)drawer(false,desk);
+}
+$('restartDay').onclick=()=>restartDay(visibleGames().filter(g=>g.url),leagueFilter);
+$('restartFinished').onclick=()=>restartDay(games,queueLeague);
 function visibleGames(){
   return leagueFilter?rows.filter(g=>g.league===leagueFilter):rows;
 }
@@ -157,19 +201,19 @@ function scoreEntry(g,compact){
     team(compact?g.shortHome:g.home,g.homeLogo,homeWins),homeScore);
   if(g.url){
     const action=make('strong','');
-    action.dataset.label=compact?'':g.time>0?duration(g.time):'Play';
-    action.innerHTML=icon(playMark);
+    action.dataset.label=compact?'':watched(g)?'Watched':g.time>0?duration(g.time):'Play';
+    action.innerHTML=icon(watched(g)?'<path d="M2 12l3-3 5 5L19 4l3 3-12 13z"/>':playMark);
     action.append(document.createTextNode(action.dataset.label));
     if(compact)main.append(action);
     else summary.append(action);
-    main.title='Play '+matchup+' · '+g.tier+' · '+g.source;
+    main.title=(watched(g)?'Replay ':'Play ')+matchup+' · '+g.tier+' · '+g.source;
     main.onclick=e=>watch(g,e);
   }else{
     main.title='Game stats · '+matchup;
     main.setAttribute('aria-haspopup','dialog');
     main.onclick=()=>openStats(g,main);
   }
-  main.setAttribute('aria-label',[g.url?'Play':'Game stats',g.league,g.away,g.x,g.home,g.y,status.textContent].join(' '));
+  main.setAttribute('aria-label',[g.url?(watched(g)?'Replay watched game':'Play'):'Game stats',g.league,g.away,g.x,g.home,g.y,status.textContent].join(' '));
   details.className='game-stats';
   details.title='Stats · '+matchup;
   details.setAttribute('aria-label',details.title);
@@ -203,8 +247,12 @@ function drawEntries(container,slate,compact){
 }
 function drawRows(){
   const slate=visibleGames();
+  const ready=slate.filter(g=>g.url),seen=ready.filter(watched).length;
+  $('restartDay').hidden=!seen;
+  $('restartDay').title='Replay '+(leagueFilter||'all')+' recaps for '+pretty(rowsDate);
   $('status').textContent=dayMessage||(slate.length
-    ? slate.length+(slate.length===1?' game':' games')+' · '+slate.filter(g=>g.url).length+' ready to play'
+    ? seen?(ready.length-seen)+' unwatched · '+seen+' watched'
+      :slate.length+(slate.length===1?' game':' games')+' · '+ready.length+' ready to play'
     : 'No games for '+pretty(rowsDate)+'.');
   crests.disconnect();
   if(queue.open&&!$('schedule').hidden)drawEntries($('rows'),slate,false);
@@ -300,7 +348,16 @@ async function loadDay(date,initial=false,snapshot=null){
         if(seq!==requestId||selectedByUser||leagueFilter)return;
         playable=previous.filter(g=>g.url);
       }
-      if(playable.length&&!showPlaying){queueLeague=leagueFilter;games=playable;select(0,true)}
+      if(playable.length&&!showPlaying){
+        queueLeague=leagueFilter;
+        games=playable;
+        const first=games.findIndex(g=>!watched(g));
+        if(first>=0)select(first);
+        else{
+          select(games.length-1,false);
+          caughtUp();
+        }
+      }
     }
   }finally{
     clearTimeout(timeout);
@@ -502,9 +559,20 @@ function cancelBoundary(){
 }
 function step(direction){
   if(!games.length||boundary)return;
-  const n=pos+direction;
+  let n=pos+direction;
+  // Previous and explicit score selections are intentional replays.
+  while(direction>0&&n<games.length&&watched(games[n]))n++;
   if(n>=0&&n<games.length){select(n);return}
   void changePlaybackDay(direction);
+}
+function showFinish(message,retry){
+  $('notice').textContent=message;
+  $('restartFinished').hidden=!games.some(watched);
+  $('finish').hidden=false;
+  $('checkAgain').onclick=retry;
+}
+function caughtUp(){
+  showFinish(queueLeague?'Caught up on '+queueLeague+' recaps.':'You’re caught up.',()=>step(1));
 }
 async function changePlaybackDay(direction,browseOnly=false){
   const current=games[pos];
@@ -514,23 +582,20 @@ async function changePlaybackDay(direction,browseOnly=false){
   const timeout=setTimeout(()=>request.abort(),22000);
   const {signal}=request;
   const allowed=g=>g.url&&(!queueLeague||g.league===queueLeague);
-  const showFinish=message=>{
-    $('notice').textContent=message;
-    $('finish').hidden=false;
-    $('checkAgain').onclick=()=>changePlaybackDay(direction,browseOnly);
-  };
+  const retry=()=>changePlaybackDay(direction,browseOnly);
   try{
     $('notice').textContent=direction>0?'Checking for more recaps…':'Finding earlier recaps…';
     // Late games can finish while the viewer watches an older lineup.
     if(direction>0){
       const fresh=await fetchSlate(current.date,signal);
       if(request!==boundary)return;
-      const existing=new Set(games.map(g=>g.key));
-      const extra=fresh.filter(g=>allowed(g)&&!existing.has(g.key));
+      const existing=new Set(games.map(g=>g.clipId));
+      const extra=fresh.filter(g=>allowed(g)&&!watched(g)&&!existing.has(g.clipId));
       if(!queue.open&&rowsDate===current.date&&!requested)loadDay(current.date,false,fresh);
       if(extra.length){
+        const next=games.length;
         games.push(...extra);
-        select(pos+1);
+        select(next);
         return;
       }
     }
@@ -556,36 +621,41 @@ async function changePlaybackDay(direction,browseOnly=false){
         try{slate=readDay(snapshots[date],date)}catch(_){slate=await fetchSlate(date,signal)}
         if(request!==boundary)return;
         const playable=slate.filter(allowed);
-        if(!playable.length)continue;
+        const first=direction>0?playable.findIndex(g=>!watched(g)):playable.length-1;
+        if(first<0)continue;
         if(browseOnly){
           leagueFilter=queueLeague;
           void loadDay(date,false,slate);
           drawer(true);
-          showFinish(priorMessage);
-          $('checkAgain').onclick=priorRetry;
+          showFinish(priorMessage,priorRetry);
           return;
         }
         if(!queue.open&&!requested&&(rowsDate===current.date||rowsDate===date))void loadDay(date,false,slate);
         games=playable;
-        select(direction>0?0:games.length-1);
+        select(first);
         return;
       }
       if(direction<0){
-        showFinish('No earlier recaps in the previous week.');
+        showFinish('No earlier recaps in the previous week.',retry);
         if(browseOnly){void loadDay(shiftDay(current.date,-1));drawer(true)}
         return;
       }
     }
-    if(request===boundary)showFinish(queueLeague?'Caught up on '+queueLeague+' recaps.':'You’re caught up.');
+    if(request===boundary)caughtUp();
   }catch(_){
-    if(request===boundary)showFinish('Could not check for more recaps.');
+    if(request===boundary)showFinish('Could not check for more recaps.',retry);
   }finally{
     clearTimeout(timeout);
     if(request===boundary)boundary=null;
   }
 }
 $('older').onclick=()=>changePlaybackDay(-1,true);
-v.onended=()=>step(1);
+v.onended=()=>{
+  const current=games[pos];
+  if(!current||!v.ended||v.currentSrc!==current.url)return;
+  setWatched(current.date,[current],true);
+  step(1);
+};
 v.onerror=()=>{if(v.hasAttribute('src')&&v.error)fail()};
 $('cover').onerror=()=>{$('cover').style.opacity=0};
 $('list').onclick=()=>drawer(true);$('close').onclick=()=>drawer(false);
