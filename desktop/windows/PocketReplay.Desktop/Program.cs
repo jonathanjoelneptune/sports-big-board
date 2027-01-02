@@ -32,6 +32,7 @@ namespace PocketReplay.Desktop
                     Placement.Test();
                     Policy.Test();
                     PlayerForm.TestDesktopShortcuts();
+                    PlayerForm.TestCaption();
                     if (selfTest) return 0;
                 }
                 Directory.CreateDirectory(Home);

@@ -29,11 +29,13 @@ namespace PocketReplay.Desktop
                     getWatch() != null) throw new InvalidOperationException();
             }
 
-            async Task<string> App(string script)
+            async Task<string> App(string script, bool requireDirect = false)
             {
                 CheckWindow();
                 var read = app.CoreWebView2.ExecuteScriptAsync("(() => { if (location.href !== '" +
-                    Policy.AppUrl + "' || document.querySelector('#tube iframe')) return null; " + script + " })()");
+                    Policy.AppUrl + "') return null; " +
+                    (requireDirect ? "if (document.querySelector('#tube iframe')) return null; " : "") +
+                    script + " })()");
                 if (await Task.WhenAny(read, Task.Delay(3000)) != read) throw new TimeoutException();
                 CheckWindow();
                 var value = await read;
@@ -102,7 +104,7 @@ namespace PocketReplay.Desktop
                             !Number.isFinite(video.duration) || video.duration <= 0 ||
                             video.readyState < 2 || !video.currentSrc) return false;
                         return [Math.round(video.duration*1000),Math.round(video.currentTime*1000),
-                                video.getVideoPlaybackQuality().totalVideoFrames].join('|');");
+                                video.getVideoPlaybackQuality().totalVideoFrames].join('|');", true);
                     if (raw == "false") { start = -1; continue; }
                     var values = Regex.Match(raw, "\\A\\\"([0-9]+)\\|([0-9]+)\\|([0-9]+)\\\"\\z");
                     if (!values.Success) throw new InvalidOperationException();

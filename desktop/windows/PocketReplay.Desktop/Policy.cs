@@ -27,6 +27,12 @@ namespace PocketReplay.Desktop
             args.Length == 6 && args[0] == "configure" && args[1] == "1" &&
             Flag(args[2]) && Flag(args[3]) && UpdateStartup.Side(args[4]) == args[4] && Flag(args[5]);
 
+        // Web content may only ask to show controls. Actual window operations
+        // require a native click or local keyboard interaction.
+        internal static bool Caption(string[] args) =>
+            args.Length == 3 && args[0] == "caption" && args[1] == "1" &&
+            (args[2] == "touch" || args[2] == "mouse");
+
         private static bool Flag(string value) => value == "0" || value == "1";
 
         internal static bool Number(string value, out int n) =>
@@ -86,6 +92,10 @@ namespace PocketReplay.Desktop
                 DesktopOptions("configure|1|0|1|free|1|extra".Split('|')) ||
                 DesktopOptions("configure|2|1|1|right|1".Split('|')))
                 throw new InvalidOperationException("Desktop options validation failed.");
+            if (!Caption("caption|1|mouse".Split('|')) || !Caption("caption|1|touch".Split('|')) ||
+                Caption("caption|2|mouse".Split('|')) || Caption("caption|1|close".Split('|')) ||
+                Caption("caption|1|mouse|extra".Split('|')))
+                throw new InvalidOperationException("Invalid caption command policy.");
             WatchRoute.Test();
             var size = new Size(1280,720);
             if (Stage("box|1|0|72|1024|400|1024|576".Split('|'),size) != new Rectangle(0,90,1280,500) ||

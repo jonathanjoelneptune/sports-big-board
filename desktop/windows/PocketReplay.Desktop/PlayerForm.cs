@@ -65,6 +65,7 @@ namespace PocketReplay.Desktop
             backToVideo.Click += delegate { returnEpisode?.Invoke(); };
             continueSignIn.Click += delegate { confirmAccount?.Invoke(); };
             banner.BringToFront();
+            InstallCaption();
             Shown += async delegate {
                 int dark = 1;
                 DwmSetWindowAttribute(Handle,20,ref dark,sizeof(int));
@@ -166,12 +167,14 @@ namespace PocketReplay.Desktop
                             return;
                         }
                         if (IsDisposed) return;
+                        HideCaption();
                         banner.Visible = false;
                         if (ActiveForm == this) app.Focus();
                         Program.Result = 0;
                         if (Program.Probe && !probing)
                         {
                             probing = true;
+                            VerifyCaption();
                             Program.Result = 1;
                             Program.Result = Program.Studio
                                 ? await StudioProbe.Run(app, () => watch, Program.Log)
@@ -203,6 +206,7 @@ namespace PocketReplay.Desktop
             BeginInvoke((Action)(() => {
                 if (IsDisposed || Disposing || accountBar.Visible || !Policy.IsApp(app.CoreWebView2.Source)) return;
                 if (Policy.DesktopOptions(args)) ApplyDesktop(args);
+                else if (Policy.Caption(args)) RevealCaption(args[2] == "touch");
                 else if (args[0] == "watch" && args.Length == 4)
                 {
                     var url = Policy.WatchUrl(args[2],args[3]);
@@ -221,6 +225,7 @@ namespace PocketReplay.Desktop
         // display the account path, query string, or a title supplied by a page.
         private void ShowAccount(string label, Action confirm = null)
         {
+            HideCaption();
             accountOrigin.Text = label;
             confirmAccount = confirm;
             continueSignIn.Visible = confirm != null;
@@ -256,7 +261,11 @@ namespace PocketReplay.Desktop
             if (visible) watch.Bounds = bounds;
             if (watch.CoreWebView2 != null) watch.CoreWebView2.IsMuted = !visible;
             watch.Visible = visible;
-            if (visible) watch.BringToFront();
+            if (visible)
+            {
+                watch.BringToFront();
+                if (windowActions.Visible) { moveGrip.BringToFront(); windowActions.BringToFront(); }
+            }
         }
 
         private void CloseWatch()
@@ -294,6 +303,7 @@ namespace PocketReplay.Desktop
             try
             {
                 pane.Visible = false;
+                pane.KeyDown += CaptionKey;
                 Controls.Add(pane);
                 await pane.EnsureCoreWebView2Async(environment);
                 if (pane != watch || IsDisposed) return;

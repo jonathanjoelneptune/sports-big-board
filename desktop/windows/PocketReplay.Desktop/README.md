@@ -1,4 +1,4 @@
-# PocketReplay Desktop 1.0.0
+# PocketReplay Desktop 1.4.0
 
 This Windows x64 preview runs alongside Start Sports Big Board.cmd. Extract the entire ZIP to a writable folder and open **PocketReplay.exe**. Keep the runtimes folder and DLLs beside the executable. This preview is unsigned. It uses the Windows .NET Framework 4.8 and [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/#download).
 
@@ -10,15 +10,25 @@ You can launch from the repository by double-clicking [Start-PocketReplay.cmd](h
 
 On launch, PocketReplay checks the public Sports Big Board GitHub releases for a newer Windows x64 Desktop build, including previews. The check waits about four seconds. If GitHub is unreachable or a download fails, the installed player opens. Live scores and streaming still need internet access.
 
-A new ZIP must match both GitHub's SHA-256 digest and the release checksum. The app checks its files, version and startup in a separate folder before switching. Your original executable stays in place. It starts the verified copy under %LOCALAPPDATA%\PocketReplay\Desktop-0.7\Updates. The window title shows the running version. The previous verified copy remains available if the active files become damaged.
+A new ZIP must match both GitHub's SHA-256 digest and the release checksum. The app checks its files, version and startup in a separate folder before switching. Your original executable stays in place. It starts the verified copy under %LOCALAPPDATA%\PocketReplay\Desktop-0.7\Updates. Hover over the taskbar icon to see the running version in the window title. The previous verified copy remains available if the active files become damaged.
 
 The ZIP checks detect damaged or mismatched files. Desktop currently trusts the GitHub repository and does not have a Windows publisher signature.
 
 ## PocketReplay TV
 
-Press **V** or select **Games → TV → Play TV** for continuous playback. The TV tab also contains favorite teams and Watch later. Select the settings icon in the same drawer for playback, Windows and ticker options. Hover at the right edge of the picture to preview a box score. Press **B** to keep it open.
+Desktop 1.4 opens in PocketReplay TV for continuous playback. Press **V** or select **Games → TV → Play TV** to return to TV after watching individual games. The TV tab also contains favorite teams and Watch later. Select the settings icon in the same drawer for playback, Windows and ticker options. Hover at the right edge of the picture to preview a box score. Press **B** to keep it open.
 
 See [the player guide](../README.md#pocketreplay-tv-and-player-controls) for resume, queue order, shortcuts, bookmarks and recovery.
+
+## Immersive window
+
+Desktop opens without a title bar. Move the pointer to either upper corner or tap the corner to reveal the native window controls. The top center still shows scores. If the ribbon is open, use the very top of a corner so the calendar and team buttons remain usable. Close any open drawer first.
+
+- Drag **Move** at the upper left to reposition the window. Use the window edges to resize.
+- Use the upper-right buttons to minimize, maximize or restore, and close. The buttons disappear about half a second after the pointer leaves. Touch gets three seconds to choose.
+- Press **F10** to focus the window buttons, **Tab** to move between them and **Esc** to dismiss. **Alt + F4** still closes PocketReplay.
+
+The window keeps its selected Xeneon Edge footprint when controls appear. During YouTube sign-in the native account strip takes priority.
 
 ## Windows controls
 
