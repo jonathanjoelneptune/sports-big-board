@@ -168,19 +168,33 @@ jobs:
               frames = re.findall('/'+re.escape(name)+r'", line ([0-9]{1,6})',recent)
               if frames:
                   print('[guest] standby frame',name,frames[-8:])
-          # Aggregate only. Never print peers, socket identities, requests or log text.
+          # Report only aggregate kernel counters for the two local app
+          # services. No peer address, command line, socket ID or payload.
           def sockets(port):
               active={}
               for line in Path('/proc/net/tcp').read_text().splitlines()[1:]:
                   f=line.split()
                   if f[3] in ('01','08') and int(f[1].split(':')[1],16)==port:
-                      active[(f[9],f[3])]=sum(int(x,16) for x in f[4].split(':'))
+                      active[(f[9],f[3])]=tuple(int(x,16) for x in f[4].split(':'))
               return active
+          def activity(port):
+              from shutil import which
+              if not which("ss"): return
+              p=subprocess.run(["ss","-itnH","state","established","sport","=",":"+str(port)],
+                               capture_output=True,text=True,timeout=5)
+              rows=re.findall(r'(?:lastsnd|lastrcv|lastack|bytes_sent|bytes_acked|bytes_received|notsent):[0-9]+',p.stdout)
+              totals={}
+              for pair in rows:
+                  name,x=pair.split(':')
+                  totals[name]=totals.get(name,0)+int(x)
+              print('[guest] flow sample',port,totals)
           samples={8080:[],8091:[]}
+          activity(8080)
           for _ in range(24):
               for port,series in samples.items():
                   series.append(sockets(port))
               time.sleep(.45)
+          activity(8080)
           for port,series in samples.items():
               peers=set().union(*series)
               persistent=set.intersection(*map(set,series))
@@ -196,10 +210,12 @@ jobs:
               print('[guest] drain sample',port,'established',sum(k[1]=='01' for k in persistent),
                     'close-wait',sum(k[1]=='08' for k in persistent),
                     'service-owned',sum(k[0] in owned for k in persistent),
-                    'persistent queued',sum(any(s[k] for s in series) for k in persistent))
+                    'outbound bytes',sum(series[-1][k][0] for k in persistent),
+                    'inbound bytes',sum(series[-1][k][1] for k in persistent),
+                    'changed queues',sum(len({s[k] for s in series})>1 for k in persistent))
               print('[guest] connections',port,'min',min(map(len,series)),'max',max(map(len,series)),
-                    'distinct',len(peers),'persistent',len(set.intersection(*map(set,series))),
-                    'nonempty queues',sum(1 for k in peers if any(s.get(k,0) for s in series)))
+                    'distinct',len(peers),'persistent',len(persistent),
+                    'nonempty queues',sum(1 for k in peers if any(any(s.get(k,())) for s in series)))
           PY
           for url in 8080/api/status 8091/status; do
             curl -sS --max-time 6 -o /dev/null -w "[guest] $url HTTP %{http_code} in %{time_total}s\n" "http://127.0.0.1:$url" || true
