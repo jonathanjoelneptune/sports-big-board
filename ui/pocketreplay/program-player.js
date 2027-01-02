@@ -8,8 +8,15 @@
   let items=[],index=-1,request,source,player,timer,attempt=0;
   let state='idle',time=0,total=0,resumeAfterDialog=false,confirmed=false,finishedDay=false;
   const openWindow=$('openShowWindow'),copy=$('copyPlayback');
+  const browseESPN=$('browseESPN'),dismissSignIn=$('dismissSignIn');
   const desktop=window.PocketDesktop;
   if(desktop){
+    browseESPN.onclick=()=>PocketShows.browseESPN();
+    dismissSignIn.onclick=()=>{
+      actions.hidden=browseESPN.hidden=dismissSignIn.hidden=true;
+      notice.textContent='';
+      back.focus({preventScroll:true});
+    };
     const watch=make('button','Watch page');
     watch.id='useWatch';
     watch.title='Play the same episode on the YouTube page inside PocketReplay';
@@ -69,6 +76,7 @@
     diagnostic='';
     copy.hidden=true;
     openWindow.hidden=browseShows.hidden=alternate.hidden=retry.hidden=other.hidden=true;
+    browseESPN.hidden=dismissSignIn.hidden=true;
     external.hidden=true;
     external.removeAttribute('href');
     delete surface.dataset.playback;
@@ -178,13 +186,14 @@
       const own=attempt;
       const report=status=>{
         if(own!==attempt)return;
-        const error=status!=='ready';
-        actions.hidden=!error;
+        const signIn=status==='signin',error=status!=='ready'&&!signIn;
+        actions.hidden=!error&&!signIn;
+        browseESPN.hidden=dismissSignIn.hidden=!signIn;
         openWindow.hidden=!error;
         openWindow.textContent='Reload watch page';
         retry.hidden=!error||!PocketShows.allowed(item);
         retry.textContent='Use in-app player';
-        transition('window',status==='signin'?'YouTube sign-in is unavailable in this player.':
+        transition('window',signIn?'PocketReplay can’t sign in to YouTube. Episodes that require sign-in won’t play here.':
           error?'YouTube could not open this episode here.':'');
       };
       transition('window','Loading YouTube in PocketReplay…');

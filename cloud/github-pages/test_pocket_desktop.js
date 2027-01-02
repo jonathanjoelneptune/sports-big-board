@@ -135,7 +135,7 @@ function installYouTube(){
     const playing=()=>page.waitForFunction(()=>v.currentSrc==='https://video.test/game.webm'&&!v.paused&&v.currentTime>.1);
     const noEscape=async()=>{
       assert.deepEqual(popups,[]);
-      assert(['0.7.0','0.7.1'].some(v=>page.url()===entry+'?desktop='+v));
+      assert(['0.7.0','0.7.1','0.7.2'].some(v=>page.url()===entry+'?desktop='+v));
       assert.equal(await $('a[target="_blank"]:visible').count(),0);
     };
     const choose=async(method,item,chapter=false)=>{
@@ -156,14 +156,14 @@ function installYouTube(){
       await playing();
     };
     // A query string cannot turn an ordinary browser into a privileged desktop host.
-    await page.goto(entry+'?desktop=0.7.0');
+    await page.goto(entry+'?desktop=0.7.2');
     assert(!await page.evaluate(()=>!!window.PocketDesktop));
     await page.addInitScript(installBridge);
     await page.goto(entry);
     assert(!await page.evaluate(()=>!!window.PocketDesktop));
-    await page.goto(entry+'?desktop=0.7.0');
+    await page.goto(entry+'?desktop=0.7.2');
     await playing();
-    assert(await page.evaluate(()=>!!window.PocketDesktop));
+    assert.equal(await page.evaluate(()=>PocketDesktop.version),'0.7.2');
 
     await choose('direct',allowed);
     await $('#show-notice p[data-direct=missing]').waitFor();
@@ -228,9 +228,18 @@ function installYouTube(){
       if(method==='watch'){
         assert.equal(await page.evaluate(()=>preference('showMethod','auto')),'watch');
         await page.evaluate(id=>hostReply('state|'+id+'|signin'),id);
-        assert.match(await $('#notice').innerText(),/sign-in is unavailable/);
+        assert.match(await $('#notice').innerText(),/can’t sign in to YouTube/);
         assert(await $('#notice').isVisible());
+        assert(await $('#retryShow').isHidden());
+        assert(await $('#openShowWindow').isHidden());
+        assert(await $('#returnGame').isVisible());
+        await $('#dismissSignIn').click();
+        assert(await $('#showActions').isHidden());
+        assert.equal(await $('#notice').textContent(),'');
+        assert.equal(feeds,0);
+        await page.evaluate(id=>hostReply('state|'+id+'|signin'),id);
         await page.evaluate(id=>hostReply('state|'+id+'|ready'),id);
+        assert(await $('#browseESPN').isHidden());
       }
       if(previous){
         assert.notEqual(previous,id);
@@ -267,14 +276,28 @@ function installYouTube(){
     assert.equal(routed.length,1);
     assert.deepEqual(routed[0].split('|').slice(2),[allowed.youtubeId,'0']);
     assert(await page.evaluate(()=>mockPlayer.closed&&!document.querySelector('#tube iframe')));
-    await back();
+    const activeId=routed[0].split('|')[1];
+    await page.evaluate(id=>hostReply('state|'+id+'|signin'),activeId);
+    await box(activeId);
     assert.equal(feeds,0,'no ESPN requests until ESPN is selected');
-    await $('#programs').click();
-    await $('[data-show-kind=espn]').click();
+    assert.equal(await $('#title').textContent(),allowed.title);
+    await $('#browseESPN').click();
+    await box(activeId,true);
+    assert.equal(await $('[data-show-kind=espn]').getAttribute('aria-pressed'),'true');
     const segment=$('#show-list button[data-espn="12345678"][data-series="First Take"]');
     await segment.waitFor();
     assert.equal(feeds,4);
     assert(await $('#desktopMethod').isHidden());
+    assert(await page.evaluate(id=>!hostMessages.includes('close|'+id)&&v.paused&&
+      !document.querySelector('#showVideo').hasAttribute('src'),activeId),'browsing must not switch shows');
+    await $('#close').click();
+    await box(activeId);
+    assert.equal(await $('#title').textContent(),allowed.title);
+    await back();
+    assert(await $('#browseESPN').isHidden());
+    await $('#programs').click();
+    await $('[data-show-kind=espn]').click();
+    await segment.waitFor();
     const previous=await page.evaluate(()=>hostMessages.filter(m=>m.startsWith('watch|')).length);
     failStudio=true;
     await segment.click();
@@ -300,6 +323,9 @@ function installYouTube(){
     await $('#programs').click();
     assert.equal(await $('#desktopMethod').inputValue(),'watch','last regular mode persists between launches');
     assert.equal(await page.evaluate(()=>PocketDesktop.version),'0.7.1');
+    await page.goto(entry+'?desktop=0.7.0');
+    await playing();
+    assert.equal(await page.evaluate(()=>PocketDesktop.version),'0.7.0');
     assert.deepEqual(errors,[]);
     await noEscape();
     console.log('PASS PocketReplay Desktop browser regression: direct fixture, exact match, embedded controls, native watch messages, chapter offsets, bounds, drawer, ESPN playback and retry, saved mode, sign-in notice, return and no new window');

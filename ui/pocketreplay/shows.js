@@ -314,6 +314,12 @@
   retry.onclick=()=>load(true);
   window.PocketShows=Object.freeze({
     open:()=>load(),close(){controller?.abort();controller=null},
+    browseESPN(){
+      if(!desktop||queue.open)return;
+      kind='espn';
+      drawer(true,null,true);
+      root.querySelector('[data-show-kind=espn]').focus({preventScroll:true});
+    },
     allowed,candidates,
     rememberFailure(item,code){
       if(code===100)removed.set(item.physical,Date.now()+900000);
