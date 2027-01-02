@@ -19,11 +19,7 @@ jobs:
         shell: powershell
         run: |
           $file = [IO.File]::ReadAllText((Resolve-Path 'desktop/windows/Start Sports Big Board.cmd'))
-          $source = ($file -split '(?m)^::WindowHelper\r? on Windows PowerShell 5.1
-        shell: powershell
-        run: |
-          python cloud/github-pages/test_windows_launcher.py
-,2)[1]
+          $source = ($file -split '(?m)^::WindowHelper\r?$',2)[1]
           Add-Type -TypeDefinition $source -ReferencedAssemblies 'System.dll','System.Management.dll','System.Net.Http.dll','System.Web.Extensions.dll'
           $flags = [Reflection.BindingFlags]'NonPublic,Static'
           $json = [PocketWindow].GetMethod('ReadGitHub',$flags).Invoke($null,$null)
@@ -34,6 +30,7 @@ jobs:
           if ($values[1].ToString() -ne [PocketWindow]::Release) {throw 'Invalid version'}
           Write-Host 'PASS GitHub contents API, blob verification and production recompilation'
       - name: Verify the launcher on Windows PowerShell 5.1
+        if: always()
         shell: powershell
         run: |
           python cloud/github-pages/test_windows_launcher.py
