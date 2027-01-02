@@ -7,6 +7,7 @@
     <div id="show-kinds" role="group" aria-label="Programming">
       <button data-show-kind="studio">Studio</button>
       <button data-show-kind="nightly">NBA Nightly</button>
+      <button data-show-kind="espn" hidden>ESPN</button>
       <button data-show-kind="commentary">Commentary</button>
       <button data-show-kind="top">Top plays</button>
     </div>
@@ -18,7 +19,12 @@
   const list=$('show-list'),status=root.querySelector('[role=status]');
   const retry=$('reloadShows'),mode=$('windowMode'),filters=root.querySelectorAll('[data-show-kind]');
   const desktop=window.PocketDesktop,method=make('select','');
+  const defaultMethod=()=>{
+    const choice=preference('showMethod','auto');
+    return ['watch','embed','auto'].includes(choice)?choice:'auto';
+  };
   if(desktop){
+    root.querySelector('[data-show-kind="espn"]').hidden=false;
     mode.hidden=true;
     method.id='desktopMethod';
     method.setAttribute('aria-label','Show playback');
@@ -26,7 +32,11 @@
       method.add(new Option(label,value));
     }
     mode.after(method);
-    method.onchange=()=>load();
+    method.value=defaultMethod();
+    method.onchange=()=>{
+      if(method.value!=='direct')save('showMethod',method.value);
+      load();
+    };
   }
   const topCache=new Map(),decisions=new Map(),failed=new Map(),removed=new Map();
   let kind='studio',controller;
@@ -114,7 +124,11 @@
   // requests and expires after two minutes. Never grant access on a failed read.
   async function candidates(item,signal,refresh=false){
     let items;
-    if(item.episode){
+    if(item.espnId){
+      const result=await PocketESPN.list(signal,true);
+      const same=result.items.find(v=>v.espnId===item.espnId&&v.source===item.source&&v.date===item.date);
+      return {same,alternatives:[]};
+    }else if(item.episode){
       const date=item.clip?item.date:item.episode.period==='day'?item.date:'';
       const period=item.clip?'game':item.episode.period;
       const data=await catalog.list(date,period,'ALL',{refresh});
@@ -145,7 +159,7 @@
   let lookup=0;
   async function choose(item,items,inWindow){
     const token=++lookup;
-    if(desktop&&method.value==='direct'){
+    if(desktop&&!item.espnId&&method.value==='direct'){
       if(item.clip){status.textContent='Choose the full episode for direct video.';return}
       const owner=controller;
       status.dataset.direct='checking';
@@ -176,6 +190,10 @@
     const inWindow=usesWindow(item);
     const about=kind==='nightly'?[item.clip?'Starts at '+duration(item.clip.startSeconds):'Full episode']:
       [item.league!=='ALL'&&item.league,item.source!==item.title&&item.source,pretty(item.date)];
+    if(item.espnId){
+      action.dataset.espn=String(item.espnId);
+      action.dataset.series=item.source;
+    }
     if(desktop&&item.id){
       action.dataset.video=item.id;
       if(!item.clip)action.dataset.full='';
@@ -230,13 +248,26 @@
     const request=controller,section=kind;
     if(desktop){
       delete status.dataset.direct;
+      method.hidden=section==='espn';
       method.options[3].hidden=section!=='nightly';
-      if(section!=='nightly'&&method.value==='direct')method.value='auto';
+      if(section!=='nightly'&&method.value==='direct')method.value=defaultMethod();
     }
     for(const button of filters)button.setAttribute('aria-pressed',String(kind===button.dataset.showKind));
     list.replaceChildren();
     $('show-browser').scrollTop=0;
     status.textContent='Loading shows…';retry.hidden=true;
+    if(desktop&&section==='espn'){
+      let result;
+      try{result=await PocketESPN.list(request.signal,refresh)}catch(_){}
+      if(controller!==request)return;
+      const clips=result?.items||[];
+      for(const clip of clips)list.append(row(clip,clips));
+      status.textContent=clips.length?
+        clips.length+' studio '+(clips.length===1?'segment':'segments')+' · Direct video'+(result.partial?' · Partial list':''):
+        result?.partial!==false?'Could not load ESPN right now.':'No eligible ESPN studio segments today.';
+      retry.hidden=!!clips.length&&!result.partial;
+      return;
+    }
     if(section==='nightly')return nightly(request,refresh);
     const tasks=section==='top'
       ? [day(),day(-1)].flatMap(date=>[true,false].map(type=>collections(date,type,refresh,request.signal)))

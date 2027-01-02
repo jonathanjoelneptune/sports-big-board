@@ -32,7 +32,7 @@
   function details(item,reason){
     if(!item.id)return;
     const range=item.clip?' '+item.clip.startSeconds+'-'+item.clip.endSeconds+'s':'';
-    diagnostic=[desktop?'PocketReplay Desktop 0.7.0':'PocketReplay 0.6.1',item.id+range,privacy?'alternate':'standard',reason].join(' | ');
+    diagnostic=[desktop?'PocketReplay Desktop '+desktop.version:'PocketReplay 0.6.1',item.id+range,privacy?'alternate':'standard',reason].join(' | ');
     copy.textContent='Copy details';
     copy.hidden=false;
   }
@@ -58,6 +58,11 @@
       video.load();
     }
     desk.classList.remove('embedded');
+    delete video.dataset.espn;
+    if(desktop){
+      $('useWatch').textContent='Watch page';
+      $('useWatch').title='Play the same episode on the YouTube page inside PocketReplay';
+    }
     video.hidden=tube.hidden=true;
     source=null;
     actions.hidden=true;
@@ -92,7 +97,7 @@
     $('title').textContent=item.title;
     const date=make('time',pretty(item.date));
     date.dateTime=item.date;
-    const genre={studio:'Studio',top:'Top plays',commentary:'Commentary'}[item.kind];
+    const genre={studio:'Studio',top:'Top plays',commentary:'Commentary',espn:'ESPN'}[item.kind];
     $('tag').replaceChildren(make('b',genre),make('span',[item.league!=='ALL'&&item.league,item.source].filter(Boolean).join(' · ')),date);
     $('count').textContent=(index+1)+' of '+items.length;
     $('stats').hidden=true;
@@ -121,7 +126,7 @@
     if(position>=0)begin(position);
   }
   function begin(position,refresh=false){
-    if(desktop&&items[position].id&&$('desktopMethod').value==='watch'){
+    if(desktop&&!refresh&&items[position].id&&$('desktopMethod').value==='watch'){
       index=position;
       showWindow(items[index]);
       return;
@@ -168,6 +173,8 @@
     items[index]=item;
     describe(item);
     if(desktop){
+      $('useWatch').textContent='Reload';
+      $('useWatch').title='Reload this YouTube episode at the selected starting point';
       const own=attempt;
       const report=status=>{
         if(own!==attempt)return;
@@ -177,7 +184,8 @@
         openWindow.textContent='Reload watch page';
         retry.hidden=!error||!PocketShows.allowed(item);
         retry.textContent='Use in-app player';
-        transition('window',error?'YouTube could not open this episode here.':'');
+        transition('window',status==='signin'?'YouTube sign-in is unavailable in this player.':
+          error?'YouTube could not open this episode here.':'');
       };
       transition('window','Loading YouTube in PocketReplay…');
       if(!desktop.open(item.id,at,report))report('failed');
@@ -205,7 +213,8 @@
   function unavailable(owner,item,error,listed){
     if(owner.signal.aborted)return;
     const denied=[101,150].includes(error)||item.episode?.playback?.status==='blocked';
-    const issue=denied?'The publisher only allows this video on YouTube.':
+    const issue=item.espnId?'This ESPN segment is unavailable. Retry or select another segment.':
+      denied?'The publisher only allows this video on YouTube.':
       error===100?'This video is private or unavailable.':
       error===153?'YouTube couldn’t identify this player (153).':
       error===5?'YouTube reported a video player error (5).':
@@ -266,6 +275,7 @@
         return;
       }
       release();
+      if(item.espnId){unavailable(request,item,code,true);return}
       if(item.id&&![100,101,150].includes(code)){
         unavailable(request,item,code,true);
         return;
@@ -356,6 +366,7 @@
       };
       video.playbackRate=1;
       video.hidden=false;
+      if(item.espnId)video.dataset.espn=String(item.espnId);
       video.setAttribute('aria-label',item.title);
       player.setAudio(v.volume,v.muted);
       on('playing',()=>change('playing'));
