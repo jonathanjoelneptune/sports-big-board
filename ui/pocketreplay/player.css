@@ -41,7 +41,7 @@ button:enabled:active { background-color: #ffffff2a }
 #desk {
   position: relative; display: grid; grid-template-columns: minmax(0,1fr);
   grid-template-rows: auto minmax(0,1fr) auto; height: 100dvh; overflow: hidden; background: #000; isolation: isolate }
-video, #cover, .chrome { grid-row: 2 / 3; grid-column: 1 / 2; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain }
+#desk > video, #cover, .chrome { grid-row: 2 / 3; grid-column: 1 / 2; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain }
 #cover { background: var(--ink); pointer-events: none }
 .chrome {
   --gutter: clamp(16px, 3.4vw, 64px);
@@ -51,7 +51,7 @@ video, #cover, .chrome { grid-row: 2 / 3; grid-column: 1 / 2; position: absolute
   overflow: auto;
   transition: opacity 130ms ease-out;
 }
-#desk.clean video { cursor: none }
+#desk.clean > video { cursor: none }
 .clean .chrome, #desk:has(dialog[open]) .chrome { opacity: 0; pointer-events: none }
 .top, .bottom { flex: none; padding-inline: var(--gutter) }
 .top {
@@ -64,15 +64,23 @@ video, #cover, .chrome { grid-row: 2 / 3; grid-column: 1 / 2; position: absolute
 }
 .brand { display: flex; align-items: center; gap: 10px; font-size: clamp(1.125rem, 1rem + .65vw, 1.875rem); font-weight: 750; letter-spacing: -.045em }
 .brand svg { fill: var(--accent); stroke: none; width: 1.32em; height: 1.16em }
-.top nav, .meta { display: flex; align-items: center; gap: 6px }
-.top nav button, #stats { font-size: .9375rem; font-weight: 600; padding: 0 14px; background: #101214db }
-.top nav button[aria-pressed=true] { color: var(--accent) }
-.top nav button:hover, #stats:hover { background: var(--panel) }
-.meta { gap: 14px }
-#stats { background: #151719cf; padding: 0 12px; font-size: .875rem }
-#stats svg { color: var(--accent); width: 18px }
-#stats[hidden] { display: none }
-#list:hover { background: var(--panel) }
+.meta, .transport nav, .browse-tabs { display: flex; align-items: center }
+.meta { gap: 10px }
+.transport nav {
+  margin-left: 8px; padding: 0 3px; gap: 2px; font-size: .9375rem;
+  background: #101214d9; border-radius: 8px;
+}
+.transport nav button { font-weight: 600; padding: 0 9px }
+.transport nav [aria-keyshortcuts] { font-size: 1rem; font-weight: 700; position: relative }
+.transport nav [aria-keyshortcuts]::before {
+  content: ""; position: absolute; inset: 5px; border-radius: 5px; border: 1px solid #ffffff50;
+}
+.transport nav [aria-pressed=true] { color: var(--accent) }
+.transport nav [aria-pressed=true]::before { border-color: currentColor; background: #ff774a14 }
+.feedback { align-self: center; max-width: 94%; text-align: center }
+#finish:not([hidden]) { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center }
+#finish button { background: var(--panel); padding: 0 12px; font-weight: 600 }
+#finish #older { background: var(--accent); color: var(--ink) }
 #count { color: var(--soft); border-left: 1px solid #ffffff40; padding-left: 12px; margin-left: 4px; font-size: .875rem; font-weight: 500 }
 #notice { margin: 4px auto; max-width: 92%; padding: 12px 16px; border-radius: 4px; text-align: center; background: #101214eb; overflow-wrap: anywhere }
 .bottom { padding-block: 9vh clamp(8px, 3vh, 40px); background: linear-gradient(transparent, #000a 38%, #000f) }
@@ -113,13 +121,16 @@ h1 span { font-size: .78em; font-weight: 450; color: #dfdfdf; letter-spacing: -.
 #ribbon[hidden], #ticker[hidden] { display: none }
 #ribbon :focus-visible, #ticker :focus-visible { outline-offset: -3px }
 .filters { display: grid; height: 100%; border-right: 1px solid var(--line) }
-#ribbonDate { justify-content: flex-start; padding-inline: 14px; font-size: .875rem; font-weight: 650 }
+.ribbon-calendar, .calendar { display: flex; align-items: center }
+.ribbon-calendar { justify-content: space-between }
+.ribbon-calendar svg, .calendar svg { width: 18px }
+#ribbonDate { flex: 1; font-size: .875rem; font-weight: 650 }
 select {
   border: 1px solid var(--line); border-radius: 5px; font: inherit; font-weight: 550;
   min-height: 44px; min-width: 0; padding-inline: 10px; cursor: pointer;
   background: var(--ink); color: var(--text); font-size: .9375rem;
 }
-#league { border: 0; width: 8.25rem; color: var(--accent) }
+#league { border: 0; width: 9.5rem; color: var(--accent) }
 #earlier, #later { height: 100%; border-radius: 0 }
 #earlier:disabled, #later:disabled { color: #66696e }
 #cards {
@@ -161,14 +172,18 @@ select {
 #tickerMotion { color: var(--accent) }
 #tickerMotion svg { fill: currentColor; stroke: none; width: 18px }
 #tickerMotion[data-paused=true] path:first-child, #tickerMotion:not([data-paused=true]) path:last-child { display: none }
-.feed-label { display: grid; font-size: .8125rem; padding-right: 14px; border-right: 1px solid var(--line) }
-.feed-label span { color: var(--soft); font-size: .75rem }
+.feed-label { display: grid; font-size: .875rem; line-height: 1.3; padding-right: 14px; border-right: 1px solid var(--line) }
+.feed-label span { color: var(--soft); font-size: .8125rem }
 #keyInfoTrack { min-width: 0; flex: 1 }
 .key-info-empty { display: flex; align-items: center; height: 100%; font-size: .875rem; padding-left: 14px; color: var(--soft) }
 #keyInfoTrack .key-info-type { display: none }
-#keyInfoTrack .key-info-item { border-radius: 0; border-right: 1px solid var(--line); padding-right: 20px!important }
-#keyInfoTrack .key-info-item strong { font: 500 .9375rem/1.2 "Segoe UI",system-ui,sans-serif!important; max-width: none!important }
-#keyInfoTrack .key-info-item::before { content: attr(data-league); color: var(--accent); font-size: .8125rem; font-weight: 700 }
+#keyInfoTrack .sbb-sports-ticker-prefix { pointer-events: auto!important }
+#keyInfoTrack .key-info-item {
+  border-radius: 0; border-right: 1px solid var(--line); padding-right: 20px!important;
+  backface-visibility: visible; -webkit-backface-visibility: visible;
+}
+#keyInfoTrack .key-info-item strong { font: 500 1.125rem/1.2 "Segoe UI",system-ui,sans-serif!important; max-width: none!important }
+#keyInfoTrack .key-info-item::before { content: attr(data-league); color: var(--accent); font-size: .9375rem; font-weight: 700 }
 
 /* Modal schedule. Only the score list scrolls at normal window heights. */
 #queue {
@@ -189,12 +204,19 @@ select {
 .drawer { display: flex; flex-direction: column; height: 100% }
 .drawer header, #dateControls { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 0 var(--pad) }
 .drawer header { justify-content: space-between; margin-top: 12px; margin-bottom: 8px }
-h2 { font-size: 1.5rem; letter-spacing: -.035em; line-height: 1.2 }
+#schedule, #shows { flex: 1; min-height: 0 }
+#schedule:not([hidden]) { display: flex; flex-direction: column }
+.browse-tabs { gap: 20px }
+.browse-tabs button { color: var(--soft); font-size: 1.25rem; font-weight: 650; border-radius: 0; letter-spacing: -.025em }
+.browse-tabs [aria-pressed=true] { color: var(--text); box-shadow: inset 0 -3px var(--accent) }
+.calendar { margin-left: auto }
+#dateControls .calendar button { padding: 0 }
+
 #close, #retry { margin-right: -8px }
 #dateControls { font-size: .9375rem; font-weight: 600; margin-left: calc(var(--pad) - 8px) }
 #dateControls button { padding: 0 8px }
 #dateControls [aria-pressed=true] { color: var(--accent); text-decoration: underline 2px; text-underline-offset: 8px }
-#day { margin-left: auto; background: var(--ink); border: 1px solid #606467; border-radius: 4px; padding: 0 8px; min-height: 44px; max-width: 100%; min-width: 0; font-weight: 500 }
+#day { background: var(--ink); border: 1px solid #606467; border-radius: 4px; padding: 0 8px; min-height: 44px; max-width: 100%; min-width: 0; font-weight: 500 }
 .summary-line { display: flex; align-items: center; gap: 14px; margin: 8px var(--pad) 12px }
 #drawerLeague { max-width: 45% }
 #status { font-size: .875rem; color: var(--soft); line-height: 1.4 }
@@ -220,43 +242,55 @@ h3 { background: var(--ink); color: var(--soft); font-size: .875rem; letter-spac
 
 @media(max-width: 48rem) {
   .brand span, #count { display: none }
-  .top nav button { padding: 0 10px }
+  .transport nav { margin-left: 0; gap: 0 }
   .filters, .score-card { font-size: .875rem }
-  #league { width: 7.5rem; font-size: .875rem }
+  #league { width: 9.5rem; font-size: .875rem }
   .score-card { flex-basis: 11rem }
   .feed-label { display: none }
   .timeline { gap: 12px; margin-inline: 4px }
   .transport { gap: 4px }
 }
-@media(max-width: 38rem) {
+@media(max-width: 59rem) {
+  .transport nav button { padding: 0 6px }
+  .timeline { gap: 6px; margin-inline: 0 }
+  .transport { gap: 4px }
+}
+@media(max-width: 52rem) {
   .transport { flex-wrap: wrap }
   .timeline { order: -1; flex: 1 0 95%; margin-inline: 8px }
   #mute { margin-left: auto }
+  .ribbon-calendar button[data-days] { display: none }
+  #league { width: 7.5rem }
+}
+@media(max-width: 39rem) {
+  .transport nav { order: 2; flex-basis: 100%; justify-content: center; background: transparent }
+  .transport nav button { padding: 0 10px }
+
   #count { display: none }
   h1 { margin-bottom: 0 }
   #list { padding-inline: 8px }
   #tag { gap: 4px 8px }
   #tag time { padding-left: 8px }
 }
+@media(max-width: 32rem) {
+  .calendar { order: 1; margin: 0; width: 100% }
+  #day { flex: 1 }
+  #retry { margin-left: auto }
+}
 @media(max-width: 27rem) {
-  #dateControls { flex-wrap: wrap }
-  #day { order: -1; margin-inline: 8px auto; width: calc(100% - 3.5rem) }
-  #retry { order: -1 }
   .match .score-action { grid-template-columns: minmax(0,1fr) max-content }
   .match .summary { grid-column: 1 / -1; grid-row: 3; display: flex; justify-content: space-between; margin-top: 4px }
 }
 @media(max-width: 22rem) {
   .brand { gap: 6px; font-size: 1rem }
-  .top nav button { padding-inline: 7px }
+  .transport nav button { padding-inline: 6px }
 }
 @media(max-width: 32rem) {
-  .top nav svg { display: none }
-  .top nav button { font-size: .875rem; padding-inline: 9px }
+  .transport nav { font-size: .875rem }
   .transport { margin-inline: -10px; gap: 0 }
   #volume { flex-basis: clamp(52px,calc(100vw - 260px),140px); margin-left: 0 }
   #tag { font-size: .8125rem }
   #tag time { border: none; padding-left: 0 }
-  #stats { gap: 4px }
   .filters { width: 7rem }
   #league { width: 100%; padding-inline: 5px }
   #ribbonDate { padding-inline: 9px }
@@ -275,6 +309,12 @@ h3 { background: var(--ink); color: var(--soft); font-size: .875rem; letter-spac
   .drawer header { margin-block: 0 }
   .summary-line { margin-block: 4px 8px }
   #link { padding-block: 8px }
+}
+@media(max-height: 26rem) and (max-width: 52rem) {
+  .top { display: none }
+  .chrome { justify-content: flex-end }
+  .bottom { padding-top: 2vh }
+  h1 { font-size: 1.125rem; margin-block: 3px }
 }
 @media(max-height: 18rem) {
   .drawer { height: auto }

@@ -7,7 +7,8 @@
   <link rel="manifest" href="manifest.json?v=0.3.0">
   <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCI+PHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjQwIiByeD0iOCIgZmlsbD0iIzEwMTIxNCIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDQgNikiIGZpbGw9IiNmZjc3NGEiIGQ9Ik0wIDI1IDggM2g1TDUgMjV6bTkgMEwxNyAzbDE1IDExeiIvPjwvc3ZnPg==">
   <meta name="theme-color" content="#101214">
-  <link rel="stylesheet" href="player.css?v=0.3.0">
+  <link rel="stylesheet" href="player.css?v=0.4.0">
+  <link rel="stylesheet" href="shows.css?v=0.4.0">
   <link rel="stylesheet" href="details.css?v=0.3.0">
 </head>
 <body>
@@ -16,7 +17,11 @@
   <img alt="" id="cover">
   <section id="ribbon" aria-label="Score ribbon" hidden>
     <div class="filters">
-      <button id="ribbonDate" title="Choose score date" aria-haspopup="dialog" aria-controls="queue"></button>
+      <div class="ribbon-calendar">
+        <button data-days="-1" aria-label="Previous day" title="Previous day"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+        <button id="ribbonDate" title="Choose score date" aria-haspopup="dialog" aria-controls="queue"></button>
+        <button data-days="1" aria-label="Next day" title="Next day"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+      </div>
       <select id="league" aria-label="Filter scores by league"><option value="">All leagues</option></select>
     </div>
     <button id="earlier" aria-label="Scroll scores left"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
@@ -29,26 +34,18 @@
         <svg aria-hidden="true" viewBox="0 0 32 28"><path d="M0 25 8 3h5L5 25zm9 0L17 3l15 11z"/></svg>
         <span>PocketReplay</span>
       </div>
-      <nav aria-label="Viewing options">
-      <button id="scores" aria-pressed="false" aria-controls="ribbon" title="Show or hide scores (S)">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M12 5v14M6 10h2v4M16 10h2v4"/></svg>Scores
-      </button>
-      <button id="news" aria-pressed="false" aria-controls="ticker" title="Show or hide headlines (T)">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 19h13a2 2 0 0 0 2-2V5H6v12a2 2 0 0 1-4 0V9h4M10 9h7m-7 4h7"/></svg>Ticker
-      </button>
-      <button id="list" aria-expanded="false" aria-haspopup="dialog" aria-controls="queue" title="Browse games (G)">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M3 6h1m-1 6h1m-1 6h1"/></svg>
-        Games <span id="count"></span>
-      </button>
-      </nav>
     </header>
-    <div id="notice" role="status"></div>
+    <div class="feedback">
+      <div id="notice" role="status"></div>
+      <div id="finish" hidden>
+        <button id="older">Earlier games</button>
+        <button id="checkAgain">Check again</button>
+      </div>
+    </div>
     <footer class="bottom">
       <div class="meta">
         <div id="tag"></div>
-        <button id="stats" title="Current game stats (B)" aria-haspopup="dialog" hidden>
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 19h16M6 15v-4m6 4V5m6 10V8"/></svg>Stats
-        </button>
+        <span id="count"></span>
       </div>
       <h1 id="title"></h1>
       <div class="transport">
@@ -62,6 +59,13 @@
         </div>
         <button id="mute" aria-label="Sound"></button>
         <input id="volume" type="range" min="0" max="100" step="1" value="0" aria-label="Volume">
+        <nav aria-label="Viewing options">
+          <button id="scores" aria-label="Scores" aria-keyshortcuts="S" aria-pressed="false" aria-controls="ribbon" title="Scores (S)">S</button>
+          <button id="stats" aria-label="Box score and stats" aria-keyshortcuts="B" aria-controls="details" title="Box score and stats (B)" aria-haspopup="dialog" hidden>B</button>
+          <button id="news" aria-label="Ticker" aria-keyshortcuts="T" aria-pressed="false" aria-controls="ticker" title="Ticker (T)">T</button>
+          <button id="list" aria-expanded="false" aria-haspopup="dialog" aria-controls="queue" title="Browse games (G)">Games</button>
+          <button id="programs" aria-expanded="false" aria-haspopup="dialog" aria-controls="queue" title="Browse shows">Shows</button>
+        </nav>
         <button id="full" title="Fullscreen (F)" aria-label="Fullscreen"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V3H9M15 3h6v6M21 15v6H15M3 15v6H9"/></svg></button>
       </div>
     </footer>
@@ -73,23 +77,33 @@
     <div class="feed-label"><strong>Sports ticker</strong><span id="keyInfoState">Loading…</span></div>
     <div id="keyInfoTrack"><div class="key-info-empty">Loading headlines…</div></div>
   </aside>
-  <dialog hidden id="queue" aria-labelledby="heading">
+  <dialog hidden id="queue" aria-label="Games and shows">
     <div class="drawer">
       <header>
-        <h2 id="heading">Scores &amp; recaps</h2>
-        <button id="close" autofocus aria-label="Close games" title="Close games (Esc)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+        <div class="browse-tabs" role="group" aria-label="Browse">
+          <button id="gamesTab" aria-pressed="true" aria-controls="schedule">Games</button>
+          <button id="showsTab" aria-pressed="false" aria-controls="shows">Shows</button>
+        </div>
+        <button id="close" autofocus aria-label="Close browser" title="Close (Esc)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
       </header>
-      <div id="dateControls">
-        <button id="today">Today</button>
-        <button id="yesterday">Yesterday</button>
-        <input type="date" id="day" aria-label="Score date">
-        <button id="retry" aria-label="Refresh scores" title="Refresh scores"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/></svg></button>
-      </div>
-      <div class="summary-line">
-        <select id="drawerLeague" aria-label="Filter games by league"><option value="">All leagues</option></select>
-        <p role="status" id="status"></p>
-      </div>
-      <div id="rows" role="region" aria-label="Games by league" tabindex="0"></div>
+      <section id="schedule" aria-label="Scores and recaps">
+        <div id="dateControls">
+          <button id="today">Today</button>
+          <button id="yesterday">Yesterday</button>
+          <div class="calendar">
+            <button data-days="-1" aria-label="Previous day" title="Previous day"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+            <input type="date" id="day" aria-label="Score date">
+            <button data-days="1" aria-label="Next day" title="Next day"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+          </div>
+          <button id="retry" aria-label="Refresh scores" title="Refresh scores"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/></svg></button>
+        </div>
+        <div class="summary-line">
+          <select id="drawerLeague" aria-label="Filter games by league"><option value="">All leagues</option></select>
+          <p role="status" id="status"></p>
+        </div>
+        <div id="rows" role="region" aria-label="Games by league" tabindex="0"></div>
+      </section>
+      <section id="shows" hidden aria-label="Shows"></section>
       <a id="link" href="../../index.html" target="_blank" rel="noopener">Open Sports Big Board
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5H7M19 5v12"/></svg>
       </a>
@@ -100,8 +114,10 @@
 <script src="../../api-runtime.js"></script>
 <script src="../../architecture/game-center-contract.js?v=0.3.0" data-skip-prewarm></script>
 <script src="../../architecture/game-center-linescore.js?v=0.3.0"></script>
-<script src="player.js?v=0.3.0"></script>
+<script src="player.js?v=0.4.0"></script>
+<script src="../../architecture/hosted-catalog.js?v=0.4.0"></script>
+<script src="shows.js?v=0.4.0"></script>
 <script src="details.js?v=0.3.1"></script>
-<script src="../../architecture/key-info-current-v520.js?v=0.3.0" data-ticker-file="../../data/sports-ticker.json"></script>
+<script src="../../architecture/key-info-current-v520.js?v=0.4.0" data-ticker-file="../../data/sports-ticker.json"></script>
 </body>
 </html>

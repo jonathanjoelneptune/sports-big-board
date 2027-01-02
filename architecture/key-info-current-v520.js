@@ -35,7 +35,9 @@
     legacyRetryStatus:'OpenAI rate limited • retrying in',
     legacyPollBound:'attempt<240'
   });
-  const DEFAULT_TUNING=Object.freeze({height:40,fontSize:10.5,lines:1,speed:20,gap:18});
+  // PocketReplay has a fixed, larger single-line strip. Keep the board's
+  // own defaults and any explicitly saved scroll speed.
+  const DEFAULT_TUNING=Object.freeze({height:host?44:40,fontSize:host?18:10.5,lines:1,speed:host?30:20,gap:18});
   const LIMITS=Object.freeze({height:[32,72],fontSize:[8,18],lines:[1,2],speed:[4,60],gap:[0,48]});
 
   const state={
@@ -204,7 +206,7 @@
     const type=category(row).replace(/_/g,' '),source=clean(row?.sourceLabel||row?.source||'Sports Ticker A4'),league=clean(row?.league||'SPORT');
     if(host)btn.dataset.league=league;
     btn.innerHTML='<span class="key-info-type"></span><strong></strong><small></small>';btn.querySelector('.key-info-type').textContent=type;btn.querySelector('strong').textContent=rowTitle(row);btn.querySelector('small').textContent=`${league} • ${source}`;btn.title=`${type} • ${league} • ${source}\n${rowTitle(row)}`;
-    const href=clean(row?.externalUrl||row?.sourceUrl);if(/^https?:\/\//i.test(href)&&!duplicate)btn.addEventListener('click',()=>window.open(href,'_blank','noopener'));
+    const href=clean(row?.externalUrl||row?.sourceUrl);if(/^https?:\/\//i.test(href)&&(!duplicate||host))btn.addEventListener('click',()=>window.open(href,'_blank','noopener'));
     return btn;
   }
 
@@ -217,6 +219,52 @@
     tickerAnimation=conveyorGroup.animate([{transform:'translate3d(0px,0,0)'},{transform:`translate3d(${-cycleWidth}px,0,0)`}],{duration:animationDuration,iterations:Infinity,easing:'linear',fill:'both'});
     tickerAnimation.currentTime=Math.max(0,Math.min(0.999999,Number(progress)||0))*animationDuration;state.animationStarts++;syncAnimationPause();
   }
+  // Remember the first surviving visible headline, including a partial one.
+  // A fresh edition can prepend stories without jolting the reader back to zero.
+  function playerAnchor(track,rows){
+    if(!conveyorGroup||host.hidden)return null;
+    const viewport=track.getBoundingClientRect();
+    const keys=new Set(rows.map(rowKey));
+    for(const item of conveyorGroup.querySelectorAll('.key-info-item')){
+      const rect=item.getBoundingClientRect();
+      if(rect.left>=viewport.right)break;
+      if(rect.right>viewport.left&&keys.has(item.dataset.sbbTickerKey)){
+        return {key:item.dataset.sbbTickerKey,x:rect.left-viewport.left};
+      }
+    }
+    return null;
+  }
+
+  // Only the part just beyond the seam needs to repeat. Resize that tail
+  // without touching the running transform or duplicating keyboard stops.
+  function fitPlayerLoop(track,anchor=null){
+    if(!cycleGroup||host.hidden||!track.clientWidth)return;
+    const cycle=cycleGroup.getBoundingClientRect();
+    if(!cycle.width)return;
+    const items=cycleGroup.children;
+    const prefix=document.createElement('div');
+    prefix.className='sbb-sports-ticker-prefix';
+    prefix.setAttribute('aria-hidden','true');
+    let remaining=track.clientWidth+1;
+    for(let i=0;remaining>0;i=(i+1)%items.length){
+      const stride=items[i].getBoundingClientRect().width+parseFloat(getComputedStyle(items[i]).marginRight);
+      if(!(stride>0))return;
+      remaining-=stride;
+      prefix.appendChild(makeItem(currentRows[i],{duplicate:true}));
+    }
+    let offset=animationProgress()*cycleWidth;
+    if(anchor){
+      const match=Array.from(items).find(item=>item.dataset.sbbTickerKey===anchor.key);
+      if(match)offset=match.getBoundingClientRect().left-cycle.left-anchor.x;
+    }
+    cycleGroup.nextElementSibling?.remove();
+    conveyorGroup.appendChild(prefix);
+    if(cycleWidth===cycle.width&&tickerAnimation)return;
+    cycleWidth=cycle.width;
+    state.geometryBuilds++;
+    startCompositorAnimation(((offset%cycleWidth)+cycleWidth)%cycleWidth/cycleWidth);
+  }
+
   function buildGeometryAndStart(progress=0){
     const track=document.getElementById('keyInfoTrack');if(!track||!cycleGroup||!conveyorGroup||host?.hidden)return;
     let width=cycleGroup.getBoundingClientRect().width;const target=Math.max(900,track.clientWidth*1.35);
@@ -226,7 +274,24 @@
   function renderOwned(rows,source='',{newRows=[],restart=true,progress=0}={}){
     rows=dedupe(rows);const track=document.getElementById('keyInfoTrack');if(!track){currentRows=rows;setState(rows.length,source);return rows;}
     if(!rows.length){stopAnimation();conveyorGroup=null;cycleGroup=null;cycleWidth=0;currentRows=[];track.innerHTML='<div class="key-info-empty">Waiting for current sports news.</div>';setState(0,source);return [];}
-    currentRows=rows;currentSource=source||currentSource;stopAnimation();const group=document.createElement('div');group.className='sbb-sports-ticker-conveyor';group.dataset.sbbSportsTickerOwner=VERSION;const cycle=document.createElement('div');cycle.className='sbb-sports-ticker-cycle';for(const row of rows)cycle.appendChild(makeItem(row));group.appendChild(cycle);track.replaceChildren(group);conveyorGroup=group;cycleGroup=cycle;cycleWidth=0;state.renders++;state.newItemsPrepended+=newRows.length;setState(rows.length,source);requestAnimationFrame(()=>requestAnimationFrame(()=>buildGeometryAndStart(restart?0:progress)));return rows;
+    const anchor=host?playerAnchor(track,rows):null;
+    currentRows=rows;currentSource=source||currentSource;stopAnimation();
+    const group=document.createElement('div');
+    group.className='sbb-sports-ticker-conveyor';
+    group.dataset.sbbSportsTickerOwner=VERSION;
+    const cycle=document.createElement('div');
+    cycle.className='sbb-sports-ticker-cycle';
+    for(const row of rows)cycle.appendChild(makeItem(row));
+    group.appendChild(cycle);
+    track.replaceChildren(group);
+    conveyorGroup=group;cycleGroup=cycle;cycleWidth=0;
+    state.renders++;state.newItemsPrepended+=newRows.length;
+    setState(rows.length,source);
+    if(host)fitPlayerLoop(track,anchor);
+    else requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      if(group===conveyorGroup)buildGeometryAndStart(restart?0:progress);
+    }));
+    return rows;
   }
 
   function tuningSummary(){return `height=${tuning.height}px | font=${tuning.fontSize}px | lines=${tuning.lines} | speed=${tuning.speed}px/s | gap=${tuning.gap}px`;}
@@ -373,10 +438,12 @@
     };
     document.addEventListener('visibilitychange',refreshVisible);
     if(host){
+      const track=document.getElementById('keyInfoTrack');
+      new ResizeObserver(()=>fitPlayerLoop(track)).observe(track);
       host.addEventListener('ticker-visibility',()=>{
         if(!host.hidden){
           refreshVisible();
-          if(currentRows.length&&!cycleWidth)scheduleGeometryRebuild();
+          if(currentRows.length&&!cycleWidth)fitPlayerLoop(track);
         }
         syncAnimationPause();
       });
