@@ -11274,6 +11274,10 @@ def _milestone_release_snapshot(frontend_version=''):
     return base
 
 class Handler(SimpleHTTPRequestHandler):
+    # Bound one stalled socket operation. Long streams continue as each
+    # chunk succeeds, even when the complete video runs for hours.
+    timeout = 90
+
     def log_request(self, code='-', size='-'):
         if not CLOUD_MODE:
             return super().log_request(code, size)

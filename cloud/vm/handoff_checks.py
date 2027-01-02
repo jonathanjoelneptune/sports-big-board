@@ -5,10 +5,12 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 import http.client
 import json
+import os
 from pathlib import Path
 import re
 import socket
 import ssl
+import subprocess
 import time
 
 
@@ -28,23 +30,71 @@ def prepare(source):
     return source
 
 
+def blocked_writer(row):
+    """Identify one wedged legacy response. Any missing evidence fails closed."""
+    if (len(row) < 10 or row[1] != '0100007F:1F90' or row[3] != '01'
+            or not row[2].startswith('0100007F:') or not Path('/run/sbb-standby-ready').is_file()):
+        return None
+    try:
+        sent, received = (int(x, 16) for x in row[4].split(':'))
+        if not sent or received or int(row[9]) <= 0:
+            return None
+        pid = subprocess.check_output(['systemctl', 'show', 'sports-big-board',
+                                       '-p', 'MainPID', '--value'], text=True, timeout=3).strip()
+        if not pid.isdigit() or int(pid) <= 0:
+            return None
+        for fd in Path('/proc', pid, 'fd').glob('*'):
+            try:
+                if os.readlink(fd) == 'socket:[' + row[9] + ']':
+                    break
+            except OSError:
+                continue
+        else:
+            return None
+        stats = subprocess.check_output(['ss', '-itnH', 'state', 'established', 'sport', '=', ':8080'],
+                                        text=True, timeout=3)
+        peer = '127.0.0.1:' + str(int(row[2].split(':')[1], 16))
+        if stats.count('127.0.0.1:8080') != 1 or peer not in stats.split():
+            return None
+        fields = {k:int(v) for k,v in re.findall(r'(\w+):(\d+)', stats)}
+        if (fields['lastsnd'] < 90000 or fields['lastrcv'] < 90000 or fields['notsent'] != sent):
+            return None
+        return (pid, row[9], peer, sent, fields['bytes_sent'], fields['bytes_acked'], fields['bytes_received'])
+    except (OSError, subprocess.SubprocessError, KeyError, ValueError, IndexError):
+        return None
+
+
 def drain_port(port, timeout, tcp=Path('/proc/net/tcp')):
     """Wait for a gap on the listener about to restart, including local clients."""
     if port not in (8080, 8091):
         raise ValueError('Unexpected board port')
     start = time.monotonic()
     next_log = 0
+    prior, since, next_sample = None, 0, 0
     while True:
         rows = [line.split() for line in tcp.read_text().splitlines()[1:]]
         # Include CLOSE_WAIT. A disconnected caller can still have a
         # running request handler, which the HTTP server joins on exit.
-        active = sum(row[3] in ('01','08') and int(row[1].split(':')[1], 16) == port for row in rows)
+        pending = [row for row in rows if row[3] in ('01','08') and int(row[1].split(':')[1], 16) == port]
+        active = len(pending)
         elapsed = time.monotonic() - start
         if not active:
             print('[deploy] Drained', port, 'in', round(elapsed, 2), 'seconds', flush=True)
             return
         if elapsed >= timeout:
             raise SystemExit(f'Port {port} still serving active requests. Aborting handoff.')
+        # Older releases had no write timeout. Only let normal supervised
+        # shutdown handle a single outbound stall behind verified standby.
+        # Never reset a socket or bypass draining other requests.
+        if port == 8080 and active == 1 and elapsed >= next_sample:
+            sample = blocked_writer(pending[0])
+            next_sample = elapsed + 10
+            if not sample or sample != prior:
+                prior, since = sample, elapsed
+            elif elapsed - since >= 120:
+                print('[deploy] One stalled response unchanged for 120s under standby. '
+                      'Continuing with supervised shutdown.', flush=True)
+                return
         if elapsed >= next_log:
             print('[deploy] Waiting for', port, 'connections', active, 'elapsed', int(elapsed), flush=True)
             next_log += 30

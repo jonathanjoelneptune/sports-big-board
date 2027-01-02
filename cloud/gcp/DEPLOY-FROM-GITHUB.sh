@@ -499,6 +499,8 @@ python3 -I "$SWITCH" tls-warm "$PUBLIC_HOST" "$VERSION"
 # the old worker can still hold up server_close() for the entire stop
 # timeout. Wait for a gap while the old process is still serving traffic.
 python3 -I "$CHECKS" drain 8080
+# The drain can run for minutes. Confirm the standby is still routing traffic.
+python3 -I "$SWITCH" tls-warm "$PUBLIC_HOST" "$VERSION"
 switch_start="$(date +%s)"
 touch /run/sbb-deploying
 trap rollback ERR HUP TERM INT
